@@ -1,7 +1,7 @@
 //! 编译发生在最终身份与Copy提交前；稳定帧不新建Scope或GPU程序。
-use super::super::super as parent_scene;
 use super::super::{checked_async, SceneProgramDemand, SceneProgramPlan};
 use super::admission::StagedProgramCounts;
+use crate::canvas_wgpu::scene as parent_scene;
 use crate::canvas_wgpu::CanvasRenderError;
 use parent_scene::{shadow_casters::CasterProgram, SceneRenderer};
 use std::sync::Arc;

@@ -1,5 +1,7 @@
-use super::super::{self as fg, CompiledProductionGraph, ProductionGraphError, ProductionPass};
 use super::{OutputCaptureGraphLayout, OutputCaptureGraphRole};
+use crate::production::frame_graph::{
+    self as fg, CompiledProductionGraph, ProductionGraphError, ProductionPass,
+};
 use crate::{AccessMode, PassId, RenderGraph, ResourceDesc, ResourceId, ResourceType};
 pub(super) fn extend(
     mut g: RenderGraph,

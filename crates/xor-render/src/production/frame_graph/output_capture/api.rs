@@ -1,5 +1,5 @@
-use super::super::{self as fg, CompiledProductionGraph, ProductionGraphError};
 use super::{OutputCaptureGraph, OutputCaptureGraphLayout};
+use crate::production::frame_graph::{self as fg, CompiledProductionGraph, ProductionGraphError};
 impl CompiledProductionGraph {
     /// 最后派生同帧捕获图；保HLOD/Probe/AST/M2等每一实际资源域。
     pub fn with_output_capture_resources(

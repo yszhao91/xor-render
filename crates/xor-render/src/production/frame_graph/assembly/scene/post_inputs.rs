@@ -1,5 +1,5 @@
 //! 既有内部Builder默认没有ScenePost；实际装配仍只调用同一个Core函数。
-use super::super::super::{
+use crate::production::frame_graph::{
     self as fg, EnvironmentGraphState, ProductionPass, ProductionRendererConfig,
 };
 use crate::{PassId, RenderGraph};

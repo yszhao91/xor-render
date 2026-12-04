@@ -1,6 +1,6 @@
 //! 同一事务的需求与候选数据；不承载第二个程序账本。
-use super::super as scene;
 use super::{budget, required_programs};
+use crate::canvas_wgpu::scene;
 use scene::{
     draw_count::DrawCountProgramCache, occlusion::OcclusionProgramStage,
     pipeline::TransparentPipelines, shadow_casters::CasterProgram, visibility::lod::LodPipelines,
