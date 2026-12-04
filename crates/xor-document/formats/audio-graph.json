@@ -1,0 +1,103 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "nodes": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            },
+            "operation": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1024
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "maxProperties": 256
+            }
+          },
+          "required": [
+            "id",
+            "operation",
+            "parameters"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 10000
+      },
+      "edges": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            },
+            "output": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            },
+            "to": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            },
+            "input": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            }
+          },
+          "required": [
+            "from",
+            "output",
+            "to",
+            "input"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 10000
+      },
+      "outputs": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+        },
+        "maxItems": 128
+      }
+    },
+    "required": [
+      "nodes",
+      "edges",
+      "outputs"
+    ],
+    "additionalProperties": false
+  },
+  "template": {
+    "nodes": [],
+    "edges": [],
+    "outputs": []
+  }
+}

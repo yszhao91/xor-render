@@ -1,0 +1,9 @@
+//! 场景表与材质全活版本的生产准入/Copy/缓存寿命；显式执行后才算设备证据。
+use super::*;
+use crate::canvas_wgpu::CanvasRenderError;
+mod frames;
+mod material_copy;
+mod recovery;
+mod replay;
+mod seed;
+mod support;

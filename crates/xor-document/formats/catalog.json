@@ -1,0 +1,434 @@
+{
+  "generated_from": "process/designs/file-format-registry.json",
+  "native_formats": [
+    {
+      "id": "xor.project",
+      "title": "项目入口",
+      "suffix": ".xp",
+      "aliases": [
+        ".xprj",
+        ".xorproj"
+      ],
+      "icon": "native-project",
+      "menu_icon": "native-project",
+      "group": "space",
+      "creatable": true
+    },
+    {
+      "id": "xor.scene",
+      "title": "通用场景",
+      "suffix": ".xs",
+      "aliases": [
+        ".xscn",
+        ".xor-scene"
+      ],
+      "icon": "scene",
+      "menu_icon": "scene",
+      "group": "space",
+      "creatable": true
+    },
+    {
+      "id": "xor.model",
+      "title": "旧版混合模型容器",
+      "suffix": ".xm",
+      "aliases": [
+        ".xmdl",
+        ".xor-model"
+      ],
+      "icon": "mesh",
+      "menu_icon": "mesh",
+      "group": "space",
+      "creatable": false
+    },
+    {
+      "id": "xor.assembly",
+      "title": "机械装配定义",
+      "suffix": ".xa",
+      "aliases": [
+        ".xasm",
+        ".xor-assembly"
+      ],
+      "icon": "native-assembly",
+      "menu_icon": "native-assembly",
+      "group": "space",
+      "creatable": true
+    },
+    {
+      "id": "xor.sketch",
+      "title": "可复用草图",
+      "suffix": ".xk",
+      "aliases": [
+        ".xsk",
+        ".xor-sketch"
+      ],
+      "icon": "native-sketch",
+      "menu_icon": "native-sketch",
+      "group": "space",
+      "creatable": true
+    },
+    {
+      "id": "xor.constraint",
+      "title": "独立约束与求解定义",
+      "suffix": ".xc",
+      "aliases": [
+        ".xcst",
+        ".xor-constraint"
+      ],
+      "icon": "solve",
+      "menu_icon": "solve",
+      "group": "space",
+      "creatable": true
+    },
+    {
+      "id": "xor.generator",
+      "title": "程序化生成定义",
+      "suffix": ".xg",
+      "aliases": [
+        ".xgen",
+        ".xor-generator"
+      ],
+      "icon": "native-generator",
+      "menu_icon": "native-generator",
+      "group": "logic",
+      "creatable": true
+    },
+    {
+      "id": "xor.study",
+      "title": "研究与分析定义",
+      "suffix": ".xsu",
+      "aliases": [
+        ".xstd",
+        ".xor-study"
+      ],
+      "icon": "native-study",
+      "menu_icon": "native-study",
+      "group": "space",
+      "creatable": true
+    },
+    {
+      "id": "xor.drawing",
+      "title": "工程图与标注",
+      "suffix": ".xd",
+      "aliases": [
+        ".xdrw",
+        ".xor-drawing"
+      ],
+      "icon": "native-drawing",
+      "menu_icon": "native-drawing",
+      "group": "space",
+      "creatable": true
+    },
+    {
+      "id": "xor.material",
+      "title": "渲染材质",
+      "suffix": ".xmt",
+      "aliases": [
+        ".mat",
+        ".xmat",
+        ".xor-material"
+      ],
+      "icon": "material",
+      "menu_icon": "material",
+      "group": "media",
+      "creatable": true
+    },
+    {
+      "id": "xor.engineering-material",
+      "title": "工程材料",
+      "suffix": ".xem",
+      "aliases": [
+        ".xemt",
+        ".xor-engineering-material"
+      ],
+      "icon": "native-engineering-material",
+      "menu_icon": "native-engineering-material",
+      "group": "media",
+      "creatable": true
+    },
+    {
+      "id": "xor.physics-material",
+      "title": "物理接触材质",
+      "suffix": ".xpm",
+      "aliases": [
+        ".xpmt",
+        ".xor-physics-material"
+      ],
+      "icon": "native-physics-material",
+      "menu_icon": "native-physics-material",
+      "group": "media",
+      "creatable": true
+    },
+    {
+      "id": "xor.texture",
+      "title": "纹理定义",
+      "suffix": ".xt",
+      "aliases": [
+        ".xtex",
+        ".xor-texture"
+      ],
+      "icon": "texture",
+      "menu_icon": "texture",
+      "group": "media",
+      "creatable": true
+    },
+    {
+      "id": "xor.skeleton",
+      "title": "骨架定义",
+      "suffix": ".xbn",
+      "aliases": [
+        ".xskl",
+        ".xor-skeleton"
+      ],
+      "icon": "native-skeleton",
+      "menu_icon": "native-skeleton",
+      "group": "media",
+      "creatable": true
+    },
+    {
+      "id": "xor.animation",
+      "title": "动画片段",
+      "suffix": ".xan",
+      "aliases": [
+        ".xanm",
+        ".xor-animation"
+      ],
+      "icon": "animation",
+      "menu_icon": "animation",
+      "group": "media",
+      "creatable": true
+    },
+    {
+      "id": "xor.animation-graph",
+      "title": "动画控制图",
+      "suffix": ".xag",
+      "aliases": [
+        ".xang",
+        ".xor-animation-graph"
+      ],
+      "icon": "native-animation-graph",
+      "menu_icon": "native-animation-graph",
+      "group": "logic",
+      "creatable": true
+    },
+    {
+      "id": "xor.behavior",
+      "title": "行为定义",
+      "suffix": ".xb",
+      "aliases": [
+        ".xbhv",
+        ".xor-behavior"
+      ],
+      "icon": "native-behavior",
+      "menu_icon": "native-behavior",
+      "group": "logic",
+      "creatable": true
+    },
+    {
+      "id": "xor.sequence",
+      "title": "时间序列编排",
+      "suffix": ".xq",
+      "aliases": [
+        ".xseq",
+        ".xor-sequence"
+      ],
+      "icon": "native-sequence",
+      "menu_icon": "native-sequence",
+      "group": "media",
+      "creatable": true
+    },
+    {
+      "id": "xor.audio-graph",
+      "title": "音频图",
+      "suffix": ".xau",
+      "aliases": [
+        ".xaug",
+        ".xor-audio-graph"
+      ],
+      "icon": "audio",
+      "menu_icon": "audio",
+      "group": "media",
+      "creatable": true
+    },
+    {
+      "id": "xor.effect",
+      "title": "视觉特效定义",
+      "suffix": ".xf",
+      "aliases": [
+        ".xfx",
+        ".xor-effect"
+      ],
+      "icon": "native-effect",
+      "menu_icon": "native-effect",
+      "group": "media",
+      "creatable": true
+    },
+    {
+      "id": "xor.ui",
+      "title": "UI界面定义",
+      "suffix": ".xu",
+      "aliases": [
+        ".xui",
+        ".xor-ui"
+      ],
+      "icon": "native-ui",
+      "menu_icon": "native-ui",
+      "group": "logic",
+      "creatable": true
+    },
+    {
+      "id": "xor.terrain",
+      "title": "地形定义",
+      "suffix": ".xtr",
+      "aliases": [
+        ".xter",
+        ".xor-terrain"
+      ],
+      "icon": "terrain",
+      "menu_icon": "terrain",
+      "group": "world",
+      "creatable": true
+    },
+    {
+      "id": "xor.environment",
+      "title": "环境与照明定义",
+      "suffix": ".xe",
+      "aliases": [
+        ".xenv",
+        ".xor-environment"
+      ],
+      "icon": "native-environment",
+      "menu_icon": "native-environment",
+      "group": "world",
+      "creatable": true
+    },
+    {
+      "id": "xor.vegetation",
+      "title": "植被与散布定义",
+      "suffix": ".xv",
+      "aliases": [
+        ".xveg",
+        ".xor-vegetation"
+      ],
+      "icon": "native-vegetation",
+      "menu_icon": "native-vegetation",
+      "group": "world",
+      "creatable": true
+    },
+    {
+      "id": "xor.table",
+      "title": "类型化数据表",
+      "suffix": ".xtb",
+      "aliases": [
+        ".xtbl",
+        ".xor-table"
+      ],
+      "icon": "native-table",
+      "menu_icon": "native-table",
+      "group": "data",
+      "creatable": true
+    },
+    {
+      "id": "xor.schedule",
+      "title": "计划与任务定义",
+      "suffix": ".xsh",
+      "aliases": [
+        ".xsch",
+        ".xor-schedule"
+      ],
+      "icon": "native-schedule",
+      "menu_icon": "native-schedule",
+      "group": "data",
+      "creatable": true
+    },
+    {
+      "id": "xor.events",
+      "title": "持久业务事件记录",
+      "suffix": ".xev",
+      "aliases": [
+        ".xevt",
+        ".xor-events"
+      ],
+      "icon": "output-log",
+      "menu_icon": "output-log",
+      "group": "data",
+      "creatable": true
+    },
+    {
+      "id": "xor.run",
+      "title": "运行配置",
+      "suffix": ".xrn",
+      "aliases": [
+        ".xrun",
+        ".xor-run"
+      ],
+      "icon": "play",
+      "menu_icon": "play",
+      "group": "data",
+      "creatable": true
+    },
+    {
+      "id": "xor.state",
+      "title": "运行检查点",
+      "suffix": ".xst",
+      "aliases": [
+        ".xor-state"
+      ],
+      "icon": "native-state",
+      "menu_icon": "native-state",
+      "group": "data",
+      "creatable": true
+    },
+    {
+      "id": "xor.result",
+      "title": "冻结求值结果",
+      "suffix": ".xrs",
+      "aliases": [
+        ".xres",
+        ".xor-result"
+      ],
+      "icon": "native-result",
+      "menu_icon": "native-result",
+      "group": "data",
+      "creatable": true
+    },
+    {
+      "id": "xor.report",
+      "title": "报告定义",
+      "suffix": ".xrp",
+      "aliases": [
+        ".xrpt",
+        ".xor-report"
+      ],
+      "icon": "file-text",
+      "menu_icon": "file-text",
+      "group": "data",
+      "creatable": true
+    },
+    {
+      "id": "xor.direct-model",
+      "title": "直接建模",
+      "suffix": ".xdm",
+      "aliases": [
+        ".xdmdl",
+        ".xor-direct-model"
+      ],
+      "icon": "mesh",
+      "menu_icon": "mesh",
+      "group": "space",
+      "creatable": true
+    },
+    {
+      "id": "xor.parametric-model",
+      "title": "参数与约束建模",
+      "suffix": ".xcm",
+      "aliases": [
+        ".xcmdl",
+        ".xor-parametric-model"
+      ],
+      "icon": "solve",
+      "menu_icon": "solve",
+      "group": "space",
+      "creatable": true
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xor Render · WebGPU 材质与灯光实验室</title>
+<style>
+:root{color-scheme:dark;font:15px/1.55 system-ui,sans-serif;background:#131820;color:#e8edf5}
+*{box-sizing:border-box}body{margin:0}main{max-width:1440px;margin:auto;padding:28px}
+h1{font-size:clamp(24px,4vw,36px);line-height:1.2;margin:8px 0 14px}h2{font-size:18px;margin:0 0 12px}
+p{margin:8px 0;color:#aebbd0}.eyebrow{color:#7fbcff;letter-spacing:.12em;font-size:12px;font-weight:700}
+.layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;margin-top:24px;align-items:start}
+.panel{background:#1b2330;border:1px solid #354255;border-radius:10px;padding:18px;min-width:0}
+fieldset{border:0;margin:0;padding:0;min-width:0}legend{font-size:13px;font-weight:650;color:#bccbe0;padding:0 0 8px}
+.group{border-bottom:1px solid #354255;padding:0 0 12px;margin:0 0 14px}.control{margin-bottom:8px}
+.control label{display:flex;justify-content:space-between;gap:12px;font-size:13px}output{color:#8dc4ff;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;margin:6px 0 0;accent-color:#76b7ff;cursor:pointer}
+select,button{font:inherit;border-radius:5px;border:1px solid #526580;color:inherit;background:#28364a;padding:8px 11px}
+select{width:100%;margin:6px 0 14px}button{cursor:pointer}button:hover{background:#364a65}button.primary{background:#1764af;border-color:#408bd4}
+button:disabled,fieldset:disabled{opacity:.55;cursor:wait}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #95caff;outline-offset:3px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}.stage{overflow:hidden;background:#080d16;border:1px solid #354255;border-radius:9px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/9}.caption{padding:12px 15px;font-size:13px;border-top:1px solid #354255}
+.status{white-space:pre-wrap;margin:12px 0;padding:13px;border-left:3px solid #7fbcff;background:#1b2330;overflow-wrap:anywhere}
+.status[data-state=error]{border-color:#ff9393;color:#ffd0d0}.status[data-state=edited]{border-color:#e2bc76}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}.facts span{display:block;font-size:12px;color:#aebbd0}
+.facts strong{font-size:14px}details{margin-top:14px}summary{cursor:pointer;font-weight:600}pre{font:12px/1.6 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:0}
+.note{font-size:12px}.api{margin-top:20px}.api code{color:#9fcdff}a{color:#9fcdff}
+@media(max-width:800px){main{padding:16px}.layout{grid-template-columns:1fr}.viewer{grid-row:1}.facts{grid-template-columns:1fr 1fr}.panel{padding:14px}}
+</style>
+</head>
+<body><main>
+<header><div class="eyebrow">XOR RENDER / WEBGPU</div>
+<h1>材质与灯光实验室</h1>
+<p>改变相机、粗糙度、金属度和太阳，观察同一程序场景的真实 GPU 输出。</p></header>
+<div class="layout">
+<form id="controls" class="panel" aria-label="场景参数">
+<h2>场景控制</h2>
+<fieldset id="settings" disabled>
+<div id="parameter-groups"></div>
+<label for="display-style">显示模式</label>
+<select id="display-style"><option value="shaded">PBR 着色</option><option value="wireframe">网格线框</option><option value="shaded-edges">着色 + 三角边线</option></select>
+<div class="actions"><button class="primary" id="apply" type="submit">应用参数</button><button id="reset" type="reset">重置并绘制</button></div>
+</fieldset>
+<p class="note">滑条调整后点击应用。线框显示原渲染网格边线。所有参数由 Rust 校验。</p>
+</form>
+<section class="viewer" aria-label="真实渲染视口">
+<div class="stage"><canvas id="scene" width="960" height="540" aria-label="立方体、球体及地面的 WebGPU 渲染视口">需要支持 Canvas 和 WebGPU 的浏览器。</canvas>
+<div class="caption">蓝色立方体 · 橙色球体 · 程序生成地面 / 960 × 540 物理像素</div></div>
+<p id="status" class="status" role="status" aria-live="polite">正在加载真实 WebAssembly 与 WebGPU…</p>
+<div class="actions"><button id="draw" disabled type="button">重新绘制 / 重试</button></div>
+<div class="facts"><div><strong>米 / m</strong><span>相机距离与场景长度</span></div><div><strong>勒克斯 / lx</strong><span>方向光照度</span></div><div><strong>按需绘制</strong><span>串行提交，复用同一设备</span></div></div>
+<details class="panel"><summary>坐标与设备能力</summary>
+<p class="note">相机始终看向 [0, 0.5, 0] m。方位角 0° 为 +Z，90° 为 +X；俯仰朝 +Y。太阳角度描述天空中的太阳，灯光沿反方向照向场景。照度沿原渲染器的 10 000 lx 标尺线性进入直接照明，曝光保持原场景配置。</p>
+<pre id="capabilities">等待设备创建…</pre></details>
+<details class="panel"><summary>当前实际提交的 JavaScript 调用</summary><pre id="call-code">等待首次提交…</pre></details>
+</section>
+</div>
+<section class="panel api">
+<h2>公开调用路径</h2>
+<p><code>create_scene(canvas) → BrowserScene.configure(parameters, style) → await render(width, height)</code></p>
+<p class="note">WASM 入口：examples/web_scene/browser.rs。配置、相机与场景共用 examples/minimal_scene/scene.rs；设备与帧提交共用 host.rs。</p>
+<pre>// Rust 宿主使用原生产渲染器；设备和 renderer 只创建一次。
+renderer.set_scene(&amp;snapshot); // CanvasSceneSnapshot 材质与方向灯
+renderer.set_display_style(CanvasDisplayStyle::Shaded);
+renderer.render_frame_async(&amp;mut frame, attachments, &amp;[request]).await?;
+context.submit_frame(frame.finish())?;</pre>
+<p class="note">需 HTTPS 或 localhost 与可用 WebGPU。成功状态表示帧已编码、提交并呈现，不代表 GPU 空闲、FPS 或完整画质验收；原生可选能力是否可用，以实际设备及各功能验收为准。</p>
+</section>
+</main><script type="module" src="./main.mjs"></script></body>
+</html>

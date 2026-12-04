@@ -1,0 +1,4 @@
+# 由 Xor 单一源码导出；请在源仓库修改。
+"package" = { "name" = "xor-xsl", "edition" = "2024", "version" = "0.1.0", "license" = "MIT OR Apache-2.0", "authors" = ["赵耀圣(无尽星域（贵州）科技有限公司)"], "rust-version" = "1.94" }
+"dependencies" = { "xor-base" = { "path" = "../xor-base" }, "serde" = { "version" = "1.0", "features" = ["derive", "rc"] }, "serde_json" = { "version" = "1.0" }, "sha2" = { "version" = "0.10.9" }, "half" = { "version" = "=2.7.1", "default-features" = false }, "naga" = { "version" = "=29.0.1", "features" = ["wgsl-in", "wgsl-out", "glsl-out"] }, "rustpython-parser" = { "version" = "=0.4.0", "default-features" = false, "features" = ["num-bigint", "location"] }, "naga_oil" = { "version" = "=0.22.0", "default-features" = false } }
+"dev-dependencies" = { "wgpu" = { "version" = "=29.0.3", "features" = ["naga-ir"] }, "xor-gpu" = { "path" = "../xor-gpu" }, "pollster" = { "version" = "0.4" } }

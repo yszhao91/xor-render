@@ -1,0 +1,79 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "source": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "source_revision": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000
+      },
+      "time_seconds": {
+        "type": "number",
+        "minimum": 0
+      },
+      "objects": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            },
+            "properties": {
+              "type": "object",
+              "additionalProperties": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1024
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "maxProperties": 256
+            }
+          },
+          "required": [
+            "id",
+            "properties"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 10000
+      }
+    },
+    "required": [
+      "source",
+      "source_revision",
+      "time_seconds",
+      "objects"
+    ],
+    "additionalProperties": false
+  },
+  "template": {
+    "source": null,
+    "source_revision": 0,
+    "time_seconds": 0,
+    "objects": []
+  }
+}

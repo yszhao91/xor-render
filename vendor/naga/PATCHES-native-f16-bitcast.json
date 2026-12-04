@@ -1,0 +1,115 @@
+{
+  "schema": "XOR_NAGA_NATIVE_F16_BITCAST_V1",
+  "package": "naga 29.0.1",
+  "changed_sources": [
+    {
+      "path": "src/front/wgsl/lower/mod.rs",
+      "before_sha256": "6c181c1f1044345887b8de243ebad75c7149bc0ce8cb8647938f2d2615f06ec6",
+      "after_sha256": "654be52f54bdf8c86b62d7d5e261401682d882aa360e46c4d842a75213efc5f5"
+    },
+    {
+      "path": "src/front/wgsl/lower/bitcast.rs",
+      "before_sha256": null,
+      "after_sha256": "3a38fc612daa8c0f43d542fe5137c0c2e63c9c19e30724161760f2e4f7d0fca7"
+    },
+    {
+      "path": "src/ir/mod.rs",
+      "before_sha256": "eeea6b2856c515b8c7aa91289b234b1567ee94ae5546a76357d1c113bcc50b54",
+      "after_sha256": "d6aebdd9d1ae7f2c99c00eb256a3ee9d2eb101badc69df46a0f152b2b9b0abe4"
+    },
+    {
+      "path": "src/proc/mod.rs",
+      "before_sha256": "8686921bb72b183f51b9d9b10b1fdab67b1ef7d38ad88c4e6dceed497d6603f3",
+      "after_sha256": "9c947a82180ce397400ca93e82007661b77260636482a2130026f363b2d2e9d8"
+    },
+    {
+      "path": "src/proc/overloads/mathfunction.rs",
+      "before_sha256": "305716a575bed3ec456db583e65bd5a972f1448612b6f260b278ae0b79802540",
+      "after_sha256": "1c0ad45ee7f079656e7568322c36bd713b8c32f717e50c1018f5143b93b9bad0"
+    },
+    {
+      "path": "src/valid/expression.rs",
+      "before_sha256": "4984e978e90f48c60ffbd2e764d8cf84976e730a7ef1e1189f27cdffcc0bdbab",
+      "after_sha256": "2f0835a4003e8060befc2a3808ebb088464984cb1ce6a8837364dbd6ba911368"
+    },
+    {
+      "path": "src/proc/constant_evaluator.rs",
+      "before_sha256": "3c1126307b9950c0d4214bdcbf96ac3901f2637ffaadf5c992400412528d8491",
+      "after_sha256": "b23cf1ae6da1f36f3b516af105fbafda9914b569608fc62e63a422a1a79737b5"
+    },
+    {
+      "path": "src/proc/constant_evaluator/reinterpret.rs",
+      "before_sha256": "96dacb05556a4b0348f5d0ff70c5f29acf76fece362d6cf723a59a11ca3c8df2",
+      "after_sha256": "adf8f2fc4ff2ccaab71a821c75972500cc96936bc25ef703dadade520fca272c"
+    },
+    {
+      "path": "src/back/spv/block.rs",
+      "before_sha256": "366a124acd60276aa992ee030a6fa9d920d09037d23553924545c9b3471496b3",
+      "after_sha256": "8d29b95fde27e666621759c85f11419b9a7b31fef7beefb4a86d74f039f2f01c"
+    },
+    {
+      "path": "src/back/hlsl/bitcast.rs",
+      "before_sha256": null,
+      "after_sha256": "3dba19d1f38651615cf463f14876c0cf7b0f712a2296739f87abca277defedb2"
+    },
+    {
+      "path": "src/back/hlsl/mod.rs",
+      "before_sha256": "d217b901e7507d5275ac7df57f6a75de94faed1aacb8105aa4440edb7ba83789",
+      "after_sha256": "4572ba03b3765c7fcf86edaada675d42438d89906ae6ac845578a9b97510fb27"
+    },
+    {
+      "path": "src/back/hlsl/keywords.rs",
+      "before_sha256": "1d07adb5b86ce0b34b96ec4de7dcbb028935741adddd16a7f487d2ff9e4b9a35",
+      "after_sha256": "4414b9c37f637cd47ed1e3017bdd414f0690bad47df87269730f72b4bff8c0d7"
+    },
+    {
+      "path": "src/back/hlsl/help.rs",
+      "before_sha256": "3e55313284b5ade568c2053e6d07c8cd733d1fa98e938db8a3e06573e5115f7a",
+      "after_sha256": "3a8c55ebfdb6d7abdd32b2ddf7db8b560e04a5dd14d506dc13c0eda9dc2b4a96"
+    },
+    {
+      "path": "src/back/hlsl/writer.rs",
+      "before_sha256": "3ce87c8dc470b2fa0e7d23db183ed9b639dea82351123773fb644f179e80a37c",
+      "after_sha256": "419e6af742e3480ec25ddd0f2a8a34ba322e4588c086350dc894a12ff8581276"
+    },
+    {
+      "path": "src/common/wgsl/to_wgsl.rs",
+      "before_sha256": "02427ffa30c278326238ed9e247eaa2bd07240e43af9922f1bd286e386d20075",
+      "after_sha256": "13c5e236eb55d90b1edcd1583615e56390ef3ca845c431af225ea3fab66b39f5"
+    },
+    {
+      "path": "src/back/wgsl/writer.rs",
+      "before_sha256": "fd35dab0482547dd984b8e726ed3f1f77d31a27c303e4c6a666240e1f211009e",
+      "after_sha256": "163974e929e12d63f575c9f7928239058e2917179d0d21068e58eeab568225b8"
+    },
+    {
+      "path": "src/back/glsl/writer.rs",
+      "before_sha256": "bd328f638575c2be9c5a2567ecf06a55ca482ef8747a7d341b27f71fc2b50dc3",
+      "after_sha256": "7aaee14037f2433681b7c231cd86ee4765ee4127e238a28281c7380608a56f3d"
+    },
+    {
+      "path": "src/back/msl/writer.rs",
+      "before_sha256": "e0477d761c4fb20445bc54457a278320e7a65dc51bf25209d24aa951639e8704",
+      "after_sha256": "9e12a0ad1c90d8296a2196fe214fcadb53f5536325e30188b29ec2dacdc11234"
+    }
+  ],
+  "patch": {
+    "path": "xor-native-f16-bitcast.patch",
+    "sha256": "0cdffd51abad5146b96ac8f7ae864090d9f00d4951cde77db033f44291e28095",
+    "apply_from": "vendor/naga",
+    "replay_verified": true
+  },
+  "normative": [
+    "https://www.w3.org/TR/2026/CRD-WGSL-20261026/#bitcast-builtin",
+    "https://www.w3.org/TR/2026/CRD-WGSL-20261026/#internal-layout-of-values",
+    "https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html#OpBitcast",
+    "https://raw.githubusercontent.com/microsoft/DirectXShaderCompiler/v1.8.2505.1/utils/hct/gen_intrin_main.txt"
+  ],
+  "remaining": [
+    "GLSL 后端原生 f16 仍明确拒绝",
+    "SPIR-V 导入其他原件的相关重组未扩展",
+    "Metal 已配置 as_type，但尚无本机设备验收",
+    "AbstractInt 与其他旧 bitcast 边界不扩展"
+  ],
+  "status": "raw_replayed_build_gpu_pending"
+}

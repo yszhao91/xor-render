@@ -1,0 +1,43 @@
+name: Independent Rust and Web
+on: [push, pull_request]
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_TARGET_DIR: '${{ github.workspace }}/target'
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.94.0 --profile minimal --component clippy --target wasm32-unknown-unknown
+          rustup default 1.94.0
+      - name: Native window and multilingual font dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev libwayland-dev libxkbcommon-dev fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
+      - name: Resolve each independent workspace once
+        run: |
+          cargo generate-lockfile
+          cargo generate-lockfile --manifest-path examples/oss-asset-cook/Cargo.toml
+      - name: Asset import without configured dependency identity
+        run: |
+          env -u XOR_ASSET_DEPENDENCY_LOCK XOR_TEST_EXPECT_DEPENDENCY_IDENTITY=not-configured cargo test --locked -p xor-asset --test cook_dependency_identity_contract
+      - name: Native contracts
+        run: |
+          export XOR_ASSET_DEPENDENCY_LOCK="$PWD/Cargo.lock"
+          export XOR_TEST_EXPECT_DEPENDENCY_IDENTITY=configured
+          cargo test --locked -p xor-render --features wgpu-backend --lib
+          cargo test --locked -p xor-asset --test cook_dependency_lock_contract --test cook_dependency_identity_contract
+      - name: Web compile and explicit runtime
+        run: |
+          export XOR_ASSET_DEPENDENCY_LOCK="$PWD/Cargo.lock"
+          export XOR_TEST_EXPECT_DEPENDENCY_IDENTITY=configured
+          cargo check --locked -p xor-render --features web --example web_scene --target wasm32-unknown-unknown
+      - name: Independent consumer actual PNG persistent reuse
+        run: |
+          cd examples/oss-asset-cook
+          XOR_ASSET_DEPENDENCY_LOCK="$PWD/Cargo.lock" cargo run --locked
+# 配置不是验收结果；UI/Renderer 的真实浏览器绘制与交互仍需独立执行。

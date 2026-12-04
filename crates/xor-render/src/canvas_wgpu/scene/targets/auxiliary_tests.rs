@@ -1,0 +1,150 @@
+//! 合并检查需求并集、描述隔离与未创建计划退款；CPU不冒充实际Texture复用。
+use super::*;
+use crate::{
+    canvas::CanvasAuxiliaryOutputs, canvas_wgpu::resource_budget::ResourceBudget,
+    production::SceneMsaaMode,
+};
+
+#[test]
+fn auxiliary_atlas_fees_match_independent_pixel_formula_for_requested_roles() {
+    let extent = [37, 19];
+    for samples in [SceneMsaaMode::Disabled, SceneMsaaMode::Msaa4x] {
+        for bits in 0u8..16 {
+            let outputs = CanvasAuxiliaryOutputs {
+                depth: bits & 1 != 0,
+                normal_roughness: bits & 2 != 0,
+                object_id: bits & 4 != 0,
+                motion_vectors: bits & 8 != 0,
+            };
+            let base = FrameTargetLayout::new_with_sampling(
+                &wgpu::Limits::default(),
+                extent,
+                false,
+                false,
+                samples,
+            )
+            .unwrap();
+            let layout = base.with_auxiliary(outputs).unwrap();
+            let source = if bits == 0 {
+                0
+            } else {
+                4 + if bits & 2 != 0 { 8 } else { 0 }
+                    + if bits & 4 != 0 { 4 } else { 0 }
+                    + if bits & 8 != 0 { 8 } else { 0 }
+            };
+            let output = if bits & 1 != 0 { 4 } else { 0 }
+                + if bits & 2 != 0 { 8 } else { 0 }
+                + if bits & 4 != 0 { 4 } else { 0 }
+                + if bits & 8 != 0 { 8 } else { 0 };
+            let expected = u128::from(extent[0])
+                * u128::from(extent[1])
+                * (source * u128::from(samples.sample_count()) + output);
+            assert_eq!(
+                u128::from(layout.logical_bytes() - base.logical_bytes()),
+                expected
+            );
+            let requests = requests::requests(layout);
+            assert_eq!(requests.len(), layout.resource_count() as usize);
+            assert_eq!(
+                requests
+                    .iter()
+                    .map(|r| r.key.logical_bytes().unwrap())
+                    .sum::<u64>(),
+                layout.logical_bytes()
+            );
+        }
+    }
+}
+
+#[test]
+fn attachment_descriptor_separates_samples_usages_and_source_resolve_allocations() {
+    let key = AttachmentKey::d2(
+        [37, 19],
+        HDR_FORMAT,
+        1,
+        wgpu::TextureUsages::RENDER_ATTACHMENT,
+    );
+    let mut changed = key;
+    changed.sample_count = 4;
+    assert_ne!(changed, key);
+    changed = key;
+    changed.usage |= wgpu::TextureUsages::TEXTURE_BINDING;
+    assert_ne!(changed, key);
+    changed = key;
+    changed.extent[0] = 19;
+    assert_ne!(changed, key);
+    let outputs = CanvasAuxiliaryOutputs {
+        depth: true,
+        normal_roughness: true,
+        object_id: true,
+        motion_vectors: true,
+    };
+    let layout = FrameTargetLayout::new(&wgpu::Limits::default(), [37, 19], false)
+        .unwrap()
+        .with_auxiliary(outputs)
+        .unwrap();
+    let requests = requests::requests(layout);
+    for request in &requests {
+        if matches!(
+            request.role,
+            AttachmentRole::AuxiliaryDepth
+                | AttachmentRole::AuxiliaryNormal
+                | AttachmentRole::AuxiliaryId
+                | AttachmentRole::AuxiliaryMotion
+        ) {
+            assert!(request.key.usage.contains(wgpu::TextureUsages::COPY_SRC));
+            assert_eq!(request.key.sample_count, 1);
+        }
+    }
+    assert!(
+        requests
+            .iter()
+            .find(|r| r.role == AttachmentRole::BloomA)
+            .unwrap()
+            .immutable_zero
+    );
+    assert!(
+        !requests
+            .iter()
+            .find(|r| r.role == AttachmentRole::Hdr)
+            .unwrap()
+            .immutable_zero
+    );
+}
+
+#[test]
+fn admitted_auxiliary_identity_is_real_before_create_and_abort_refunds_without_hits() {
+    let layout = FrameTargetLayout::new(&wgpu::Limits::default(), [37, 19], false)
+        .unwrap()
+        .with_auxiliary(CanvasAuxiliaryOutputs {
+            depth: true,
+            ..Default::default()
+        })
+        .unwrap();
+    let budget = ResourceBudget::with_initial(layout.logical_bytes(), 0).0;
+    let mut pool = AttachmentPool::default();
+    let plan = AdmittedTargetAllocations::plan(&mut pool, &budget, layout).unwrap();
+    let source = plan
+        .get(AttachmentRole::AuxiliaryDepthSource)
+        .unwrap()
+        .lease();
+    let resolved = plan.get(AttachmentRole::AuxiliaryDepth).unwrap().lease();
+    assert!(!source.same_allocation(resolved));
+    assert_eq!(source.bytes(), 37 * 19 * 4);
+    assert_eq!(resolved.bytes(), 37 * 19 * 4);
+    let reader = resolved.clone();
+    drop(plan);
+    assert_eq!(budget.used_bytes(), reader.bytes());
+    assert_eq!(
+        (
+            pool.snapshot().created_textures,
+            pool.snapshot().reused_textures
+        ),
+        (0, 0)
+    );
+    drop(reader);
+    assert_eq!(budget.used_bytes(), 0);
+    let too_small = ResourceBudget::with_initial(layout.logical_bytes() - 1, 0).0;
+    assert!(AdmittedTargetAllocations::plan(&mut pool, &too_small, layout).is_err());
+    assert_eq!(too_small.used_bytes(), 0);
+}

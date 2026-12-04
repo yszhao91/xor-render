@@ -1,0 +1,151 @@
+//! 一次AOV Shader/资源布局装配；全四槽与作者稀疏槽借用同一个构造结果。
+use super::RasterRequest;
+use crate::{
+    canvas::CanvasAuxiliaryOutputs,
+    canvas_wgpu::scene::{pipeline, ScenePipelines},
+};
+use std::{num::NonZeroU64, sync::Arc};
+
+pub(super) struct RasterBuild<'a> {
+    pub(super) pipelines: &'a ScenePipelines,
+    pub(super) outputs: CanvasAuxiliaryOutputs,
+    pub(super) temporal_aa: bool,
+    pub(super) dynamic: bool,
+    pub(super) shader: wgpu::ShaderModule,
+    pub(super) wind_layout: Option<wgpu::BindGroupLayout>,
+    pub(super) control_layout: Option<wgpu::BindGroupLayout>,
+    pub(super) specialized_layout: Option<wgpu::BindGroupLayout>,
+    pub(super) identity_layout: Arc<wgpu::BindGroupLayout>,
+    pub(super) empty_identity: Option<wgpu::BindGroup>,
+    pub(super) motion_layout: Option<wgpu::BindGroupLayout>,
+}
+impl<'a> RasterBuild<'a> {
+    pub(super) fn new(
+        device: &wgpu::Device,
+        pipelines: &'a ScenePipelines,
+        request: RasterRequest<'_>,
+    ) -> Result<Self, crate::canvas_wgpu::CanvasRenderError> {
+        let RasterRequest {
+            outputs,
+            temporal_aa,
+            identity_layout,
+            dynamic,
+            wind,
+            author,
+            controlled,
+        } = request;
+        let identity_layout = identity_layout.unwrap_or_else(|| {
+            Arc::new(
+                device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("Xor screen surface source identity layout"),
+                    entries: &if outputs.object_id && pipelines.storage_instances {
+                        vec![wgpu::BindGroupLayoutEntry {
+                            binding: 9,
+                            visibility: wgpu::ShaderStages::VERTEX,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Storage { read_only: true },
+                                has_dynamic_offset: false,
+                                min_binding_size: NonZeroU64::new(4),
+                            },
+                            count: None,
+                        }]
+                    } else {
+                        Vec::new()
+                    },
+                }),
+            )
+        });
+        let motion_layout = outputs.motion_vectors.then(|| {
+            super::super::motion_layout::create(
+                device,
+                outputs.object_id && pipelines.storage_instances,
+            )
+        });
+        let empty_identity = (!outputs.motion_vectors
+            && (!outputs.object_id || !pipelines.storage_instances))
+            .then(|| {
+                device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("Xor screen surface empty source identity"),
+                    layout: &identity_layout,
+                    entries: &[],
+                })
+            });
+        let source = super::super::shader::source_dynamic_author(
+            pipelines,
+            outputs,
+            temporal_aa,
+            dynamic,
+            author,
+        )?;
+        let source = source.map_host(|source| {
+            let source = if wind {
+                crate::canvas_wgpu::scene::wind::shader::compose(source)
+            } else {
+                source
+            };
+            crate::canvas_wgpu::scene::pipeline::finalize_surface_source(device, &source)
+        });
+        #[cfg(test)]
+        let observation_group =
+            crate::canvas_wgpu::scene::program_preparation::test_observation::group(|| {
+                serde_json::json!({
+                    "consumer":"AOV","program_digest":author.and_then(|a|a.program.as_ref()).map(|p|p.digest()),
+                    "native":author.and_then(|a|a.program.as_ref()).is_some_and(|p|p.as_wgsl().is_some()),
+                    "storage":pipelines.storage_instances,"wind":wind,"dynamic":dynamic,"taa":temporal_aa,
+                    "outputs":outputs.bits(),"resource_family":author.map(|a|a.resource_family),"controlled":controlled
+                })
+            });
+        #[cfg(test)]
+        let source = source.with_test_observation(observation_group);
+        let shader_source = source.into_gpu(
+            author.and_then(|a| a.program.as_deref()),
+            pipelines.shader_target,
+        )?;
+        #[cfg(test)]
+        let observation =
+            crate::canvas_wgpu::scene::program_preparation::test_observation::begin_api(
+                "module",
+                observation_group,
+                || {
+                    serde_json::json!({"consumer":"AOV",
+                "program_digest":author.and_then(|a|a.program.as_ref()).map(|p|p.digest())})
+                },
+            );
+        // Dynamic/Wind/覆盖文本已完成，之后只走Core最终IR或同核portable出口。
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("Xor shared screen surface exact wind family"),
+            source: shader_source,
+        });
+        #[cfg(test)]
+        crate::canvas_wgpu::scene::program_preparation::test_observation::finish(
+            observation,
+            true,
+            || serde_json::json!({"shader":crate::canvas_wgpu::scene::program_preparation::test_observation::shader(&shader)}),
+        );
+        let wind_layout = wind.then(|| pipeline::bindings::uniform_layout_with_wind(device, true));
+        let control_layout = controlled.then(|| {
+            pipeline::main_layers::controlled_material_layout(
+                device,
+                pipelines.material_quality
+                    == crate::production::SpecularAaMode::GeometricAndTexture,
+                author.map_or(0, |a| a.resource_family as usize),
+            )
+        });
+        let specialized_layout = author
+            .filter(|a| a.resource_family != 0)
+            .map(|a| super::super::import_resources::layout(device, pipelines, a.resource_family));
+        Ok(Self {
+            pipelines,
+            outputs,
+            temporal_aa,
+            dynamic,
+            shader,
+            wind_layout,
+            control_layout,
+            specialized_layout,
+            identity_layout,
+            empty_identity,
+            motion_layout,
+        })
+    }
+}

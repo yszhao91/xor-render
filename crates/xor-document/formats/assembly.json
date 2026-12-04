@@ -1,0 +1,135 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "units": {
+        "enum": [
+          "mm",
+          "cm",
+          "m"
+        ]
+      },
+      "components": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            },
+            "source": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "transform": {
+              "type": "object",
+              "properties": {
+                "translation": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "rotation_degrees": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "scale": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              },
+              "required": [
+                "translation",
+                "rotation_degrees",
+                "scale"
+              ],
+              "additionalProperties": false
+            },
+            "fixed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "source",
+            "transform",
+            "fixed"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 10000
+      },
+      "mates": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            },
+            "kind": {
+              "enum": [
+                "fixed",
+                "coincident",
+                "distance",
+                "parallel",
+                "concentric"
+              ]
+            },
+            "first": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            },
+            "second": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            },
+            "value": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "first",
+            "second",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 10000
+      }
+    },
+    "required": [
+      "units",
+      "components",
+      "mates"
+    ],
+    "additionalProperties": false
+  },
+  "template": {
+    "units": "mm",
+    "components": [],
+    "mates": []
+  }
+}

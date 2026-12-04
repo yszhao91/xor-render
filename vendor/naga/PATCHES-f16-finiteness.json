@@ -1,0 +1,40 @@
+{
+  "schema": "XOR_NAGA_F16_FINITE_VALIDATION_V1",
+  "relation": "local_shared_validator_fix_not_upstream_backport",
+  "base": "aa5220bbe987a295a26a9b803b25d097843c60fa plus R16 f16 RAW22",
+  "normative": "https://www.w3.org/TR/2026/CRD-WGSL-20261026/#floating-point-conversion",
+  "normative_rule": "源X为const-expression且超目标finite range时shader-creation error；override在特化阶段拒；真正Storage Load仍为runtime转换",
+  "failure": "D:/Projects/Xor/.tmp/xsl-real-f16-20261107/cpu-xor_xsl-r1.log",
+  "failure_passed": 318,
+  "failure_failed": 1,
+  "owner": "原check_literal_value与原F16 TryFromAbstract/cast：统一原始输入范围检查+half::from_f64 primitive，不复制Python求值",
+  "changed_sources": [
+    {
+      "path": "src/proc/constant_evaluator.rs",
+      "before_sha256": "79fbf2b6eb332aa953e053f5be0096317d629aee53b47e1d9fff9a130f74c6ae",
+      "after_sha256": "fac5c8f73a3563027dab64983ebff9d02a0eea84f7224fcfca586d002785027d"
+    },
+    {
+      "path": "src/valid/expression.rs",
+      "before_sha256": "a034b66a39d65c29769e808d77e3123694e285a7812f2a831a5f652349535a57",
+      "after_sha256": "4984e978e90f48c60ffbd2e764d8cf84976e730a7ef1e1189f27cdffcc0bdbab"
+    }
+  ],
+  "half_primitive": {
+    "version": "half2.7.1",
+    "is_nan_and_is_infinite": "原binary16.rs const methods295/320，沿IEEE编码判断"
+  },
+  "patch": {
+    "path": "xor-f16-finiteness.patch",
+    "sha256": "24636a22fb2048b859d1eaebcd66be0d563027146769e16ad1f09d6715b0aa71"
+  },
+  "original_licenses_vcs_cargo_unchanged": true,
+  "public_python_half_evaluator_added": false,
+  "status": "raw_not_compiled_or_product_validated",
+  "boundaries": [
+    "±65504合法",
+    "±65505/65519/65520及±70000 const/override拒",
+    "整数65505等仍由同一F16 TryFromAbstract范围核拒",
+    "实际Storage float→half runtime As保合法"
+  ]
+}

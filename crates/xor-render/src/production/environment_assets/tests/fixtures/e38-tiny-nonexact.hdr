@@ -1,0 +1,9 @@
+#?RADIANCE
+# Xor self-authored CPU bit contract; encoded relative radiance
+FORMAT=32-bit_rle_rgbe
+EXPOSURE=0.5
+EXPOSURE=6
+PRIMARIES=0.64 0.33 0.30 0.60 0.15 0.06 0.3127 0.329
+
+-Y 1 +X 2
+oo

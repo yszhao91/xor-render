@@ -1,0 +1,490 @@
+--- a/vendor/naga/src/proc/constant_evaluator/geometric.rs
++++ b/vendor/naga/src/proc/constant_evaluator/geometric.rs
+@@ -0,0 +1,152 @@
++//! 固定上游103a70e5的几何常量算法；复用同一点积，不新增Python数值解释器。
++use super::*;
++pub(super) fn float_dot<F>(a: &[F], b: &[F]) -> Option<F>
++where
++    F: num_traits::Float,
++{
++    let result = a
++        .iter()
++        .zip(b.iter())
++        .map(|(&aa, &bb)| aa * bb)
++        .fold(F::zero(), |acc, x| acc + x);
++    result.is_finite().then_some(result)
++}
++
++fn float_face_forward<F>(
++    e1: &[F],
++    e2: &[F],
++    e3: &[F],
++) -> Option<ArrayVec<F, { crate::VectorSize::MAX }>>
++where
++    F: num_traits::Float,
++{
++    let d = float_dot(e2, e3)?;
++
++    let mut out = ArrayVec::new();
++    for &e in e1 {
++        out.push(if d < F::zero() { e } else { -e });
++    }
++    Some(out)
++}
++
++/// 镜面反射沿官方点积组合求值。
++fn float_reflect<F>(e1: &[F], e2: &[F]) -> Option<ArrayVec<F, { crate::VectorSize::MAX }>>
++where
++    F: num_traits::Float,
++{
++    let d = float_dot(e2, e1)?;
++    let two = F::one() + F::one();
++
++    let mut out = ArrayVec::new();
++    for (&a, &b) in e1.iter().zip(e2) {
++        let r = a - two * d * b;
++        if !r.is_finite() {
++            return None;
++        }
++        out.push(r);
++    }
++    Some(out)
++}
++
++/// 折射沿官方公式求值；全反射返回零向量。
++fn float_refract<F>(e1: &[F], e2: &[F], e3: F) -> Option<ArrayVec<F, { crate::VectorSize::MAX }>>
++where
++    F: num_traits::Float,
++{
++    let d = float_dot(e2, e1)?;
++    let one = F::one();
++
++    let k = one - e3 * e3 * (one - d * d);
++    if !k.is_finite() {
++        return None;
++    }
++
++    let mut out = ArrayVec::new();
++
++    // If there is total internal reflection, returns zero vector.
++    if k < F::zero() {
++        for _ in e1 {
++            out.push(F::zero());
++        }
++        return Some(out);
++    }
++
++    let scale = e3 * d + k.sqrt();
++    for (&a, &b) in e1.iter().zip(e2) {
++        let r = e3 * a - scale * b;
++        if !r.is_finite() {
++            return None;
++        }
++        out.push(r);
++    }
++    Some(out)
++}
++
++impl ConstantEvaluator<'_> {
++    pub(super) fn geometric(
++        &mut self,
++        fun: crate::MathFunction,
++        arg: Handle<Expression>,
++        arg1: Option<Handle<Expression>>,
++        arg2: Option<Handle<Expression>>,
++        span: Span,
++    ) -> Result<Handle<Expression>, ConstantEvaluatorError> {
++        match fun {
++            crate::MathFunction::FaceForward => {
++                // https://www.w3.org/TR/WGSL/#faceForward-builtin
++                let e1 = self.extract_vec(arg, false)?;
++                let e2 = self.extract_vec(arg1.unwrap(), false)?;
++                let e3 = self.extract_vec(arg2.unwrap(), false)?;
++                if e1.len() != e2.len() || e1.len() != e3.len() {
++                    return Err(ConstantEvaluatorError::InvalidMathArg);
++                }
++
++                let result = match_literal_vector!(match (e1, e2, e3) => LiteralVector {
++                    Float => |e1, e2, e3| {
++                        float_face_forward(e1, e2, e3).ok_or_else(|| {
++                            ConstantEvaluatorError::Overflow("in mathfunction::faceforward".into())
++                        })?
++                    },
++                })?;
++                result.register_as_evaluated_expr(self, span)
++            }
++            crate::MathFunction::Reflect => {
++                // https://www.w3.org/TR/WGSL/#reflect-builtin
++                let e1 = self.extract_vec(arg, false)?;
++                let e2 = self.extract_vec(arg1.unwrap(), false)?;
++                if e1.len() != e2.len() {
++                    return Err(ConstantEvaluatorError::InvalidMathArg);
++                }
++
++                let result = match_literal_vector!(match (e1, e2) => LiteralVector {
++                    Float => |e1, e2| {
++                        float_reflect(e1, e2)
++                            .ok_or_else(|| ConstantEvaluatorError::Overflow("in mathfunction::reflect".into()))?
++                    },
++                })?;
++                result.register_as_evaluated_expr(self, span)
++            }
++            crate::MathFunction::Refract => {
++                // https://www.w3.org/TR/WGSL/#refract-builtin
++                let e1 = self.extract_vec(arg, false)?;
++                let e2 = self.extract_vec(arg1.unwrap(), false)?;
++                // `e3` is the scalar ratio of indices of refraction, extracted
++                // as a LiteralVector like `e1` and `e2`.
++                let e3 = self.extract_vec(arg2.unwrap(), true)?;
++                if e1.len() != e2.len() || e3.len() != 1 {
++                    return Err(ConstantEvaluatorError::InvalidMathArg);
++                }
++
++                let result = match_literal_vector!(match (e1, e2, e3) => LiteralVector {
++                    Float => |e1, e2, e3| {
++                        float_refract(e1, e2, e3[0])
++                            .ok_or_else(|| ConstantEvaluatorError::Overflow("in mathfunction::refract".into()))?
++                    },
++                })?;
++                result.register_as_evaluated_expr(self, span)
++            }
++
++            _ => Err(ConstantEvaluatorError::InvalidMathArg),
++        }
++    }
++}
+--- a/vendor/naga/src/proc/constant_evaluator/packing/half.rs
++++ b/vendor/naga/src/proc/constant_evaluator/packing/half.rs
+@@ -0,0 +1,42 @@
++//! binary16转换复用Naga既有half依赖；常量/override超范围报错，动态值不在此求值。
++use super::*;
++/// 规范要求先检查输入有限范围，不能仅检查舍入后的half是否Inf（65505仍必须拒绝）。
++fn finite_half(value: f32) -> Result<f16, ConstantEvaluatorError> {
++    if !value.is_finite() || value.abs() > 65504.0 {
++        return Err(ConstantEvaluatorError::Overflow(
++            "outside finite binary16 range".into(),
++        ));
++    }
++    Ok(f16::from_f32(value))
++}
++pub(super) fn evaluate(
++    fun: crate::MathFunction,
++    input: LiteralVector,
++) -> Result<LiteralVector, ConstantEvaluatorError> {
++    use crate::MathFunction as M;
++    match (fun, input) {
++        (M::QuantizeToF16, LiteralVector::F32(values)) => {
++            let mut out = ArrayVec::new();
++            for value in values {
++                out.push(f32::from(finite_half(value)?));
++            }
++            Ok(LiteralVector::F32(out))
++        }
++        (M::Pack2x16float, LiteralVector::F32(values)) if values.len() == 2 => {
++            let lo = u32::from(finite_half(values[0])?.to_bits());
++            let hi = u32::from(finite_half(values[1])?.to_bits());
++            Ok(word(lo | (hi << 16)))
++        }
++        (M::Unpack2x16float, input) => {
++            let value = single_word(input)?;
++            let lo = f32::from(f16::from_bits(value as u16));
++            let hi = f32::from(f16::from_bits((value >> 16) as u16));
++            // Inf/NaN常量的拒绝仍归原register_evaluated_expr，保统一因果链。
++            let mut values = ArrayVec::new();
++            values.push(lo);
++            values.push(hi);
++            Ok(LiteralVector::F32(values))
++        }
++        _ => Err(ConstantEvaluatorError::InvalidMathArg),
++    }
++}
+--- a/vendor/naga/src/proc/constant_evaluator/packing/integer.rs
++++ b/vendor/naga/src/proc/constant_evaluator/packing/integer.rs
+@@ -0,0 +1,51 @@
++//! 整数打包采用明确掩码/符号扩展；wrap与Clamp是不同的WGSL重载。
++use super::*;
++pub(super) fn evaluate(
++    fun: crate::MathFunction,
++    input: LiteralVector,
++) -> Result<LiteralVector, ConstantEvaluatorError> {
++    use crate::MathFunction as M;
++    match (fun, input) {
++        (M::Pack4xI8 | M::Pack4xI8Clamp, LiteralVector::I32(values)) if values.len() == 4 => {
++            let mut result = 0u32;
++            for (i, value) in values.into_iter().enumerate() {
++                let value = if fun == M::Pack4xI8Clamp {
++                    value.clamp(-128, 127)
++                } else {
++                    value
++                };
++                result |= ((value as u32) & 255) << (8 * i);
++            }
++            Ok(word(result))
++        }
++        (M::Pack4xU8 | M::Pack4xU8Clamp, LiteralVector::U32(values)) if values.len() == 4 => {
++            let mut result = 0u32;
++            for (i, value) in values.into_iter().enumerate() {
++                let value = if fun == M::Pack4xU8Clamp {
++                    value.min(255)
++                } else {
++                    value
++                };
++                result |= (value & 255) << (8 * i);
++            }
++            Ok(word(result))
++        }
++        (M::Unpack4xI8, input) => {
++            let value = single_word(input)?;
++            let mut out = ArrayVec::new();
++            for i in 0..4 {
++                out.push(((value >> (8 * i)) as u8 as i8) as i32);
++            }
++            Ok(LiteralVector::I32(out))
++        }
++        (M::Unpack4xU8, input) => {
++            let value = single_word(input)?;
++            let mut out = ArrayVec::new();
++            for i in 0..4 {
++                out.push((value >> (8 * i)) & 255);
++            }
++            Ok(LiteralVector::U32(out))
++        }
++        _ => Err(ConstantEvaluatorError::InvalidMathArg),
++    }
++}
+--- a/vendor/naga/src/proc/constant_evaluator/packing/normalized.rs
++++ b/vendor/naga/src/proc/constant_evaluator/packing/normalized.rs
+@@ -0,0 +1,46 @@
++//! normalized常量求值复用proc唯一通道规格；高精度合法路径不强制GPU邻值都相等。
++use super::*;
++pub(super) fn evaluate(
++    fun: crate::MathFunction,
++    input: LiteralVector,
++) -> Result<LiteralVector, ConstantEvaluatorError> {
++    use crate::MathFunction as M;
++    let spec = crate::proc::NormalizedPack::from_math(fun)
++        .ok_or(ConstantEvaluatorError::InvalidMathArg)?;
++    let packing = matches!(
++        fun,
++        M::Pack4x8snorm | M::Pack4x8unorm | M::Pack2x16snorm | M::Pack2x16unorm
++    );
++    if packing {
++        let LiteralVector::F32(values) = input else {
++            return Err(ConstantEvaluatorError::InvalidMathArg);
++        };
++        if values.len() != spec.lanes() as usize {
++            return Err(ConstantEvaluatorError::InvalidMathArg);
++        }
++        let mut result = 0;
++        for (i, value) in values.into_iter().enumerate() {
++            if !value.is_finite() {
++                return Err(ConstantEvaluatorError::InvalidMathArg);
++            }
++            // 固定WGSL15.7.4允许更准确实现；动态邻值oracle另保逐阶段允许集合。
++            let value = f64::from(value).clamp(f64::from(spec.lower()), 1.0);
++            let integer = (0.5 + f64::from(spec.scale()) * value).floor() as i32;
++            result |= ((integer as u32) & spec.mask()) << (spec.bits * i as u32);
++        }
++        Ok(word(result))
++    } else {
++        let value = single_word(input)?;
++        let mut out = ArrayVec::new();
++        for i in 0..spec.lanes() {
++            let chunk = (value >> (spec.bits * i)) & spec.mask();
++            let integer = if spec.signed {
++                ((chunk << (32 - spec.bits)) as i32) >> (32 - spec.bits)
++            } else {
++                chunk as i32
++            };
++            out.push((f64::from(integer) / f64::from(spec.scale())).max(-1.0) as f32);
++        }
++        Ok(LiteralVector::F32(out))
++    }
++}
+--- a/vendor/naga/src/proc/constant_evaluator/packing.rs
++++ b/vendor/naga/src/proc/constant_evaluator/packing.rs
+@@ -0,0 +1,38 @@
++//! WGSL17.9/17.10常量求值只归现有Naga evaluator；每次最多4个分量。
++use super::*;
++mod half;
++mod integer;
++mod normalized;
++impl ConstantEvaluator<'_> {
++    pub(super) fn data_packing(
++        &mut self,
++        fun: crate::MathFunction,
++        arg: Handle<Expression>,
++        span: Span,
++    ) -> Result<Handle<Expression>, ConstantEvaluatorError> {
++        use crate::MathFunction as M;
++        let input = self.extract_vec(arg, true)?;
++        let result = match fun {
++            M::QuantizeToF16 | M::Pack2x16float | M::Unpack2x16float => half::evaluate(fun, input)?,
++            M::Pack4xI8
++            | M::Pack4xU8
++            | M::Pack4xI8Clamp
++            | M::Pack4xU8Clamp
++            | M::Unpack4xI8
++            | M::Unpack4xU8 => integer::evaluate(fun, input)?,
++            _ => normalized::evaluate(fun, input)?,
++        };
++        result.register_as_evaluated_expr(self, span)
++    }
++}
++fn word(value: u32) -> LiteralVector {
++    let mut values = ArrayVec::new();
++    values.push(value);
++    LiteralVector::U32(values)
++}
++fn single_word(input: LiteralVector) -> Result<u32, ConstantEvaluatorError> {
++    match input {
++        LiteralVector::U32(values) if values.len() == 1 => Ok(values[0]),
++        _ => Err(ConstantEvaluatorError::InvalidMathArg),
++    }
++}
+--- a/vendor/naga/src/proc/constant_evaluator.rs
++++ b/vendor/naga/src/proc/constant_evaluator.rs
+@@ -608,6 +608,9 @@
+         $out::$ret($body)
+     };
+ }
++
++mod geometric;
++mod packing;
+ 
+ #[derive(Debug)]
+ enum Behavior<'a> {
+@@ -941,11 +944,11 @@
+     #[error("Expected boolean vector for condition arg., got something else")]
+     SelectConditionNotAVecBool,
+     #[error(
+-        "Expected same number of vector components between condition, accept, and reject args., got something else",
++        "Expected same number of vector components between condition, accept, and reject args., got something else"
+     )]
+     SelectConditionVecSizeMismatch,
+     #[error(
+-        "Expected reject and accept args. to be scalars of vectors of the same type, got something else",
++        "Expected reject and accept args. to be scalars of vectors of the same type, got something else"
+     )]
+     SelectAcceptRejectTypeMismatch,
+     #[error("Cooperative operations can't be constant")]
+@@ -1844,22 +1847,6 @@
+                     return Err(ConstantEvaluatorError::InvalidMathArg);
+                 }
+ 
+-                fn float_dot_checked<P>(a: &[P], b: &[P]) -> Result<P, ConstantEvaluatorError>
+-                where
+-                    P: num_traits::Float,
+-                {
+-                    let result = a
+-                        .iter()
+-                        .zip(b.iter())
+-                        .map(|(&aa, &bb)| aa * bb)
+-                        .fold(P::zero(), |acc, x| acc + x);
+-                    if result.is_finite() {
+-                        Ok(result)
+-                    } else {
+-                        Err(ConstantEvaluatorError::Overflow("in dot built-in".into()))
+-                    }
+-                }
+-
+                 fn int_dot_checked<P>(a: &[P], b: &[P]) -> Result<P, ConstantEvaluatorError>
+                 where
+                     P: num_traits::PrimInt + num_traits::CheckedAdd + num_traits::CheckedMul,
+@@ -1890,7 +1877,7 @@
+                 }
+ 
+                 let result = match_literal_vector!(match (e1, e2) => Literal {
+-                    Float => |e1, e2| { float_dot_checked(e1, e2)? },
++                    Float => |e1, e2| { geometric::float_dot(e1,e2).ok_or_else(|| ConstantEvaluatorError::Overflow("in dot built-in".into()))? },
+                     AbstractInt => |e1, e2 | { int_dot_checked(e1, e2)? },
+                     I32 => |e1, e2| { int_dot_wrapping(e1, e2) },
+                     U32 => |e1, e2| { int_dot_wrapping(e1, e2) },
+@@ -1972,20 +1959,10 @@
+                 result.register_as_evaluated_expr(self, span)
+             }
+ 
+-            // unimplemented
+-            crate::MathFunction::Modf
+-            | crate::MathFunction::Frexp
+-            | crate::MathFunction::Ldexp
+-            | crate::MathFunction::Outer
+-            | crate::MathFunction::FaceForward
++            crate::MathFunction::FaceForward
+             | crate::MathFunction::Reflect
+-            | crate::MathFunction::Refract
+-            | crate::MathFunction::Mix
+-            | crate::MathFunction::SmoothStep
+-            | crate::MathFunction::Inverse
+-            | crate::MathFunction::Transpose
+-            | crate::MathFunction::Determinant
+-            | crate::MathFunction::QuantizeToF16
++            | crate::MathFunction::Refract => self.geometric(fun, arg, arg1, arg2, span),
++            crate::MathFunction::QuantizeToF16
+             | crate::MathFunction::Pack4x8snorm
+             | crate::MathFunction::Pack4x8unorm
+             | crate::MathFunction::Pack2x16snorm
+@@ -2001,7 +1978,18 @@
+             | crate::MathFunction::Unpack2x16unorm
+             | crate::MathFunction::Unpack2x16float
+             | crate::MathFunction::Unpack4xI8
+-            | crate::MathFunction::Unpack4xU8 => Err(ConstantEvaluatorError::NotImplemented(
++            | crate::MathFunction::Unpack4xU8 => self.data_packing(fun, arg, span),
++
++            // unimplemented
++            crate::MathFunction::Modf
++            | crate::MathFunction::Frexp
++            | crate::MathFunction::Ldexp
++            | crate::MathFunction::Outer
++            | crate::MathFunction::Mix
++            | crate::MathFunction::SmoothStep
++            | crate::MathFunction::Inverse
++            | crate::MathFunction::Transpose
++            | crate::MathFunction::Determinant => Err(ConstantEvaluatorError::NotImplemented(
+                 format!("{fun:?} built-in function"),
+             )),
+         }
+--- a/vendor/naga/src/proc/mod.rs
++++ b/vendor/naga/src/proc/mod.rs
+@@ -8,9 +8,7 @@
+ mod keyword_set;
+ mod layouter;
+ mod namer;
+-#[cfg(any(feature = "hlsl-out", feature = "spv-out"))]
+ mod normalized;
+-#[cfg(any(feature = "hlsl-out", feature = "spv-out"))]
+ pub(crate) use normalized::NormalizedPack;
+ mod overloads;
+ mod terminator;
+--- a/vendor/naga/src/proc/normalized.rs
++++ b/vendor/naga/src/proc/normalized.rs
+@@ -1,4 +1,4 @@
+-//! WGSL normalized pack的唯一规格目录；各后端只适配目标指令/语法，不各自选择舍入规则。
++//! WGSL normalized通道布局的唯一规格目录；pack/unpack常量和各后端共享bits/scale/signed。
+ /// 输入已经Naga验证为对应vec2/4<f32>；动态NaN仍沿原有限数学合同，不新增作者拒绝。
+ #[derive(Clone, Copy)]
+ pub(crate) struct NormalizedPack {
+@@ -9,19 +9,19 @@
+     pub(crate) const fn from_math(fun: crate::MathFunction) -> Option<Self> {
+         use crate::MathFunction as M;
+         match fun {
+-            M::Pack4x8snorm => Some(Self {
++            M::Pack4x8snorm | M::Unpack4x8snorm => Some(Self {
+                 bits: 8,
+                 signed: true,
+             }),
+-            M::Pack4x8unorm => Some(Self {
++            M::Pack4x8unorm | M::Unpack4x8unorm => Some(Self {
+                 bits: 8,
+                 signed: false,
+             }),
+-            M::Pack2x16snorm => Some(Self {
++            M::Pack2x16snorm | M::Unpack2x16snorm => Some(Self {
+                 bits: 16,
+                 signed: true,
+             }),
+-            M::Pack2x16unorm => Some(Self {
++            M::Pack2x16unorm | M::Unpack2x16unorm => Some(Self {
+                 bits: 16,
+                 signed: false,
+             }),

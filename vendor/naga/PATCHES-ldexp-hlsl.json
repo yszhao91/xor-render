@@ -1,0 +1,81 @@
+{
+  "schema": "XOR_NAGA_LDEXP_HLSL_BOUNDARY_V1",
+  "relation": "local_backend_fix_from_actual_normal_gpu_not_upstream_backport",
+  "base": "R15已安装four-numeric+watch；CPU311/0/7且首次正常产品DX四词真实错误",
+  "normative": "https://www.w3.org/TR/2026/CRD-WGSL-20261026/#ldexp-builtin",
+  "actual_failure": {
+    "path": "D:/Projects/Xor/.tmp/xsl-four-numeric-20261107/normal-product-r1/exception.txt",
+    "independent": "D:/Projects/Xor/.tmp/xsl-four-numeric-20261107/first-compute-independent-r1.json",
+    "backend": "DX12",
+    "words": [
+      92,
+      93,
+      94,
+      95
+    ],
+    "inputs_or_oracle_changed": false
+  },
+  "diagnostic_same_package": "D:/Projects/Xor/.tmp/xsl-four-numeric-20261107/diagnostic-same-package-r1/result.json",
+  "official_compiler_reference": {
+    "url": "https://raw.githubusercontent.com/microsoft/DirectXShaderCompiler/v1.8.2505.1/lib/HLSL/HLOperationLower.cpp",
+    "version_tag": "v1.8.2505.1",
+    "sha256": "ed8ace43cbb613191a332715ed6b96962353401fee9fda979dd10b66eefa7823",
+    "not_claimed_local_dxc_version": true
+  },
+  "microsoft_docs": [
+    "https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-ldexp",
+    "https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-variable-syntax"
+  ],
+  "algorithm": "原WrappedMath只为实际用到的f32 scalar/vec生成同名重载：先ldexp(x,min(k,127))，再按k>127乘2或1；两乘法链由局部precise禁止重关联，参数按原调用只求一次。",
+  "safe_i32_min": "仅min/比较，无指数取负/减法；保原负指数intrinsic路径",
+  "changed_sources": [
+    {
+      "path": "src/back/hlsl/help.rs",
+      "before_sha256": "12ddb9d08fe64eb34b66ae2166edffce5106a04ccef0b8cc0391a6fafd676270",
+      "after_sha256": "a0ed625c275e12835c07a8c06b598b883e28f4619a902d956d77841cc0407120"
+    },
+    {
+      "path": "src/back/hlsl/keywords.rs",
+      "before_sha256": "35285ad56319ba8c8ba86064d71e7cdba82303ecfe4cfda97fb983a53c17a14b",
+      "after_sha256": "1d07adb5b86ce0b34b96ec4de7dcbb028935741adddd16a7f487d2ff9e4b9a35"
+    },
+    {
+      "path": "src/back/hlsl/ldexp.rs",
+      "before_sha256": null,
+      "after_sha256": "dbd28476f629f266a9efcb85f04e0a41df2ca71fcc34f92ff9c29d3f52e6aa05"
+    },
+    {
+      "path": "src/back/hlsl/mod.rs",
+      "before_sha256": "0f79ebd47da1cc93ac3c1ede45b7c650427ab70e6267ac87190ee5f0522b9fc3",
+      "after_sha256": "d217b901e7507d5275ac7df57f6a75de94faed1aacb8105aa4440edb7ba83789"
+    },
+    {
+      "path": "src/back/hlsl/writer.rs",
+      "before_sha256": "2262b2dc5e596a046a628f25d462d02c77f3c18e5ea72d614aad24c8b6ba6354",
+      "after_sha256": "836b16d7787b014254b1c30fc197fc263201ae40af8571a347e5990abee9f155"
+    }
+  ],
+  "diff": {
+    "path": "xor-ldexp-hlsl.patch",
+    "sha256": "949a9a07bc071337bc873592ef5cbb322be516598f088c2e446e5d0802b8f352"
+  },
+  "unchanged": [
+    "Python/frontend/Cook/Host/全部原数值输入与允许集合",
+    "CPU libm/evaluator/const与override指数资格",
+    "SPV/GLSL/MSL原后端路径：同包VK Compute/Fragment实测114/114所以不扩大",
+    "GPU flags/Device features/格式/布局/预算/PSO keys",
+    "所有旧补丁原件/许可证/VCS/Cargo.lock"
+  ],
+  "fingerprint": "唯一Core身份追加实际hlsl/help.rs/keywords.rs/ldexp.rs；原mod/writer feeds保留，Cook沿原身份重算不兼容解旧。",
+  "validation": {
+    "status": "raw_not_installed_or_compiled",
+    "rustfmt_exit": 0,
+    "new_cpu_writer_contracts": 1,
+    "gpu_retest": "Root沿同原17 normal流程；原输入/guards/oracle不变"
+  },
+  "limits": [
+    "仅已证实的f32 HLSL；f16/f64仍保旧实现与开放边界",
+    "不声称新CPU writer断言等于真实GPU通过",
+    "参考DXC v1.8.2505.1不冒本次本机DXC二进制版本"
+  ]
+}

@@ -1,0 +1,46 @@
+//! E79动态真实source/reindex/codec/限额算法身份，缓存不猜schema等价。
+use sha2::{Digest, Sha256};
+pub(super) fn feed(h: &mut Sha256) {
+    h.update(include_bytes!("../../model_importer/dynamic.rs"));
+    h.update(include_bytes!("../../model_importer/dynamic/animation.rs"));
+    h.update(include_bytes!("../../model_importer/dynamic/capacity.rs"));
+    h.update(include_bytes!("../../model_importer/dynamic/codec.rs"));
+    h.update(include_bytes!("../../model_importer/dynamic/read_plan.rs"));
+    h.update(include_bytes!("../../model_importer/dynamic/graph.rs"));
+    h.update(include_bytes!("../../model_importer/dynamic/skin.rs"));
+    h.update(include_bytes!("../../model_importer/dynamic/validation.rs"));
+    h.update(include_bytes!(
+        "../../model_importer/dynamic/validation/clips.rs"
+    ));
+    h.update(include_bytes!("../../model_importer/dynamic/weights.rs"));
+    h.update(include_bytes!("../../model_importer/dynamic/wire.rs"));
+    h.update(include_bytes!("../../model_importer/dynamic/wire/read.rs"));
+    h.update(include_bytes!(
+        "../../model_importer/dynamic/wire/read/clips.rs"
+    ));
+    h.update(include_bytes!(
+        "../../model_importer/dynamic/wire/reader.rs"
+    ));
+    h.update(include_bytes!("../../model_importer/dynamic/wire/write.rs"));
+    h.update(include_bytes!("../../model_importer/geometry.rs"));
+    h.update(include_bytes!("../../model_importer/geometry/frame.rs"));
+    h.update(include_bytes!("../../model_importer/geometry/reindex.rs"));
+    h.update(include_bytes!("../../model_importer/loader.rs"));
+    h.update(include_bytes!("../../model_importer/payload.rs"));
+    h.update(include_bytes!("../../model_importer/payload/decode.rs"));
+    h.update(include_bytes!("../../model_importer/payload/encode.rs"));
+    h.update(include_bytes!("../../model_importer/payload/preflight.rs"));
+    h.update(include_bytes!("../../model_importer/payload/read_plan.rs"));
+    h.update(include_bytes!("../../model_importer/payload/schema.rs"));
+    h.update(include_bytes!("../../model_importer/payload/skin.rs"));
+    h.update(include_bytes!("../../model_importer/payload/validation.rs"));
+    h.update(include_bytes!("../../model_importer/primitive.rs"));
+    h.update(include_bytes!("../../model_importer/scene.rs"));
+    h.update(include_bytes!("../../model_importer/settings.rs"));
+    h.update(include_bytes!("../../model_importer/strict.rs"));
+    h.update(include_bytes!("../../model_importer/types.rs"));
+    h.update(include_bytes!("../../model_importer/types/dynamic.rs"));
+    h.update(include_bytes!("../../model_importer/types/dynamic/clip.rs"));
+    h.update(include_bytes!("../../model_importer/types/dynamic/node.rs"));
+    h.update(include_bytes!("../../model_importer/types/dynamic/skin.rs"));
+}

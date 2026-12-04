@@ -1,0 +1,502 @@
+--- a/src/front/wgsl/lower/mod.rs
++++ b/src/front/wgsl/lower/mod.rs
+@@ -25,6 +25,7 @@
+ use construction::Constructor;
+ use template_list::TemplateListIter;
+ 
++mod bitcast;
+ mod construction;
+ mod conversion;
+ mod template_list;
+@@ -3079,58 +3080,11 @@
+             match function_name {
+                 "bitcast" => {
+                     let ty = template_params.ty(self, ctx)?;
+-
+                     let mut args = ctx.prepare_args(arguments, 1, function_span);
+                     let expr = self.expression(args.next()?, ctx)?;
+                     args.finish()?;
+-
+-                    // 32位bitcast保持真实标量/向量形状；不能只取目标scalar.kind丢失N。
+-                    let shape = |inner: &ir::TypeInner| match *inner {
+-                        ir::TypeInner::Scalar(scalar) => Some((1u8, scalar)),
+-                        ir::TypeInner::Vector { size, scalar } => Some((size as u8, scalar)),
+-                        _ => None,
+-                    };
+-                    let source = shape(resolve!(ctx, expr).inner_with(&ctx.module.types));
+-                    let target = shape(&ctx.module.types[ty].inner);
+-                    if let (
+-                        Some((source_size, source_scalar)),
+-                        Some((target_size, target_scalar)),
+-                    ) = (source, target)
+-                    {
+-                        if source_scalar.width == 4
+-                            && target_scalar.width == 4
+-                            && source_size != target_size
+-                        {
+-                            let ty_resolution = resolve!(ctx, expr);
+-                            return Err(Box::new(Error::BadTypeCast {
+-                                from_type: ctx.type_resolution_to_string(ty_resolution),
+-                                span: function_span,
+-                                to_type: ctx.type_to_string(ty),
+-                            }));
+-                        }
+-                    }
+-
+-                    let element_scalar = match ctx.module.types[ty].inner {
+-                        ir::TypeInner::Scalar(scalar) => scalar,
+-                        ir::TypeInner::Vector { scalar, .. } => scalar,
+-                        _ => {
+-                            let ty_resolution = resolve!(ctx, expr);
+-                            return Err(Box::new(Error::BadTypeCast {
+-                                from_type: ctx.type_resolution_to_string(ty_resolution),
+-                                span: function_span,
+-                                to_type: ctx.type_to_string(ty),
+-                            }));
+-                        }
+-                    };
+-
+-                    (
+-                        ir::Expression::As {
+-                            expr,
+-                            kind: element_scalar.kind,
+-                            convert: None,
+-                        },
+-                        MustUse::Yes,
+-                    )
++                    let result = bitcast::lower(ctx, expr, ty, call_span)?;
++                    return Ok(Some((result, MustUse::Yes)));
+                 }
+                 "coopLoad" | "coopLoadT" => {
+                     let row_major = function_name.ends_with("T");
+--- /dev/null
++++ b/src/front/wgsl/lower/bitcast.rs
+@@ -0,0 +1,73 @@
++//! 保留 WGSL 位重组目标的形状，宽值按原同形位转换统一到 u32。
++use super::*;
++
++pub(super) fn lower<'source>(
++    ctx: &mut ExpressionContext<'source, '_, '_>,
++    value: Handle<ir::Expression>,
++    ty: Handle<ir::Type>,
++    span: Span,
++) -> Result<'source, Handle<ir::Expression>> {
++    let shape = |inner: &ir::TypeInner| match *inner {
++        ir::TypeInner::Scalar(scalar) => Some((1u8, scalar)),
++        ir::TypeInner::Vector { size, scalar } => Some((size as u8, scalar)),
++        _ => None,
++    };
++    let source = shape(resolve_inner!(ctx, value));
++    let target = shape(&ctx.module.types[ty].inner);
++    let bad_cast = |ctx: &ExpressionContext<'source, '_, '_>| {
++        Box::new(Error::BadTypeCast {
++            from_type: ctx.type_resolution_to_string(&ctx.typifier()[value]),
++            span,
++            to_type: ctx.type_to_string(ty),
++        })
++    };
++    let (Some((source_size, source_scalar)), Some((target_size, target_scalar))) = (source, target)
++    else {
++        return Err(bad_cast(ctx));
++    };
++    use ir::Scalar as S;
++    let is_wide = |s| matches!(s, S::U32 | S::I32 | S::F32);
++    if source == target && (is_wide(source_scalar) || source_scalar == S::F16) {
++        return Ok(value);
++    }
++    let cast = |expr, kind| ir::Expression::As {
++        expr,
++        kind,
++        convert: None,
++    };
++    let math = |fun, arg| ir::Expression::Math {
++        fun,
++        arg,
++        arg1: None,
++        arg2: None,
++        arg3: None,
++    };
++    if target_scalar == S::F16 && is_wide(source_scalar) {
++        if source_size > 2 || target_size != source_size * 2 {
++            return Err(bad_cast(ctx));
++        }
++        let arg = if source_scalar == S::U32 {
++            value
++        } else {
++            ctx.append_expression(cast(value, ir::ScalarKind::Uint), span)?
++        };
++        return ctx.append_expression(math(ir::MathFunction::BitcastToF16, arg), span);
++    }
++    if source_scalar == S::F16 && is_wide(target_scalar) {
++        if target_size > 2 || source_size != target_size * 2 {
++            return Err(bad_cast(ctx));
++        }
++        let expr = ctx.append_expression(math(ir::MathFunction::BitcastFromF16, value), span)?;
++        if target_scalar == S::U32 {
++            return Ok(expr);
++        }
++        return ctx.append_expression(cast(expr, target_scalar.kind), span);
++    }
++    if source_scalar == S::F16
++        || target_scalar == S::F16
++        || (source_scalar.width == 4 && target_scalar.width == 4 && source_size != target_size)
++    {
++        return Err(bad_cast(ctx));
++    }
++    ctx.append_expression(cast(value, target_scalar.kind), span)
++}
+--- a/src/ir/mod.rs
++++ b/src/ir/mod.rs
+@@ -1446,6 +1446,9 @@
+     Unpack2x16float,
+     Unpack4xI8,
+     Unpack4xU8,
++    // Native half bitcasts. Wide lanes are unsigned containers for raw bits.
++    BitcastToF16,
++    BitcastFromF16,
+ }
+ 
+ /// Sampling modifier to control the level of detail.
+--- a/src/proc/mod.rs
++++ b/src/proc/mod.rs
+@@ -325,6 +325,7 @@
+             Self::Unpack2x16float => 1,
+             Self::Unpack4xI8 => 1,
+             Self::Unpack4xU8 => 1,
++            Self::BitcastToF16 | Self::BitcastFromF16 => 1,
+         }
+     }
+ }
+--- a/src/proc/overloads/mathfunction.rs
++++ b/src/proc/overloads/mathfunction.rs
+@@ -109,10 +109,39 @@
+             Mf::QuantizeToF16 => regular!(1, SCALAR|VECN of F32).into(),
+             Mf::ExtractBits => extract_bits().into(),
+             Mf::InsertBits => insert_bits().into(),
++            Mf::BitcastToF16 | Mf::BitcastFromF16 => half_bitcast(self).into(),
+         };
+ 
+         set
+     }
++}
++
++fn half_bitcast(fun: ir::MathFunction) -> List {
++    use ir::{Scalar, TypeInner, VectorSize};
++    let wide = [
++        TypeInner::Scalar(Scalar::U32),
++        TypeInner::Vector {
++            size: VectorSize::Bi,
++            scalar: Scalar::U32,
++        },
++    ];
++    let half = [
++        TypeInner::Vector {
++            size: VectorSize::Bi,
++            scalar: Scalar::F16,
++        },
++        TypeInner::Vector {
++            size: VectorSize::Quad,
++            scalar: Scalar::F16,
++        },
++    ];
++    list(wide.into_iter().zip(half).map(move |(word, pair)| {
++        if fun == ir::MathFunction::BitcastToF16 {
++            rule([word], pair)
++        } else {
++            rule([pair], word)
++        }
++    }))
+ }
+ 
+ fn ldexp() -> List {
+--- a/src/valid/expression.rs
++++ b/src/valid/expression.rs
+@@ -1171,6 +1171,17 @@
+             } => {
+                 if matches!(
+                     fun,
++                    crate::MathFunction::BitcastToF16 | crate::MathFunction::BitcastFromF16
++                ) && !self
++                    .capabilities
++                    .contains(crate::valid::Capabilities::SHADER_FLOAT16)
++                {
++                    return Err(ExpressionError::MissingCapabilities(
++                        crate::valid::Capabilities::SHADER_FLOAT16,
++                    ));
++                }
++                if matches!(
++                    fun,
+                     crate::MathFunction::QuantizeToF16
+                         | crate::MathFunction::Pack2x16float
+                         | crate::MathFunction::Unpack2x16float
+--- a/src/proc/constant_evaluator.rs
++++ b/src/proc/constant_evaluator.rs
+@@ -1990,6 +1990,9 @@
+             | crate::MathFunction::Unpack4xU8 => self.data_packing(fun, arg, span),
+ 
+             crate::MathFunction::Ldexp => self.ldexp(arg, arg1.unwrap(), span),
++            crate::MathFunction::BitcastToF16 | crate::MathFunction::BitcastFromF16 => {
++                self.reinterpret_f16(arg, fun, span)
++            }
+ 
+             crate::MathFunction::Modf | crate::MathFunction::Frexp => {
+                 self.decompose(fun, arg, span)
+--- a/src/proc/constant_evaluator/reinterpret.rs
++++ b/src/proc/constant_evaluator/reinterpret.rs
+@@ -1,4 +1,4 @@
+-//! 32位同形重解释只改变标量种类；形状与常量Literal注册复用原Evaluator。
++//! 原位重解释与 binary16 重组只操作位。常量 Literal 沿原注册和资格验证。
+ use super::*;
+ impl ConstantEvaluator<'_> {
+     pub(super) fn reinterpret_32(
+@@ -48,3 +48,37 @@
+         result.register_as_evaluated_expr(self, span)
+     }
+ }
++
++impl ConstantEvaluator<'_> {
++    pub(super) fn reinterpret_f16(
++        &mut self,
++        expr: Handle<Expression>,
++        fun: crate::MathFunction,
++        span: Span,
++    ) -> Result<Handle<Expression>, ConstantEvaluatorError> {
++        let input = self.extract_vec(expr, true)?;
++        let result = match (fun, input) {
++            (crate::MathFunction::BitcastToF16, LiteralVector::U32(words))
++                if (1..=2).contains(&words.len()) =>
++            {
++                let mut halves = ArrayVec::new();
++                for word in words {
++                    halves.push(f16::from_bits(word as u16));
++                    halves.push(f16::from_bits((word >> 16) as u16));
++                }
++                LiteralVector::F16(halves)
++            }
++            (crate::MathFunction::BitcastFromF16, LiteralVector::F16(halves))
++                if matches!(halves.len(), 2 | 4) =>
++            {
++                let mut words = ArrayVec::new();
++                for pair in halves.chunks_exact(2) {
++                    words.push(u32::from(pair[0].to_bits()) | (u32::from(pair[1].to_bits()) << 16));
++                }
++                LiteralVector::U32(words)
++            }
++            _ => return Err(ConstantEvaluatorError::InvalidMathArg),
++        };
++        result.register_as_evaluated_expr(self, span)
++    }
++}
+--- a/src/back/spv/block.rs
++++ b/src/back/spv/block.rs
+@@ -1864,6 +1864,12 @@
+                         ))
+                     }
+                     Mf::Pack2x16float => MathOp::Ext(spirv::GlslStd450Op::PackHalf2x16),
++                    Mf::BitcastToF16 | Mf::BitcastFromF16 => MathOp::Custom(Instruction::unary(
++                        spirv::Op::Bitcast,
++                        result_type_id,
++                        id,
++                        arg0_id,
++                    )),
+                     fun @ (Mf::Pack4xI8 | Mf::Pack4xU8 | Mf::Pack4xI8Clamp | Mf::Pack4xU8Clamp) => {
+                         let is_signed = matches!(fun, Mf::Pack4xI8 | Mf::Pack4xI8Clamp);
+                         let should_clamp = matches!(fun, Mf::Pack4xI8Clamp | Mf::Pack4xU8Clamp);
+--- /dev/null
++++ b/src/back/hlsl/bitcast.rs
+@@ -0,0 +1,75 @@
++//! Native binary16 只做位解释和整数拼接，SM 6.2 的 half 不走浮点量化。
++use super::{help::WrappedMath, BackendResult, Error, ShaderModel, WrappedType, Writer};
++use crate::{MathFunction, Scalar};
++use core::fmt;
++
++pub(crate) const TO_HALF: &str = "naga_bitcast_to_f16";
++pub(crate) const FROM_HALF: &str = "naga_bitcast_from_f16";
++
++impl<W: fmt::Write> Writer<'_, W> {
++    pub(super) fn write_half_bitcast(
++        &mut self,
++        fun: MathFunction,
++        components: Option<u32>,
++    ) -> BackendResult {
++        if self.options.shader_model < ShaderModel::V6_2 {
++            return Err(Error::ShaderModelTooLow(
++                "native binary16 bitcast".into(),
++                ShaderModel::V6_2,
++            ));
++        }
++        if !self.wrapped.insert(WrappedType::Math(WrappedMath {
++            fun,
++            scalar: Scalar::F16,
++            components,
++        })) {
++            return Ok(());
++        }
++
++        if fun == MathFunction::BitcastToF16 {
++            let (result, input, words): (_, _, &[&str]) = match components {
++                None => ("half2", "uint", &["arg"]),
++                Some(2) => ("half4", "uint2", &["arg.x", "arg.y"]),
++                _ => unreachable!("validated bitcast words"),
++            };
++            writeln!(self.out, "{result} {TO_HALF}({input} arg) {{")?;
++            write!(self.out, "    return {result}(")?;
++            for (index, word) in words.iter().enumerate() {
++                if index != 0 {
++                    write!(self.out, ", ")?;
++                }
++                write!(
++                    self.out,
++                    "asfloat16(uint16_t({word} & 0xffffu)), asfloat16(uint16_t({word} >> 16u))"
++                )?;
++            }
++            writeln!(self.out, ");\n}}\n")?;
++        } else {
++            let (result, input, pairs): (_, _, &[(&str, &str)]) = match components {
++                Some(2) => ("uint", "half2", &[("x", "y")]),
++                Some(4) => ("uint2", "half4", &[("x", "y"), ("z", "w")]),
++                _ => unreachable!("validated half pairs"),
++            };
++            writeln!(self.out, "{result} {FROM_HALF}({input} arg) {{")?;
++            if pairs.len() == 2 {
++                write!(self.out, "    return uint2(")?;
++            } else {
++                write!(self.out, "    return ")?;
++            }
++            for (index, (lo, hi)) in pairs.iter().enumerate() {
++                if index != 0 {
++                    write!(self.out, ", ")?;
++                }
++                write!(
++                    self.out,
++                    "(uint(asuint16(arg.{lo})) | (uint(asuint16(arg.{hi})) << 16u))"
++                )?;
++            }
++            if pairs.len() == 2 {
++                write!(self.out, ")")?;
++            }
++            writeln!(self.out, ";\n}}\n")?;
++        }
++        Ok(())
++    }
++}
+--- a/src/back/hlsl/mod.rs
++++ b/src/back/hlsl/mod.rs
+@@ -143,6 +143,7 @@
+ [8bb]: https://gpuweb.github.io/gpuweb/wgsl/#alignment-and-size
+ */
+ 
++mod bitcast;
+ mod conv;
+ mod help;
+ mod keywords;
+--- a/src/back/hlsl/keywords.rs
++++ b/src/back/hlsl/keywords.rs
+@@ -822,6 +822,8 @@
+     super::writer::MODF_FUNCTION,
+     super::writer::FREXP_FUNCTION,
+     super::writer::LDEXP_FUNCTION,
++    super::bitcast::FROM_HALF,
++    super::bitcast::TO_HALF,
+     super::writer::EXTRACT_BITS_FUNCTION,
+     super::writer::INSERT_BITS_FUNCTION,
+     super::writer::SAMPLER_HEAP_VAR,
+--- a/src/back/hlsl/help.rs
++++ b/src/back/hlsl/help.rs
+@@ -1387,6 +1387,9 @@
+                 let arg_ty = func_ctx.resolve_type(arg, &module.types);
+ 
+                 match fun {
++                    crate::MathFunction::BitcastToF16 | crate::MathFunction::BitcastFromF16 => {
++                        self.write_half_bitcast(fun, arg_ty.components())?;
++                    }
+                     crate::MathFunction::Ldexp
+                         if matches!(
+                             arg_ty.scalar(),
+--- a/src/back/hlsl/writer.rs
++++ b/src/back/hlsl/writer.rs
+@@ -3839,6 +3839,8 @@
+                     Mf::InsertBits => Function::Regular(INSERT_BITS_FUNCTION),
+                     // Data Packing
+                     Mf::Pack2x16float => Function::Pack2x16float,
++                    Mf::BitcastToF16 => Function::Regular(super::bitcast::TO_HALF),
++                    Mf::BitcastFromF16 => Function::Regular(super::bitcast::FROM_HALF),
+                     Mf::Pack2x16snorm | Mf::Pack2x16unorm | Mf::Pack4x8snorm | Mf::Pack4x8unorm => {
+                         Function::NormalizedPack(proc::NormalizedPack::from_math(fun).unwrap())
+                     }
+--- a/src/common/wgsl/to_wgsl.rs
++++ b/src/common/wgsl/to_wgsl.rs
+@@ -150,7 +150,7 @@
+             Mf::Unpack4xU8 => "unpack4xU8",
+ 
+             // Non-standard math functions.
+-            Mf::Inverse | Mf::Outer => return None,
++            Mf::Inverse | Mf::Outer | Mf::BitcastToF16 | Mf::BitcastFromF16 => return None,
+         })
+     }
+ }
+--- a/src/back/wgsl/writer.rs
++++ b/src/back/wgsl/writer.rs
+@@ -1802,6 +1802,14 @@
+                     InversePolyfill(InversePolyfill),
+                 }
+ 
++                if matches!(fun, Mf::BitcastToF16 | Mf::BitcastFromF16) {
++                    write!(self.out, "bitcast<")?;
++                    self.write_type_resolution(module, &func_ctx.info[expr].ty)?;
++                    write!(self.out, ">(")?;
++                    self.write_expr(module, arg, func_ctx)?;
++                    write!(self.out, ")")?;
++                    return Ok(());
++                }
+                 let function = match fun.try_to_wgsl() {
+                     Some(name) => Function::Regular(name),
+                     None => match fun {
+--- a/src/back/glsl/writer.rs
++++ b/src/back/glsl/writer.rs
+@@ -3442,6 +3442,9 @@
+                             return Err(Error::UnsupportedExternal("packUnorm2x16".to_owned()));
+                         }
+                     }
++                    Mf::BitcastToF16 | Mf::BitcastFromF16 => {
++                        return Err(Error::UnsupportedScalar(crate::Scalar::F16));
++                    }
+                     Mf::Pack2x16float => {
+                         if self.options.version.supports_pack_unpack_half_2x16() {
+                             "packHalf2x16"
+--- a/src/back/msl/writer.rs
++++ b/src/back/msl/writer.rs
+@@ -2535,7 +2535,7 @@
+                     Mf::Pack4x8unorm => "pack_float_to_unorm4x8",
+                     Mf::Pack2x16snorm => "pack_float_to_snorm2x16",
+                     Mf::Pack2x16unorm => "pack_float_to_unorm2x16",
+-                    Mf::Pack2x16float => "",
++                    Mf::Pack2x16float | Mf::BitcastToF16 | Mf::BitcastFromF16 => "",
+                     Mf::Pack4xI8 => "",
+                     Mf::Pack4xU8 => "",
+                     Mf::Pack4xI8Clamp => "",
+@@ -2636,6 +2636,24 @@
+                         write!(self.out, "float2(as_type<half2>(")?;
+                         self.put_expression(arg, context, false)?;
+                         write!(self.out, "))")?;
++                    }
++                    Mf::BitcastToF16 | Mf::BitcastFromF16 => {
++                        let target = match (fun, arg_type) {
++                            (Mf::BitcastToF16, crate::TypeInner::Scalar(_)) => "half2",
++                            (Mf::BitcastToF16, _) => "half4",
++                            (
++                                Mf::BitcastFromF16,
++                                crate::TypeInner::Vector {
++                                    size: crate::VectorSize::Bi,
++                                    ..
++                                },
++                            ) => "uint",
++                            (Mf::BitcastFromF16, _) => "uint2",
++                            _ => unreachable!(),
++                        };
++                        write!(self.out, "as_type<{target}>(")?;
++                        self.put_expression(arg, context, false)?;
++                        write!(self.out, ")")?;
+                     }
+                     Mf::Pack2x16float => {
+                         write!(self.out, "as_type<uint>(half2(")?;

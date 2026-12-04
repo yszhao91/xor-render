@@ -1,0 +1,110 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "duration_seconds": {
+        "type": "number",
+        "minimum": 0
+      },
+      "frames_per_second": {
+        "type": "number",
+        "minimum": 1,
+        "maximum": 240
+      },
+      "tracks": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            },
+            "property": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "interpolation": {
+              "enum": [
+                "step",
+                "linear"
+              ]
+            },
+            "keys": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "time": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "value": {
+                    "oneOf": [
+                      {
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 1024
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "time",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 10000
+            }
+          },
+          "required": [
+            "id",
+            "target",
+            "property",
+            "interpolation",
+            "keys"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 10000
+      }
+    },
+    "required": [
+      "duration_seconds",
+      "frames_per_second",
+      "tracks"
+    ],
+    "additionalProperties": false
+  },
+  "template": {
+    "duration_seconds": 1,
+    "frames_per_second": 30,
+    "tracks": []
+  }
+}

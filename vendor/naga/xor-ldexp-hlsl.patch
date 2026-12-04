@@ -1,0 +1,122 @@
+--- a/src/back/hlsl/help.rs
++++ b/src/back/hlsl/help.rs
+@@ -1371,6 +1371,9 @@
+                 let arg_ty = func_ctx.resolve_type(arg, &module.types);
+ 
+                 match fun {
++                    crate::MathFunction::Ldexp if arg_ty.scalar() == Some(crate::Scalar::F32) => {
++                        self.write_ldexp_function(module, arg_ty)?;
++                    }
+                     crate::MathFunction::ExtractBits => {
+                         // The behavior of our extractBits polyfill is undefined if offset + count > bit_width. We need
+                         // to first sanitize the offset and count first. If we don't do this, we will get out-of-spec
+--- a/src/back/hlsl/keywords.rs
++++ b/src/back/hlsl/keywords.rs
+@@ -821,6 +821,7 @@
+     // Naga utilities
+     super::writer::MODF_FUNCTION,
+     super::writer::FREXP_FUNCTION,
++    super::writer::LDEXP_FUNCTION,
+     super::writer::EXTRACT_BITS_FUNCTION,
+     super::writer::INSERT_BITS_FUNCTION,
+     super::writer::SAMPLER_HEAP_VAR,
+--- a/src/back/hlsl/ldexp.rs
++++ b/src/back/hlsl/ldexp.rs
+@@ -0,0 +1,64 @@
++//! HLSL ldexp先算exp2会使合法k128伪溢出；同原WrappedMath生成一次有类型helper。
++use super::{help::WrappedMath, writer::LDEXP_FUNCTION, BackendResult, WrappedType, Writer};
++use crate::{MathFunction, Module, Scalar, TypeInner, VectorSize};
++use core::fmt;
++impl<W: fmt::Write> Writer<'_, W> {
++    pub(super) fn write_ldexp_function(
++        &mut self,
++        module: &Module,
++        arg_type: &TypeInner,
++    ) -> BackendResult {
++        let wrapped = WrappedMath {
++            fun: MathFunction::Ldexp,
++            scalar: Scalar::F32,
++            components: arg_type.components(),
++        };
++        if !self.wrapped.insert(WrappedType::Math(wrapped)) {
++            return Ok(());
++        }
++        let (exponent_type, lanes): (TypeInner, &[&str]) = match *arg_type {
++            TypeInner::Scalar(_) => (TypeInner::Scalar(Scalar::I32), &[""]),
++            TypeInner::Vector { size, .. } => {
++                let lanes: &[&str] = match size {
++                    VectorSize::Bi => &[".x", ".y"],
++                    VectorSize::Tri => &[".x", ".y", ".z"],
++                    VectorSize::Quad => &[".x", ".y", ".z", ".w"],
++                };
++                (
++                    TypeInner::Vector {
++                        size,
++                        scalar: Scalar::I32,
++                    },
++                    lanes,
++                )
++            }
++            _ => unreachable!("validated ldexp requires a scalar or vector"),
++        };
++        self.write_value_type(module, arg_type)?;
++        write!(self.out, " {LDEXP_FUNCTION}(")?;
++        self.write_value_type(module, arg_type)?;
++        write!(self.out, " value, ")?;
++        self.write_value_type(module, &exponent_type)?;
++        writeln!(self.out, " exponent) {{")?;
++        write!(self.out, "    precise ")?;
++        self.write_value_type(module, arg_type)?;
++        writeln!(self.out, " result;")?;
++        for (lane, suffix) in lanes.iter().enumerate() {
++            // min只收上界，无指数取负/减法；i32MIN仍沿原intrinsic产生允许的零。
++            writeln!(self.out,"    precise float scaled_{lane} = ldexp(value{suffix}, min(exponent{suffix}, 127));")?;
++            // precise覆盖两个乘法，防DXC/driver合并为value*2^128而再次产生Inf/NaN。
++            // 标量分量条件兼容HLSL2018/2021，不引入vector短路条件或ShaderModel新资格。
++            writeln!(
++                self.out,
++                "    result{suffix} = scaled_{lane} * ((exponent{suffix} > 127) ? 2.0 : 1.0);"
++            )?;
++        }
++        writeln!(
++            self.out,
++            "    return result;
++}}
++"
++        )?;
++        Ok(())
++    }
++}
+--- a/src/back/hlsl/mod.rs
++++ b/src/back/hlsl/mod.rs
+@@ -146,6 +146,7 @@
+ mod conv;
+ mod help;
+ mod keywords;
++mod ldexp;
+ mod normalized;
+ mod ray;
+ mod storage;
+--- a/src/back/hlsl/writer.rs
++++ b/src/back/hlsl/writer.rs
+@@ -30,6 +30,7 @@
+ 
+ pub(crate) const MODF_FUNCTION: &str = "naga_modf";
+ pub(crate) const FREXP_FUNCTION: &str = "naga_frexp";
++pub(crate) const LDEXP_FUNCTION: &str = "naga_ldexp";
+ pub(crate) const EXTRACT_BITS_FUNCTION: &str = "naga_extractBits";
+ pub(crate) const INSERT_BITS_FUNCTION: &str = "naga_insertBits";
+ pub(crate) const SAMPLER_HEAP_VAR: &str = "nagaSamplerHeap";
+@@ -3788,6 +3789,12 @@
+                     Mf::Trunc => Function::Regular("trunc"),
+                     Mf::Modf => Function::Regular(MODF_FUNCTION),
+                     Mf::Frexp => Function::Regular(FREXP_FUNCTION),
++                    Mf::Ldexp
++                        if func_ctx.resolve_type(arg, &module.types).scalar()
++                            == Some(Scalar::F32) =>
++                    {
++                        Function::Regular(LDEXP_FUNCTION)
++                    }
+                     Mf::Ldexp => Function::Regular("ldexp"),
+                     // exponent
+                     Mf::Exp => Function::Regular("exp"),

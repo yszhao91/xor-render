@@ -1,0 +1,305 @@
+--- a/src/proc/constant_evaluator.rs
++++ b/src/proc/constant_evaluator.rs
+@@ -609,6 +609,7 @@
+     };
+ }
+ 
++mod decomposition;
+ mod geometric;
+ mod ldexp;
+ mod packing;
+@@ -660,6 +661,9 @@
+     ///
+     /// [`Splat`]: Expression::Splat
+     types: &'a mut UniqueArena<Type>,
++
++    /// 原 Module 已登记的不可命名结构类型。
++    special_types: &'a crate::SpecialTypes,
+ 
+     /// The module's constant arena.
+     constants: &'a Arena<Constant>,
+@@ -1008,6 +1012,7 @@
+         Self {
+             behavior,
+             types: &mut module.types,
++            special_types: &module.special_types,
+             constants: &module.constants,
+             overrides: &module.overrides,
+             expressions: &mut module.global_expressions,
+@@ -1041,6 +1046,7 @@
+                 WgslRestrictions::Runtime(local_data)
+             }),
+             types: &mut module.types,
++            special_types: &module.special_types,
+             constants: &module.constants,
+             overrides: &module.overrides,
+             expressions,
+@@ -1068,6 +1074,7 @@
+                 block,
+             })),
+             types: &mut module.types,
++            special_types: &module.special_types,
+             constants: &module.constants,
+             overrides: &module.overrides,
+             expressions,
+@@ -1984,10 +1991,12 @@
+ 
+             crate::MathFunction::Ldexp => self.ldexp(arg, arg1.unwrap(), span),
+ 
++            crate::MathFunction::Modf | crate::MathFunction::Frexp => {
++                self.decompose(fun, arg, span)
++            }
++
+             // unimplemented
+-            crate::MathFunction::Modf
+-            | crate::MathFunction::Frexp
+-            | crate::MathFunction::Outer
++            crate::MathFunction::Outer
+             | crate::MathFunction::Mix
+             | crate::MathFunction::SmoothStep
+             | crate::MathFunction::Inverse
+@@ -4133,6 +4142,7 @@
+         let mut solver = ConstantEvaluator {
+             behavior: Behavior::Wgsl(WgslRestrictions::Const(None)),
+             types: &mut types,
++            special_types: &crate::SpecialTypes::default(),
+             constants: &constants,
+             overrides: &overrides,
+             expressions: &mut global_expressions,
+@@ -4332,6 +4342,7 @@
+             let mut solver = ConstantEvaluator {
+                 behavior: Behavior::Wgsl(WgslRestrictions::Const(None)),
+                 types: &mut self.types,
++                special_types: &crate::SpecialTypes::default(),
+                 constants: &Arena::new(),
+                 overrides: &Arena::new(),
+                 expressions: &mut self.expressions,
+@@ -4358,6 +4369,7 @@
+             let mut solver = ConstantEvaluator {
+                 behavior: Behavior::Wgsl(WgslRestrictions::Const(None)),
+                 types: &mut self.types,
++                special_types: &crate::SpecialTypes::default(),
+                 constants: &Arena::new(),
+                 overrides: &Arena::new(),
+                 expressions: &mut self.expressions,
+@@ -4385,6 +4397,7 @@
+             let mut solver = ConstantEvaluator {
+                 behavior: Behavior::Wgsl(WgslRestrictions::Const(None)),
+                 types: &mut self.types,
++                special_types: &crate::SpecialTypes::default(),
+                 constants: &Arena::new(),
+                 overrides: &Arena::new(),
+                 expressions: &mut self.expressions,
+@@ -4479,6 +4492,7 @@
+         let mut solver = ConstantEvaluator {
+             behavior: Behavior::Wgsl(WgslRestrictions::Const(None)),
+             types: &mut types,
++            special_types: &crate::SpecialTypes::default(),
+             constants: &constants,
+             overrides: &overrides,
+             expressions: &mut global_expressions,
+@@ -4598,6 +4612,7 @@
+         let mut solver = ConstantEvaluator {
+             behavior: Behavior::Wgsl(WgslRestrictions::Const(None)),
+             types: &mut types,
++            special_types: &crate::SpecialTypes::default(),
+             constants: &constants,
+             overrides: &overrides,
+             expressions: &mut global_expressions,
+@@ -4692,6 +4707,7 @@
+         let mut solver = ConstantEvaluator {
+             behavior: Behavior::Wgsl(WgslRestrictions::Const(None)),
+             types: &mut types,
++            special_types: &crate::SpecialTypes::default(),
+             constants: &constants,
+             overrides: &overrides,
+             expressions: &mut global_expressions,
+@@ -4775,6 +4791,7 @@
+         let mut solver = ConstantEvaluator {
+             behavior: Behavior::Wgsl(WgslRestrictions::Const(None)),
+             types: &mut types,
++            special_types: &crate::SpecialTypes::default(),
+             constants: &constants,
+             overrides: &overrides,
+             expressions: &mut global_expressions,
+@@ -4864,6 +4881,7 @@
+         let mut solver = ConstantEvaluator {
+             behavior: Behavior::Wgsl(WgslRestrictions::Const(None)),
+             types: &mut types,
++            special_types: &crate::SpecialTypes::default(),
+             constants: &constants,
+             overrides: &overrides,
+             expressions: &mut global_expressions,
+--- /dev/null
++++ b/src/proc/constant_evaluator/decomposition.rs
+@@ -0,0 +1,78 @@
++//! 匿名分解结果沿原预声明类型和常量注册。f16 的分量经精确 f32 中间值计算。
++use super::*;
++use crate::{MathFunction, PredeclaredType, VectorSize};
++
++impl ConstantEvaluator<'_> {
++    pub(super) fn decompose(
++        &mut self,
++        fun: MathFunction,
++        arg: Handle<Expression>,
++        span: Span,
++    ) -> Result<Handle<Expression>, ConstantEvaluatorError> {
++        let values = self.extract_vec(arg, true)?;
++        let scalar = match values {
++            LiteralVector::F16(_) => crate::Scalar::F16,
++            LiteralVector::F32(_) => crate::Scalar::F32,
++            _ => {
++                return Err(ConstantEvaluatorError::NotImplemented(format!(
++                    "{fun:?} constant evaluation requires f16 or f32"
++                )))
++            }
++        };
++        let size = match values.len() {
++            1 => None,
++            2 => Some(VectorSize::Bi),
++            3 => Some(VectorSize::Tri),
++            4 => Some(VectorSize::Quad),
++            _ => return Err(ConstantEvaluatorError::InvalidMathArg),
++        };
++        let result = match fun {
++            MathFunction::Modf => PredeclaredType::ModfResult { size, scalar },
++            MathFunction::Frexp => PredeclaredType::FrexpResult { size, scalar },
++            _ => return Err(ConstantEvaluatorError::InvalidMathArg),
++        };
++        let ty = *self
++            .special_types
++            .predeclared_types
++            .get(&result)
++            .ok_or(ConstantEvaluatorError::InvalidMathArg)?;
++
++        let narrow = |value| {
++            if scalar == crate::Scalar::F16 {
++                Literal::F16(f16::from_f32(value))
++            } else {
++                Literal::F32(value)
++            }
++        };
++        let mut fraction = ArrayVec::new();
++        let mut second = ArrayVec::new();
++        for value in values.to_literal_vec() {
++            let f32_value = match value {
++                Literal::F16(value) => f32::from(value),
++                Literal::F32(value) => value,
++                _ => return Err(ConstantEvaluatorError::InvalidMathArg),
++            };
++            // 两种 libm 原语保留符号零。f16 的有效位及其分解分量均能精确表示。
++            if fun == MathFunction::Modf {
++                let (part, whole) = libm::modff(f32_value);
++                fraction.push(narrow(part));
++                second.push(narrow(whole));
++            } else {
++                let (part, exponent) = libm::frexpf(f32_value);
++                fraction.push(narrow(part));
++                second.push(Literal::I32(exponent));
++            }
++        }
++        let fraction =
++            LiteralVector::from_literal_vec(fraction)?.register_as_evaluated_expr(self, span)?;
++        let second =
++            LiteralVector::from_literal_vec(second)?.register_as_evaluated_expr(self, span)?;
++        self.register_evaluated_expr(
++            Expression::Compose {
++                ty,
++                components: vec![fraction, second],
++            },
++            span,
++        )
++    }
++}
+--- a/src/front/type_gen.rs
++++ b/src/front/type_gen.rs
+@@ -499,55 +499,18 @@
+                     },
+                 }
+             }
+-            crate::PredeclaredType::ModfResult { size, scalar } => {
+-                let float_ty = self.types.insert(
+-                    crate::Type {
+-                        name: None,
+-                        inner: crate::TypeInner::Scalar(scalar),
+-                    },
+-                    Span::UNDEFINED,
+-                );
+-
+-                let (member_ty, second_offset) = if let Some(size) = size {
+-                    let vec_ty = self.types.insert(
+-                        crate::Type {
+-                            name: None,
+-                            inner: crate::TypeInner::Vector { size, scalar },
+-                        },
+-                        Span::UNDEFINED,
+-                    );
+-                    (vec_ty, size as u32 * scalar.width as u32)
+-                } else {
+-                    (float_ty, scalar.width as u32)
+-                };
+-
+-                crate::Type {
+-                    name: Some(name),
+-                    inner: crate::TypeInner::Struct {
+-                        members: vec![
+-                            crate::StructMember {
+-                                name: Some("fract".to_string()),
+-                                ty: member_ty,
+-                                binding: None,
+-                                offset: 0,
+-                            },
+-                            crate::StructMember {
+-                                name: Some("whole".to_string()),
+-                                ty: member_ty,
+-                                binding: None,
+-                                offset: second_offset,
+-                            },
+-                        ],
+-                        span: second_offset * 2,
+-                    },
+-                }
+-            }
+-            crate::PredeclaredType::FrexpResult { size, scalar } => {
++            crate::PredeclaredType::ModfResult { size, scalar }
++            | crate::PredeclaredType::FrexpResult { size, scalar } => {
+                 use crate::proc::Alignment;
+ 
+-                // WGSL 和 SPIR-V 的指数是同分量数的 32 位整数，独立于有效数宽度。
+-                let exponent = crate::Scalar::I32;
+-                let members = [scalar, exponent].map(|scalar| {
++                let (second_field, second_scalar) =
++                    if matches!(&special_type, crate::PredeclaredType::ModfResult { .. }) {
++                        ("whole", scalar)
++                    } else {
++                        // WGSL 和 SPIR-V 的指数始终为同分量数的 i32。
++                        ("exp", crate::Scalar::I32)
++                    };
++                let members = [scalar, second_scalar].map(|scalar| {
+                     let inner = match size {
+                         Some(size) => crate::TypeInner::Vector { size, scalar },
+                         None => crate::TypeInner::Scalar(scalar),
+@@ -558,10 +521,10 @@
+                 let components = size.map_or(1, |size| size as u32);
+                 let factor = size.map_or(Alignment::ONE, Alignment::from);
+                 let fract_align = factor * Alignment::from_width(scalar.width);
+-                let exp_align = factor * Alignment::from_width(exponent.width);
+-                let second_offset = exp_align.round_up(components * u32::from(scalar.width));
+-                let end = second_offset + components * u32::from(exponent.width);
+-                let span = fract_align.max(exp_align).round_up(end);
++                let second_align = factor * Alignment::from_width(second_scalar.width);
++                let second_offset = second_align.round_up(components * u32::from(scalar.width));
++                let end = second_offset + components * u32::from(second_scalar.width);
++                let span = fract_align.max(second_align).round_up(end);
+ 
+                 crate::Type {
+                     name: Some(name),
+@@ -574,7 +537,7 @@
+                                 offset: 0,
+                             },
+                             crate::StructMember {
+-                                name: Some("exp".to_string()),
++                                name: Some(second_field.to_string()),
+                                 ty: members[1],
+                                 binding: None,
+                                 offset: second_offset,

@@ -1,0 +1,176 @@
+//! 重放主图真实不透明集合；同版物理页、可见目录与Count兼容段，不生成另一个筛选器。
+use super::super::programs::SurfaceProducerProgram;
+use crate::{
+    canvas_scene::CanvasDisplayStyle,
+    canvas_wgpu::{scene::SceneRenderer, uploads::FrameUploads, views::FrameView},
+    production::RenderWorkStats,
+};
+
+impl SceneRenderer {
+    pub(super) fn draw_surface_output_routes<'a>(
+        &'a self,
+        pass: &mut wgpu::RenderPass<'a>,
+        uploads: &mut FrameUploads<'_>,
+        style: CanvasDisplayStyle,
+        view: &FrameView,
+        program: &'a SurfaceProducerProgram,
+    ) -> RenderWorkStats {
+        use super::super::super::draw_count::DrawCountRoute;
+        let routes = self.draw_routes(view.profile, view.output_slot as usize);
+        let cached = routes.runs(&self.mesh).map(|runs| {
+            if style == CanvasDisplayStyle::Wireframe {
+                &runs.wireframe_surface[..]
+            } else {
+                &runs.surface[..]
+            }
+        });
+        let route = if style == CanvasDisplayStyle::Wireframe {
+            DrawCountRoute::WireframeSurface
+        } else {
+            DrawCountRoute::Surface
+        };
+        let runs = cached
+            .into_iter()
+            .flatten()
+            .enumerate()
+            .map(|(ordinal, run)| {
+                (
+                    run.base_batch as usize,
+                    run.bins.clone(),
+                    run.page,
+                    Some((route, ordinal)),
+                )
+            });
+        let single = cached
+            .is_none()
+            .then(|| 0..routes.count(&self.mesh))
+            .into_iter()
+            .flatten()
+            .map(|bin| {
+                (
+                    routes.base_batch(&self.mesh, bin),
+                    bin as u32..bin as u32 + 1,
+                    routes.geometry(&self.mesh, bin).page,
+                    None,
+                )
+            });
+        let mut work = RenderWorkStats::default();
+        let materials = self.materials.as_ref().expect("同版实际材质库");
+        let clipped = super::super::super::draw_routes::clip_runs(
+            routes,
+            &self.mesh,
+            runs.chain(single),
+            super::super::super::view_params::columns(view.raster_camera().view_projection()),
+        );
+        for (base, bins, page, cached_run) in clipped {
+            let batch = &self.mesh.batches[base];
+            let geometry = routes.geometry(&self.mesh, bins.start as usize);
+            if (!routes.indirect() && batch.hlod_proxy)
+                || !super::eligible(batch, style)
+                || (bins.end - bins.start == 1 && geometry.triangles.is_empty())
+            {
+                continue;
+            }
+            let dynamic = program.outputs.motion_vectors
+                && self.geometry_pages.has_skin_page(page.0 as usize);
+            let program = if dynamic {
+                self.surface_outputs.dynamic_program(
+                    program.outputs,
+                    self.targets
+                        .as_ref()
+                        .unwrap()
+                        .auxiliary
+                        .as_ref()
+                        .unwrap()
+                        .views()
+                        .predicted_previous_depth_source
+                        .is_some(),
+                )
+            } else {
+                program
+            };
+            let program = if batch.wind_recipe.is_some() {
+                self.surface_outputs.wind_program(
+                    program.outputs,
+                    self.targets
+                        .as_ref()
+                        .unwrap()
+                        .auxiliary
+                        .as_ref()
+                        .unwrap()
+                        .views()
+                        .predicted_previous_depth_source
+                        .is_some(),
+                    dynamic,
+                )
+            } else {
+                program
+            };
+            work.resource_bind_calls +=
+                self.bind_wind_scene(pass, uploads, batch.wind_recipe, view.output_slot, false);
+            if dynamic {
+                self.bind_skin_previous(page.0 as usize, pass, uploads);
+            }
+            if program.outputs.object_id && !self.pipelines.storage_instances {
+                self.surface_identity.as_ref().unwrap().bind_slot(
+                    pass,
+                    uploads,
+                    if dynamic { 3 } else { 2 },
+                );
+            }
+            let raster = crate::canvas_wgpu::scene::pipeline::raster::slot(
+                batch.double_sided,
+                self.skin_mirrored(base, batch.mirrored),
+            );
+            program.retain_author(&batch.material_key, raster, uploads);
+            pass.set_pipeline(program.get_for_material(
+                routes.indirect(),
+                batch.double_sided,
+                self.skin_mirrored(base, batch.mirrored),
+                &batch.material_key,
+            ));
+            pass.set_bind_group(
+                1,
+                if program.retains_program(&batch.material_key, raster)
+                    && batch.material_key.control_key().is_none()
+                {
+                    super::super::import_resources::bind_group(
+                        materials,
+                        &batch.material_key,
+                        uploads,
+                        super::super::import_resources::family(&batch.material_key),
+                    )
+                } else if program.retains_program(&batch.material_key, raster)
+                    && batch.material_key.control_key().is_some()
+                {
+                    materials.control_bind_group_with_resources(&batch.material_key, uploads)
+                } else {
+                    materials.bind_group_with_resources(&batch.material_key, uploads)
+                },
+                &[],
+            );
+            self.geometry_pages.bind(page, pass, uploads);
+            work.geometry_page_bind_calls += 1;
+            if routes.indirect() {
+                work += routes.draw_run(
+                    pass,
+                    view.output_slot as usize,
+                    bins,
+                    false,
+                    cached_run,
+                    uploads,
+                );
+            } else {
+                pass.draw_indexed(geometry.triangles.clone(), 0, batch.instances.clone());
+                work.indexed(
+                    geometry.triangles.end - geometry.triangles.start,
+                    batch.instances.end - batch.instances.start,
+                    false,
+                );
+            }
+            work.pipeline_bind_calls += 1;
+            work.resource_bind_calls += 1;
+        }
+        work
+    }
+}

@@ -1,0 +1,6 @@
+# 由 Xor 单一源码导出；请在源仓库修改。
+"package" = { "name" = "oss-asset-cook", "version" = "0.1.0", "edition" = "2024", "publish" = false }
+"dependencies" = { "xor-asset" = { "path" = "../../crates/xor-asset" }, "image" = { "version" = "0.25", "default-features" = false, "features" = ["png"] }, "tempfile" = { "version" = "3.14" } }
+"profile" = { "dev" = { "debug" = 0, "incremental" = false }, "test" = { "debug" = 0, "incremental" = false } }
+"workspace" = { "resolver" = "2" }
+"patch" = { "crates-io" = { "naga" = { "path" = "../../vendor/naga" }, "naga_oil" = { "path" = "../../vendor/naga_oil" }, "winit" = { "path" = "../../vendor/winit" } } }

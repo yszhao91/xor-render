@@ -1,0 +1,40 @@
+{
+  "schema": "XOR_NAGA_CONST_DECOMPOSITION_V1",
+  "relation": "local_const_evaluator_fix",
+  "package": "naga 29.0.1",
+  "algorithm_owner": "libm 0.2.16 modff/frexpf",
+  "before_evaluator": "Modf/Frexp built-in function NotImplemented",
+  "normative": [
+    "https://www.w3.org/TR/2026/CRD-WGSL-20261026/#modf-builtin",
+    "https://www.w3.org/TR/2026/CRD-WGSL-20261026/#frexp-builtin"
+  ],
+  "changed_sources": [
+    {
+      "path": "src/proc/constant_evaluator.rs",
+      "before_sha256": "fac5c8f73a3563027dab64983ebff9d02a0eea84f7224fcfca586d002785027d",
+      "after_sha256": "3c1126307b9950c0d4214bdcbf96ac3901f2637ffaadf5c992400412528d8491"
+    },
+    {
+      "path": "src/proc/constant_evaluator/decomposition.rs",
+      "before_sha256": null,
+      "after_sha256": "d50cd56fb8ffc61b9b866b99b46de8f474985bff2427091bcfa4131868fe8935"
+    },
+    {
+      "path": "src/front/type_gen.rs",
+      "before_sha256": "e3cd96d9727e2c22845c1b49118417bc1d3522bbe5d786cb726f3a53e66d1e90",
+      "after_sha256": "ad5f8992422764e9e19b1758dbf9c7be8a5e39363ad402d634bf8c19c5882200"
+    }
+  ],
+  "patch": {
+    "path": "xor-const-decomposition.patch",
+    "sha256": "a918942e5abfae94e625c574c9ebb9920d658045fe2144942fcace751afab21e",
+    "apply_from": "vendor/naga",
+    "replay_verified": true
+  },
+  "scope": "WGSL/Python XSL 具体 f32/f16 的标量和向量创建期常量与 override，复用预声明结构。",
+  "limits": [
+    "AbstractFloat 匿名类型和显式特殊类型 f64 未增加支持",
+    "Portable WGSL writer 对保留的匿名结构仍沿原可失败边界"
+  ],
+  "status": "raw_replayed_cpu_and_product_pending"
+}

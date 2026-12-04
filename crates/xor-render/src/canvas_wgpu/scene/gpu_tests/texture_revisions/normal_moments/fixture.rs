@@ -1,0 +1,54 @@
+//! 原正常生产入口+实际PNG作者过滤；参考是独立fresh renderer，不借旧候选。
+use super::*;
+pub(super) fn config() -> ProductionRendererConfig {
+    ProductionRendererConfig {
+        specular_aa: SpecularAaMode::GeometricAndTexture,
+        material_texture_residency: MaterialTextureResidencyPolicy::MaxDimension(2),
+        ..f::config()
+    }
+}
+pub(super) fn input(revision: u64) -> (CanvasSceneSnapshot, RenderAssetSnapshot) {
+    let (mut scene, mut assets) = data::input();
+    replace(&mut assets, revision);
+    for object in &mut scene.objects {
+        object.material.inline_surface.emissive_color = [0.; 3];
+        object.material.inline_surface.emissive_strength = 0.;
+        object.material.inline_surface.metallic = 0.6;
+        object.material.inline_surface.roughness = 0.2;
+        object.material.inline_textures.emissive = None;
+        object.material.inline_textures.normal = Some("revision-image".into());
+    }
+    let mut light = crate::canvas_scene::CanvasSceneLight::new(
+        "moment-key",
+        crate::canvas_scene::CanvasLightKind::Directional,
+    );
+    light.direction = [-0.7, -0.2, -1.];
+    light.intensity = 4000.;
+    scene.lights.push(light);
+    (scene, assets)
+}
+pub(super) fn replace(assets: &mut RenderAssetSnapshot, revision: u64) {
+    let source = super::super::super::super::textures::normal_moment_test_assets(revision);
+    assets.textures = source.textures;
+    assets.normal_statistics = source.normal_statistics;
+}
+pub(super) fn renderer(
+    ctx: &Arc<GpuContext>,
+    scene: &CanvasSceneSnapshot,
+    assets: &RenderAssetSnapshot,
+    config: ProductionRendererConfig,
+) -> WgpuCanvasRenderer {
+    f::renderer(ctx, scene, assets, config)
+}
+pub(super) fn reference(
+    renderer: &WgpuCanvasRenderer,
+    ctx: &Arc<GpuContext>,
+    scene: &CanvasSceneSnapshot,
+    assets: &RenderAssetSnapshot,
+    capture: &f::Capture,
+    label: &str,
+) {
+    let mut fresh = self::renderer(ctx, scene, assets, config());
+    io::equal(label, capture, &f::draw(&mut fresh, ctx));
+    io::save(label, renderer, capture);
+}

@@ -1,0 +1,26 @@
+//! 共享屏幕附件的真实分配目录；请求、访问和解析合同属于同一生产图。
+pub(super) mod access;
+mod api;
+#[cfg(test)]
+mod count_tests;
+#[cfg(test)]
+mod domain_tests;
+#[cfg(test)]
+mod tests;
+mod validation;
+
+#[cfg(test)]
+use crate::canvas::CanvasAuxiliaryOutputs;
+use crate::canvas::PhysicalCanvasRect;
+pub(super) use access::{attach, validate_postconditions};
+
+mod types;
+pub use types::*;
+
+/// 完成纯校验后的目录；共享atlas按真实allocation去重，不重复计费。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AuxiliaryGraphLayout {
+    views: Vec<AuxiliaryGraphView>,
+    source_ids: Option<AuxiliaryGraphBuffer>,
+    accesses: Vec<AuxiliaryGraphAccess>,
+}

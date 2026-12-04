@@ -1,0 +1,79 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "bones": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            },
+            "parent": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "bind_pose": {
+              "type": "object",
+              "properties": {
+                "translation": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "rotation_degrees": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "scale": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              },
+              "required": [
+                "translation",
+                "rotation_degrees",
+                "scale"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "id",
+            "parent",
+            "bind_pose"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 10000
+      }
+    },
+    "required": [
+      "bones"
+    ],
+    "additionalProperties": false
+  },
+  "template": {
+    "bones": []
+  }
+}

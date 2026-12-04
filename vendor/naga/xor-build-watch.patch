@@ -1,0 +1,9 @@
+--- a/build.rs
++++ b/build.rs
+@@ -1,4 +1,6 @@
+ fn main() {
++    // 仅依赖Cargo的feature/target输入；文档不参与本构建脚本。
++    println!("cargo:rerun-if-changed=build.rs");
+     cfg_aliases::cfg_aliases! {
+         dot_out: { feature = "dot-out" },
+         glsl_out: { feature = "glsl-out" },

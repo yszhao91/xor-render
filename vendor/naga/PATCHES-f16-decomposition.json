@@ -1,0 +1,143 @@
+{
+  "schema": "XOR_NAGA_F16_DECOMPOSITION_V1",
+  "relation": "local_wgsl_type_and_hlsl_backend_fixes_not_upstream_backport",
+  "upstream": {
+    "package": "naga",
+    "version": "29.0.1",
+    "archive_sha256": "aa2630921705b9b01dcdd0b6864b9562ca3c1951eecd0f0c4f5f04f61e412647",
+    "upstream_git": "923b896955655600c38ac93d6e9ae26845682f80"
+  },
+  "base": "Xor previously recorded numeric, f16 finite-validation and HLSL ldexp patches",
+  "normative": {
+    "frexp_i32_and_vector_shape": "https://www.w3.org/TR/2026/CRD-WGSL-20261026/#frexp-builtin",
+    "modf": "https://www.w3.org/TR/2026/CRD-WGSL-20261026/#modf-builtin",
+    "ldexp_exponent": "https://www.w3.org/TR/2026/CRD-WGSL-20261026/#ldexp-builtin",
+    "spirv_frexp_struct_exponent_32_bit": "https://registry.khronos.org/SPIR-V/specs/unified1/GLSL.std.450.html"
+  },
+  "hlsl_intrinsics": [
+    "https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-frexp",
+    "https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-modf",
+    "https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-ldexp"
+  ],
+  "actual_first_failure": {
+    "log": "D:/Projects/Xor/.tmp/xsl-closeout-wave3-20261117/cpu-xor_xsl-r2.log",
+    "sha256": "b523f8cda87c637193262804354b226b3fce13911e96683f4a03624d719a42de",
+    "passed": 343,
+    "failed": 3,
+    "ignored": 7,
+    "line_references": [
+      361,
+      384,
+      442
+    ],
+    "causes": [
+      "frexp 的 f16 输入误给 i16 指数，无法给 i32 输出或用作 ldexp 的 i32 参数。",
+      "同一根因使完整混合 f16 / f32 作者夹具失败。",
+      "测试以显式 vec2h 转换当作混型负控。这项测试改为实际 f32 向量。"
+    ]
+  },
+  "changed_sources": [
+    {
+      "path": "src/back/hlsl/help.rs",
+      "before_sha256": "a0ed625c275e12835c07a8c06b598b883e28f4619a902d956d77841cc0407120",
+      "after_sha256": "3e55313284b5ade568c2053e6d07c8cd733d1fa98e938db8a3e06573e5115f7a"
+    },
+    {
+      "path": "src/back/hlsl/ldexp.rs",
+      "before_sha256": "dbd28476f629f266a9efcb85f04e0a41df2ca71fcc34f92ff9c29d3f52e6aa05",
+      "after_sha256": "769cea991bb424264f67e55d57d629676ea2ae5dbaedf8551c2e8275729f8ef5"
+    },
+    {
+      "path": "src/back/hlsl/writer.rs",
+      "before_sha256": "836b16d7787b014254b1c30fc197fc263201ae40af8571a347e5990abee9f155",
+      "after_sha256": "3ce87c8dc470b2fa0e7d23db183ed9b639dea82351123773fb644f179e80a37c"
+    },
+    {
+      "path": "src/front/type_gen.rs",
+      "before_sha256": "111832af89a268ae3206d2ba2159b9b9d64224ed09375a29eec142725ea7fb34",
+      "after_sha256": "e3cd96d9727e2c22845c1b49118417bc1d3522bbe5d786cb726f3a53e66d1e90"
+    },
+    {
+      "path": "src/proc/constant_evaluator/ldexp.rs",
+      "before_sha256": "84c5f3757ee91b820a99c6cb914ec38e749d5e1f2867e57a9de84cdb821a0377",
+      "after_sha256": "624869b52975a0ffce345b7f335f664111d5e65bd67ecd1718ea5b39b08d97c4"
+    }
+  ],
+  "patch": {
+    "path": "xor-f16-decomposition.patch",
+    "sha256": "1a263c34a7fc00a3d794925d9a896ec67fad78a850204c5b64891b8d6dbb81f9",
+    "apply_from": "vendor/naga",
+    "replay_verified": true
+  },
+  "impact": [
+    "Naga 预声明 frexp 类型使用标准同形 i32 指数和原 Alignment 路径，按真实成员大小与对齐计算 span。",
+    "HLSL 分解包装以原始 WGSL 输入类型分辨 half 与 float，half 输入无损转换为有正式规格的 float 输入与 out。",
+    "原 DX12 精确 ldexp 包装按 f16/f32 和向量大小重用，f16 中间值采用 float，结果只在写回时舍入。",
+    "const/override ldexp 复用 libm scalbnf，使用原校验器拒绝非有限文字。对 f16 可表示值和舍入中点，f32 中间值能保留精确的二进制缩放。",
+    "Vulkan 原 writer 继续产生 ModfStruct、FrexpStruct 和 Ldexp。SPIR-V 使用预声明结果的 i32 指数。"
+  ],
+  "fingerprint": {
+    "add": "vendor/naga/src/front/type_gen.rs",
+    "already_present": [
+      "vendor/naga/src/back/hlsl/help.rs",
+      "vendor/naga/src/back/hlsl/ldexp.rs",
+      "vendor/naga/src/back/hlsl/writer.rs",
+      "vendor/naga/src/proc/constant_evaluator/ldexp.rs"
+    ],
+    "attributes": "新增 type_gen.rs -text 固定原始字节；新证据 patch 和 JSON 使用 text eol=lf。"
+  },
+  "validation": {
+    "status": "patched_replayed_cpu_and_gpu_pending",
+    "replay_source_sha256_verified": true,
+    "rustfmt": "本次补丁五个供应源通过，前次完整候选十个 Rust 文件通过",
+    "cpu_filter": "python::lowering::tests::f16",
+    "gpu_recipe": "D:/Projects/Xor/.tmp/xsl-f16-math-next/run_product.py --suite full",
+    "same_original_author_fixtures": true,
+    "boundary_tests": [
+      "f16 正常边界 32768/65504",
+      "f16 合法指数16但结果上溢",
+      "f16 下溢、ties-to-even、显式负零和极负指数",
+      "f16 const/override 指数17拒绝、向量指数单 lane 拒绝"
+    ]
+  },
+  "remaining": [
+    "f16/f32 modf/frexp 的 WGSL const evaluator",
+    "Metal/OpenGL 真实产品验证和 f64 目标矩阵"
+  ],
+  "previous_records_sha256": {
+    "UPSTREAM.json": "c5cb983a2e4bb1e70cc0da745a747faa075b5d6787b4174bc11d1967f59c3f19",
+    "LICENSE.APACHE": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+    "LICENSE.MIT": "dc0d97139e8205818c703741c7be7cb3b96888bd5917b8d6fc6133731e403c21",
+    "PATCHES-build-watch.json": "947b63519170df07f9cf784e765d595addb9cca56fc5f041aa30a8153727473b",
+    "PATCHES-f16-finiteness.json": "8e04711e20b89c1765fe9eee5f307d6b5c9c3022e2b4de61f4a5c23f825812d3",
+    "PATCHES-four-numeric.json": "df8a4bdab83c452a86fb8cbcb6f47aa443e757cd05eb9fac0fcc37373706f7e6",
+    "PATCHES-ldexp-hlsl.json": "8e6c33756c5805f269dff803fbdc012d0a99d76eb1bae5b96ca65e6909ed7b64",
+    "PATCHES-normalized.json": "c53a396457a9f778cc2ea8be84610ea16d87d8407776d245656f5dbd9136c2e2",
+    "PATCHES-numeric.json": "d6cbbf9f1cb373fb3280152439ca790bf215ede5853503e139bb09c3b198eee0",
+    "PATCHES.json": "1f5e85762bc8ec12b1e418de5f65139ceddd157aee5a46b991a89e3545ff7768",
+    "xor-bitfields.patch": "61a4a25dcb1806135189f6e62bd0e034891f79a03fbd6c42468cf62fd4bba79d",
+    "xor-build-watch.patch": "890ed95253a19131063b34dd02cbd7a4c283ce4c4e9aa9b7b76b996bab825220",
+    "xor-f16-finiteness.patch": "24636a22fb2048b859d1eaebcd66be0d563027146769e16ad1f09d6715b0aa71",
+    "xor-four-numeric.patch": "e3f0a2d801304aed0cb37b6922c6aea5fc69eefdad8ab85bf8b392d2a9bfac17",
+    "xor-ldexp-hlsl.patch": "949a9a07bc071337bc873592ef5cbb322be516598f088c2e446e5d0802b8f352",
+    "xor-normalized-pack.patch": "de0518fbf529f74525dea6ccc753db66ca8f4886f3ae18015ef9e343939eb29e",
+    "xor-numeric-builtins.patch": "3e9dbd633a8b55c2372af383871245693a9f0c219cf847ead4b12be3777e89aa"
+  },
+  "candidate_compile_failure": {
+    "path": "D:/Projects/Xor/.tmp/xsl-closeout-wave4-20261117/test-build-r1.log",
+    "sha256": "547c328c63fd1857c1bc01867f95ffe54deac5e5c35b25088d8c93ab7048b815",
+    "errors": [
+      {
+        "log_line": 678,
+        "code": "E0502",
+        "source_line": 1264
+      },
+      {
+        "log_line": 679,
+        "code": "E0502",
+        "source_line": 1267
+      }
+    ],
+    "correction": "同一结构名在签名和局部声明分别短借用，隔开生成类型所需的 &mut self。"
+  }
+}

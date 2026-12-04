@@ -1,0 +1,120 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "units": {
+        "enum": [
+          "mm",
+          "cm",
+          "m"
+        ]
+      },
+      "paper": {
+        "enum": [
+          "A0",
+          "A1",
+          "A2",
+          "A3",
+          "A4"
+        ]
+      },
+      "views": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            },
+            "source": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "scale": {
+              "type": "number",
+              "minimum": 1e-06,
+              "maximum": 1000000.0
+            },
+            "projection": {
+              "enum": [
+                "front",
+                "top",
+                "right",
+                "isometric"
+              ]
+            },
+            "position": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          },
+          "required": [
+            "id",
+            "source",
+            "scale",
+            "projection",
+            "position"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 10000
+      },
+      "annotations": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 1024
+            },
+            "position": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          },
+          "required": [
+            "id",
+            "text",
+            "position"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 10000
+      }
+    },
+    "required": [
+      "units",
+      "paper",
+      "views",
+      "annotations"
+    ],
+    "additionalProperties": false
+  },
+  "template": {
+    "units": "mm",
+    "paper": "A4",
+    "views": [],
+    "annotations": []
+  }
+}

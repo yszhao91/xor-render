@@ -1,0 +1,8 @@
+# 由 Xor 单一源码导出；请在源仓库修改。
+"package" = { "edition" = "2021", "rust-version" = "1.84", "name" = "naga_oil", "version" = "0.22.0", "build" = false, "autolib" = false, "autobins" = false, "autoexamples" = false, "autotests" = false, "autobenches" = false, "description" = "a crate for combining and manipulating shaders using naga IR", "readme" = "README.md", "license" = "MIT OR Apache-2.0", "repository" = "https://github.com/bevyengine/naga_oil/" }
+"features" = { "allow_deprecated" = [], "default" = ["test_shader", "glsl"], "glsl" = ["naga/glsl-in", "naga/glsl-out"], "override_any" = [], "prune" = [], "test_shader" = [] }
+"lib" = { "name" = "naga_oil", "path" = "src/lib.rs" }
+"example" = [{ "name" = "pbr_compose_test", "path" = "examples/pbr_compose_test.rs" }]
+"dependencies" = { "codespan-reporting" = { "version" = "0.12" }, "data-encoding" = { "version" = "2.3.2" }, "indexmap" = { "version" = "2" }, "naga" = { "version" = "29", "features" = ["wgsl-in", "wgsl-out", "termcolor"] }, "regex" = { "version" = "1.8" }, "rustc-hash" = { "version" = "1.1" }, "thiserror" = { "version" = "2.0" }, "tracing" = { "version" = "0.1" }, "unicode-ident" = { "version" = "1" } }
+"dev-dependencies" = { "futures-lite" = { "version" = "2" }, "tracing-subscriber" = { "version" = "0.3", "features" = ["std", "fmt"] }, "wgpu" = { "version" = "29", "features" = ["naga-ir"] } }
+"workspace" = { "resolver" = "2" }

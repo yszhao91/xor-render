@@ -1,0 +1,67 @@
+//! 编码A/B后提交/取消、NoRender、共同额度、Renderer退出与最后读者退款。
+use super::*;
+use std::sync::atomic::Ordering;
+pub(super) fn check(c: &Arc<GpuContext>) {
+    let (s, a) = fixture::scene();
+    let q = fixture::requests(&s, true);
+    let mut r = fixture::renderer(c, &s, &a, SceneMsaaMode::Disabled, 0);
+    let target = r.scene.target_budget.clone();
+    let staging = r.upload_pool.test_reserved_owner();
+    let first = fixture::draw(&mut r, c, &q, "e96-life-first");
+    oracle::motion(&first, 0., false);
+    r.set_simulation_time_seconds(0.25).unwrap();
+    let a = capture::encode(&mut r, c, &q).unwrap();
+    let ba = r.scene.wind.bank.as_ref().unwrap().clone();
+    r.set_simulation_time_seconds(0.5).unwrap();
+    let b = capture::encode(&mut r, c, &q).unwrap();
+    let bb = r.scene.wind.bank.as_ref().unwrap().clone();
+    assert_ne!(ba.buffer, bb.buffer);
+    assert_ne!(ba.lease.id(), bb.lease.id());
+    let a = capture::submit(a, c, "e96-life-held-a");
+    oracle::motion(&a, 0.25, true);
+    let b = capture::submit(b, c, "e96-life-held-b");
+    oracle::motion(&b, -0.25, true);
+    drop((ba, bb));
+    let sequence = r.scene.temporal_submitted_sequence();
+    r.set_simulation_time_seconds(0.75).unwrap();
+    let cancelled = capture::encode(&mut r, c, &q).unwrap();
+    r.set_simulation_time_seconds(1.25).unwrap();
+    let kept = capture::encode(&mut r, c, &q).unwrap();
+    drop(cancelled);
+    assert_eq!(r.scene.temporal_submitted_sequence(), sequence);
+    let kept = capture::submit(kept, c, "e96-life-cancel-a-submit-b");
+    oracle::motion(&kept, 0.25, true);
+    let sequence = r.scene.temporal_submitted_sequence();
+    let bank = r.scene.wind.bank.as_ref().unwrap().clone();
+    let mut no = q.clone();
+    no[0].rect.width = 0;
+    let _no = fixture::draw(&mut r, c, &no, "e96-life-no-render");
+    assert_eq!(r.scene.temporal_submitted_sequence(), sequence);
+    assert_eq!(r.scene.wind.bank.as_ref().unwrap().buffer, bank.buffer);
+    let resumed = fixture::draw(&mut r, c, &q, "e96-life-resume");
+    oracle::motion(&resumed, 0., true);
+    drop(bank);
+    // 实际所有target剩余额度被持有时，下一私有slab必须冷拒，baseline不提前发布。
+    let sequence = r.scene.temporal_submitted_sequence();
+    let bank = r.scene.wind.bank.as_ref().unwrap().clone();
+    let spare = target.limit_bytes() - target.used_bytes();
+    let reservation = target.reserve(spare).unwrap();
+    assert!(capture::encode(&mut r, c, &q).is_err());
+    assert_eq!(r.scene.temporal_submitted_sequence(), sequence);
+    assert_eq!(r.scene.wind.bank.as_ref().unwrap().buffer, bank.buffer);
+    drop((reservation, bank));
+    // Renderer退出后旧编码仍真实提交；Context回调和旧BG必须保same paid owner。
+    r.set_simulation_time_seconds(1.5).unwrap();
+    let pending = capture::encode(&mut r, c, &q).unwrap();
+    let bank = r.scene.wind.bank.as_ref().unwrap().clone();
+    assert!(staging.load(Ordering::Acquire) > 0);
+    drop(r);
+    assert!(target.used_bytes() >= bank.lease.bytes());
+    let last = capture::submit(pending, c, "e96-life-renderer-drop-submit");
+    oracle::motion(&last, -0.25, true);
+    super::super::target_budget::support::wait(c.device());
+    assert_eq!(target.used_bytes(), bank.lease.bytes());
+    assert_eq!(staging.load(Ordering::Acquire), 0);
+    drop(bank);
+    assert_eq!(target.used_bytes(), 0);
+}

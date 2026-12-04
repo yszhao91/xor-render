@@ -1,0 +1,163 @@
+//! 同次未来mesh冷缓存有限族；稳态仅按最多16个view和16个族做固定界合并。
+use crate::{
+    canvas::RenderCanvasProfile,
+    canvas_wgpu::{scene::mesh::SceneMesh, views::FrameViewsPlan},
+    production::RenderAlphaMode,
+};
+#[derive(Clone, Copy, Debug)]
+pub(in crate::canvas_wgpu) struct MainLayerDemand {
+    pub(in crate::canvas_wgpu::scene) families: [bool; 512],
+    pub(in crate::canvas_wgpu::scene) blend: [bool; 512],
+    pub(super) sheen: bool,
+    direct_surface_mask: u8,
+    visible_surface_mask: u8,
+    contour_slots: u32,
+}
+impl Default for MainLayerDemand {
+    fn default() -> Self {
+        Self {
+            families: [false; 512],
+            blend: [false; 512],
+            sheen: false,
+            direct_surface_mask: 0,
+            visible_surface_mask: 0,
+            contour_slots: 0,
+        }
+    }
+}
+impl MainLayerDemand {
+    /// 同次来源已声明的基础材质轮廓槽；每个mask四种手性，最多28位。
+    pub(in crate::canvas_wgpu::scene) fn contour_slots(&self) -> u32 {
+        self.contour_slots
+    }
+
+    /// 原未来目录的保守需求，不代表实际已创建槽或另一个预算。
+    pub(in crate::canvas_wgpu::scene) fn direct_surface_mask(&self) -> u8 {
+        self.direct_surface_mask
+    }
+
+    /// 复用同一冷目录的光栅槽，仅合并本帧非 CAD 消费者。
+    pub(in crate::canvas_wgpu::scene) fn visible_surface_mask(&self) -> u8 {
+        self.visible_surface_mask
+    }
+
+    /// 只由本帧纯LocalShadow实际目录门启用；没有实际owner仍选旧照明族。
+    pub(in crate::canvas_wgpu) fn with_local_shadows(self, active: bool) -> Self {
+        if !active {
+            return self;
+        }
+        let mut result = self;
+        result.contour_slots = 0; // LocalShadow材质族暂保原LineList，不误用基础PSO。
+        for i in (0..32)
+            .chain(64..96)
+            .chain(128..160)
+            .chain(192..224)
+            .chain(256..288)
+            .chain(320..352)
+            .chain(384..416)
+            .chain(448..480)
+        {
+            result.families[i + 32] = self.families[i];
+            result.blend[i + 32] = self.blend[i];
+            result.families[i] = false;
+            result.blend[i] = false;
+        }
+        result
+    }
+
+    /// 来源存在性变化走原Full结构门，纯强度/颜色Delta保持此冷缓存有效。
+    pub(in crate::canvas_wgpu::scene) fn cold(
+        mesh: &SceneMesh,
+        profile: RenderCanvasProfile,
+    ) -> Self {
+        let mut value = Self::default();
+        for (index, b) in mesh
+            .batches
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| b.draw_domain.visible_in(profile) && !b.indices.is_empty())
+        {
+            let hand = direct_surface_slots::from_batch(Some(mesh), index);
+            value.direct_surface_mask |= hand;
+            // 编辑视口共享 Scene3D 冷缓存；具体 CAD 风格在视图需求合并时才可知。
+            if profile != RenderCanvasProfile::Game
+                && super::super::contours::eligible_material(&b.material_key)
+                && b.material.surface.alpha_mode != RenderAlphaMode::Blend
+            {
+                if let Some(mask) = b.primitive.contour_mask() {
+                    value.contour_slots |= u32::from(hand) << (4 * (mask - 1));
+                }
+            }
+            let k = super::key(&b.material_key, false);
+            value.families[k] = true;
+            value.blend[k] |= b.material.surface.alpha_mode == RenderAlphaMode::Blend;
+            // 原Opaque/Coverage遍历同混合参数批，用无玻璃族逐row discard；GlassForward另消费带背景族。
+            if k & 4 != 0 {
+                value.families[k & !4] = true;
+                value.blend[k & !4] |= b.material.surface.alpha_mode == RenderAlphaMode::Blend;
+            }
+            value.sheen |= b.material_key.has_sheen();
+        }
+        value
+    }
+    pub(in crate::canvas_wgpu::scene) fn from_mesh_with_reflection_probes(
+        mesh: &SceneMesh,
+        views: &FrameViewsPlan,
+        screen_ao: bool,
+        probes: bool,
+        style: crate::canvas_scene::CanvasDisplayStyle,
+    ) -> Self {
+        let mut value = Self::default();
+        for view in views.views() {
+            let source =
+                &mesh.main_layer_demands[usize::from(view.profile == RenderCanvasProfile::Game)];
+            let offset = if screen_ao && view.profile != RenderCanvasProfile::Cad {
+                16
+            } else {
+                0
+            };
+            for i in (0..16).chain(128..144).chain(256..272).chain(384..400) {
+                let k = i
+                    + offset
+                    + if probes && view.profile != RenderCanvasProfile::Cad {
+                        64
+                    } else {
+                        0
+                    };
+                value.families[k] |= source.families[i];
+                value.blend[k] |= source.blend[i];
+            }
+            value.sheen |= source.sheen;
+            value.direct_surface_mask |= source.direct_surface_mask;
+            if view.profile != RenderCanvasProfile::Cad {
+                value.visible_surface_mask |= source.direct_surface_mask;
+            }
+            if view.profile == RenderCanvasProfile::Cad
+                && style == crate::canvas_scene::CanvasDisplayStyle::ShadedEdges
+            {
+                value.contour_slots |= source.contour_slots;
+            }
+        }
+        value
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn e82_main_local_shadow_demand_preserves_off_and_routes_original_base_family() {
+    let mut d = MainLayerDemand::default();
+    // 未扩层的原基础族也必须真进入Local Main；无actual选中则完全保持原目录。
+    d.families[0] = true;
+    d.families[31] = true;
+    d.blend[31] = true;
+    let off = d.with_local_shadows(false);
+    assert!(off.families[0] && off.families[31] && !off.families[32]);
+    let on = d.with_local_shadows(true);
+    assert!(on.families[32] && on.families[63] && on.blend[63]);
+    assert!(!on.families[0] && !on.families[31]);
+}
+mod direct_surface_slots;
+pub(in crate::canvas_wgpu::scene) use direct_surface_slots::from_batch as raster_mask;
+
+#[cfg(test)]
+mod production_direct_tests;

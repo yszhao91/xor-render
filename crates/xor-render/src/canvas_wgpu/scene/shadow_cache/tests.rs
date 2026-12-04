@@ -1,0 +1,91 @@
+use super::*;
+
+fn signature() -> ShadowCacheSignature {
+    ShadowCacheSignature {
+        scene_revision: 1,
+        asset_revision: 2,
+        texture_revision: 3,
+        texture_residency_revision: 14,
+        world_origin: [4, 5, 6],
+        family_key: ShadowFamilyKey::View(Arc::from("main")),
+        family_slot: 0,
+        target_allocation: 7,
+        resolution: 1024,
+        cascade_count: 2,
+        shadow_depth_bias: 2,
+        view_id: "main".into(),
+        view_slot: 0,
+        view_rect: [0, 0, 800, 600],
+        camera_cut_revision: 8,
+        camera_mask: 9,
+        camera_view_projection: [10; 16],
+        lod_active: false,
+        hlod_cut: [11; 32],
+        layers: vec![ShadowLayerSignature {
+            matrix: Some([12; 16]),
+            caster_mask: 13,
+            camera_mask: 9,
+        }],
+    }
+}
+
+fn assert_invalidates(change: impl FnOnce(&mut ShadowCacheSignature)) {
+    let original = signature();
+    let mut changed = original.clone();
+    change(&mut changed);
+    assert_ne!(original, changed);
+}
+
+#[test]
+fn every_shadow_source_domain_changes_the_exact_signature() {
+    // 场景修订代表遮挡物增删/位姿/投影标志和光源作者变化。
+    assert_invalidates(|value| value.scene_revision += 1);
+    // 几何/材质/LOD/HLOD作者资源修订覆盖Alpha模式和网格源变化。
+    assert_invalidates(|value| value.asset_revision += 1);
+    assert_invalidates(|value| value.texture_revision += 1);
+    assert_invalidates(|value| value.texture_residency_revision += 1);
+    assert_invalidates(|value| value.world_origin[0] += 1);
+    assert_invalidates(|value| value.camera_view_projection[0] += 1);
+    assert_invalidates(|value| value.camera_cut_revision += 1);
+    assert_invalidates(|value| value.camera_mask ^= 1);
+    assert_invalidates(|value| value.lod_active = true);
+    assert_invalidates(|value| value.hlod_cut[0] ^= 1);
+    assert_invalidates(|value| value.layers[0].matrix.as_mut().unwrap()[0] += 1);
+    assert_invalidates(|value| value.layers[0].caster_mask ^= 1);
+    assert_invalidates(|value| value.target_allocation += 1);
+    assert_invalidates(|value| value.resolution += 1);
+    assert_invalidates(|value| value.shadow_depth_bias += 1);
+    assert_invalidates(|value| value.view_rect[2] += 1);
+}
+
+#[test]
+fn dropping_an_unsubmitted_candidate_does_not_publish_cache_state() {
+    let owner = Arc::new(ShadowCacheOwner::default());
+    let candidate = ShadowCacheCandidate {
+        signatures: vec![signature()],
+        stats: ShadowCacheStats {
+            misses: 1,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    drop(owner.participant(candidate));
+    assert_eq!(
+        owner.snapshot(),
+        (Vec::new(), None, ShadowCacheStats::default())
+    );
+}
+
+#[test]
+fn cancelled_texture_residency_revision_stays_dirty_for_retry() {
+    let owner = Arc::new(ShadowCacheOwner::default());
+    owner.invalidate_texture_state();
+    let before = owner.texture_state();
+    assert!(before.1);
+    let candidate = ShadowCacheCandidate {
+        texture_epoch_to_clear: Some(before.0),
+        ..Default::default()
+    };
+    drop(owner.participant(candidate));
+    assert_eq!(owner.texture_state(), before);
+}

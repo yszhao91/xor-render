@@ -1,0 +1,52 @@
+enable("f16")
+source:array[f16,4]=storage(group=0,binding=0,access="read")
+half_out:array[f16,22]=storage(group=0,binding=1,access="read_write")
+int_out:array[i32,6]=storage(group=0,binding=2,access="read_write")
+
+@compute(workgroup_size=(1,1,1))
+def main()->None:
+    x=source[0]
+    y=source[1]
+    z=source[2]
+    w=source[3]
+    pair=vec2h(x,y)
+    frac=modf(x)
+    frac_vec=modf(pair)
+    exponent=frexp(y)
+    exponent_vec=frexp(pair)
+    wide_scalar=f32(x)
+    wide_pair=vec2(f32(x),f32(y))
+    frac_wide=modf(wide_scalar)
+    frac_vec_wide=modf(wide_pair)
+    exponent_wide=frexp(wide_scalar)
+    exponent_vec_wide=frexp(wide_pair)
+    scale=ivec2(i32(2),i32(-2))
+    transformed=ldexp(pair,scale)
+    half_out[0]=frac.fract
+    half_out[1]=frac.whole
+    half_out[2]=frac_vec.fract.y
+    half_out[3]=frac_vec.whole.y
+    half_out[4]=exponent.fract
+    half_out[5]=exponent_vec.fract.x
+    half_out[6]=ldexp(w,i32(16))
+    half_out[7]=ldexp(z,i32(4))
+    half_out[8]=transformed.x
+    half_out[9]=transformed.y
+    half_out[10]=f16(frac_wide.fract)
+    half_out[11]=f16(frac_vec_wide.whole.y)
+    half_out[12]=f16(exponent_wide.fract)
+    half_out[13]=f16(exponent_vec_wide.fract.y)
+    half_out[14]=floor(x)
+    half_out[15]=ceil(y)
+    half_out[16]=min(x,y)
+    half_out[17]=max(x,y)
+    half_out[18]=clamp(y,f16(-1.5),f16(1.5))
+    half_out[19]=dot(pair,vec2h(z,z))
+    half_out[20]=sqrt(fma(z,z,f16(0)))
+    half_out[21]=mix(pair,vec2h(z,w),f16(0.5)).x
+    int_out[0]=exponent.exp
+    int_out[1]=exponent_vec.exp.x
+    int_out[2]=exponent_vec.exp.y
+    int_out[3]=exponent_wide.exp
+    int_out[4]=exponent_vec_wide.exp.x
+    int_out[5]=exponent_vec_wide.exp.y

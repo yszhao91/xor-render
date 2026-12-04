@@ -1,0 +1,76 @@
+{
+  "type": "object",
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "occurred_at": {
+      "type": "number",
+      "minimum": 0
+    },
+    "received_at": {
+      "type": "number",
+      "minimum": 0
+    },
+    "target": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+    },
+    "kind": {
+      "enum": [
+        "progress",
+        "observation",
+        "correction"
+      ]
+    },
+    "values": {
+      "type": "object",
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "string",
+            "maxLength": 1024
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "maxProperties": 256
+    },
+    "corrects_event_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "event_id",
+    "sequence",
+    "occurred_at",
+    "received_at",
+    "target",
+    "kind",
+    "values",
+    "corrects_event_id"
+  ],
+  "additionalProperties": false
+}

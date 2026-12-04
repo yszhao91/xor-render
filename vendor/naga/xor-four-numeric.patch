@@ -1,0 +1,375 @@
+--- a/src/back/pipeline_constants.rs
++++ b/src/back/pipeline_constants.rs
+@@ -121,15 +121,15 @@
+     }
+ 
+     // 只从原 WGSL 表达式资格登记范围，不能在 override 变 Literal 后猜阶段。
+-    let function_bitfields = module
++    let function_checks = module
+         .functions
+         .iter()
+-        .map(|(_, function)| bitfield_checks(&module, function))
++        .map(|(_, function)| early_evaluation_checks(&module, function))
+         .collect::<Result<Vec<_>, _>>()?;
+-    let entry_bitfields = module
++    let entry_checks = module
+         .entry_points
+         .iter()
+-        .map(|entry| bitfield_checks(&module, &entry.function))
++        .map(|entry| early_evaluation_checks(&module, &entry.function))
+         .collect::<Result<Vec<_>, _>>()?;
+ 
+     // A map from override handles to the handles of the constants
+@@ -283,13 +283,13 @@
+             &override_map,
+             &mut layouter,
+             function,
+-            &function_bitfields[handle.index()],
++            &function_checks[handle.index()],
+         )?;
+     }
+     module.functions = functions;
+ 
+     let mut entry_points = mem::take(&mut module.entry_points);
+-    for (ep, checks) in entry_points.iter_mut().zip(&entry_bitfields) {
++    for (ep, checks) in entry_points.iter_mut().zip(&entry_checks) {
+         process_function(
+             &mut module,
+             &override_map,
+@@ -437,15 +437,33 @@
+     width: u32,
+ }
+ 
+-fn bitfield_checks(
++enum EarlyEvaluationCheck {
++    Bitfield(BitfieldCheck),
++    Ldexp {
++        expression: Handle<Expression>,
++        exponent: Handle<Expression>,
++        width: crate::Bytes,
++    },
++}
++impl EarlyEvaluationCheck {
++    fn expression(&self) -> Handle<Expression> {
++        match self {
++            Self::Bitfield(check) => check.expression,
++            Self::Ldexp { expression, .. } => *expression,
++        }
++    }
++}
++fn early_evaluation_checks(
+     module: &Module,
+     function: &Function,
+-) -> Result<Vec<BitfieldCheck>, ConstantEvaluatorError> {
++) -> Result<Vec<EarlyEvaluationCheck>, ConstantEvaluatorError> {
+     if !function.expressions.iter().any(|(_, expression)| {
+         matches!(
+             expression,
+             Expression::Math {
+-                fun: crate::MathFunction::ExtractBits | crate::MathFunction::InsertBits,
++                fun: crate::MathFunction::ExtractBits
++                    | crate::MathFunction::InsertBits
++                    | crate::MathFunction::Ldexp,
+                 ..
+             }
+         )
+@@ -464,6 +482,29 @@
+         &function.arguments,
+     );
+     for (handle, expression) in function.expressions.iter() {
++        if let Expression::Math {
++            fun: crate::MathFunction::Ldexp,
++            arg,
++            arg1: Some(exponent),
++            ..
++        } = *expression
++        {
++            if tracker.is_const_or_override(exponent) {
++                typifier
++                    .grow(arg, &function.expressions, &context)
++                    .map_err(|_| ConstantEvaluatorError::InvalidMathArg)?;
++                let scalar = typifier[arg]
++                    .inner_with(&module.types)
++                    .scalar()
++                    .ok_or(ConstantEvaluatorError::InvalidMathArg)?;
++                checks.push(EarlyEvaluationCheck::Ldexp {
++                    expression: handle,
++                    exponent,
++                    width: scalar.width,
++                });
++            }
++            continue;
++        }
+         let check = match *expression {
+             Expression::Math {
+                 fun: crate::MathFunction::ExtractBits,
+@@ -504,7 +545,7 @@
+             None
+         };
+         if let Some(check) = check {
+-            checks.push(check);
++            checks.push(EarlyEvaluationCheck::Bitfield(check));
+         }
+     }
+     Ok(checks)
+@@ -524,7 +565,7 @@
+     override_map: &HandleVec<Override, Handle<Constant>>,
+     layouter: &mut crate::proc::Layouter,
+     function: &mut Function,
+-    bitfields: &[BitfieldCheck],
++    checks: &[EarlyEvaluationCheck],
+ ) -> Result<(), ConstantEvaluatorError> {
+     // A map from original local expression handles to
+     // handles in the new, local expression arena.
+@@ -554,20 +595,26 @@
+         false,
+     );
+ 
+-    let mut bitfields = bitfields.iter().peekable();
++    let mut checks = checks.iter().peekable();
+     for (old_h, mut expr, span) in expressions.drain() {
+         if let Expression::Override(h) = expr {
+             expr = Expression::Constant(override_map[h]);
+         }
+         adjust_expr(&adjusted_local_expressions, &mut expr);
+-        if let Some(check) = bitfields.next_if(|check| check.expression == old_h) {
+-            evaluator.validate_bitfield_range(
+-                check.builtin,
+-                adjusted_local_expressions[check.offset],
+-                adjusted_local_expressions[check.count],
+-                check.width,
+-                span,
+-            )?;
++        if let Some(check) = checks.next_if(|check| check.expression() == old_h) {
++            match check {
++                EarlyEvaluationCheck::Bitfield(check) => evaluator.validate_bitfield_range(
++                    check.builtin,
++                    adjusted_local_expressions[check.offset],
++                    adjusted_local_expressions[check.count],
++                    check.width,
++                    span,
++                )?,
++                EarlyEvaluationCheck::Ldexp {
++                    exponent, width, ..
++                } => evaluator
++                    .validate_ldexp_exponent(adjusted_local_expressions[*exponent], *width)?,
++            }
+         }
+         let h = evaluator.try_eval_and_append(expr, span)?;
+         let h = if function.named_expressions.contains_key(&old_h) {
+--- a/src/front/wgsl/lower/mod.rs
++++ b/src/front/wgsl/lower/mod.rs
+@@ -3083,6 +3083,32 @@
+                     let mut args = ctx.prepare_args(arguments, 1, function_span);
+                     let expr = self.expression(args.next()?, ctx)?;
+                     args.finish()?;
++
++                    // 32位bitcast保持真实标量/向量形状；不能只取目标scalar.kind丢失N。
++                    let shape = |inner: &ir::TypeInner| match *inner {
++                        ir::TypeInner::Scalar(scalar) => Some((1u8, scalar)),
++                        ir::TypeInner::Vector { size, scalar } => Some((size as u8, scalar)),
++                        _ => None,
++                    };
++                    let source = shape(resolve!(ctx, expr).inner_with(&ctx.module.types));
++                    let target = shape(&ctx.module.types[ty].inner);
++                    if let (
++                        Some((source_size, source_scalar)),
++                        Some((target_size, target_scalar)),
++                    ) = (source, target)
++                    {
++                        if source_scalar.width == 4
++                            && target_scalar.width == 4
++                            && source_size != target_size
++                        {
++                            let ty_resolution = resolve!(ctx, expr);
++                            return Err(Box::new(Error::BadTypeCast {
++                                from_type: ctx.type_resolution_to_string(ty_resolution),
++                                span: function_span,
++                                to_type: ctx.type_to_string(ty),
++                            }));
++                        }
++                    }
+ 
+                     let element_scalar = match ctx.module.types[ty].inner {
+                         ir::TypeInner::Scalar(scalar) => scalar,
+@@ -4065,6 +4091,20 @@
+         self.apply_automatic_conversions_for_call(&rule, &mut lowered_arguments, ctx)?;
+ 
+         self.check_bitfield_range(span, fun, &rule, &lowered_arguments, ctx)?;
++        if fun == ir::MathFunction::Ldexp {
++            let scalar = rule.arguments[0]
++                .inner_with(&ctx.module.types)
++                .scalar()
++                .ok_or_else(|| {
++                    Box::new(Error::ConstantEvaluatorError(
++                        Box::new(proc::ConstantEvaluatorError::InvalidMathArg),
++                        span,
++                    ))
++                })?;
++            ctx.as_const_evaluator()
++                .validate_ldexp_exponent(lowered_arguments[1], scalar.width)
++                .map_err(|e| Box::new(Error::ConstantEvaluatorError(Box::new(e), span)))?;
++        }
+ 
+         // If this function returns a predeclared type, register it
+         // in `Module::special_types`. The typifier will expect to
+--- a/src/proc/constant_evaluator/ldexp.rs
++++ b/src/proc/constant_evaluator/ldexp.rs
+@@ -0,0 +1,59 @@
++//! ldexp的指数资格与f32缩放只归原Evaluator；前端/特化仅投影原表达式阶段。
++use super::*;
++fn check_exponent(value: i32, width: crate::Bytes) -> Result<(), ConstantEvaluatorError> {
++    let maximum = match width {
++        2 => 16,
++        4 => 128,
++        8 => 1024,
++        _ => return Err(ConstantEvaluatorError::InvalidMathArg),
++    };
++    if value > maximum {
++        Err(ConstantEvaluatorError::LdexpExponentTooLarge { value, maximum })
++    } else {
++        Ok(())
++    }
++}
++impl ConstantEvaluator<'_> {
++    /// 独立于base是否运行期，只检查真正Const的指数；原Override由特化时调用。
++    pub fn validate_ldexp_exponent(
++        &mut self,
++        exponent: Handle<Expression>,
++        width: crate::Bytes,
++    ) -> Result<(), ConstantEvaluatorError> {
++        if !self.expression_kind_tracker.is_const(exponent) {
++            return Ok(());
++        }
++        let exponent = self.check_and_get(exponent)?;
++        let LiteralVector::I32(values) = self.extract_vec(exponent, true)? else {
++            return Err(ConstantEvaluatorError::InvalidMathArg);
++        };
++        for value in values {
++            check_exponent(value, width)?;
++        }
++        Ok(())
++    }
++    pub(super) fn ldexp(
++        &mut self,
++        arg: Handle<Expression>,
++        exponent: Handle<Expression>,
++        span: Span,
++    ) -> Result<Handle<Expression>, ConstantEvaluatorError> {
++        let base = self.extract_vec(arg, true)?;
++        let exponent = self.extract_vec(exponent, true)?;
++        let (LiteralVector::F32(values), LiteralVector::I32(exponents)) = (base, exponent) else {
++            return Err(ConstantEvaluatorError::NotImplemented(
++                "ldexp constant evaluation requires f32 and i32".into(),
++            ));
++        };
++        if values.len() != exponents.len() {
++            return Err(ConstantEvaluatorError::InvalidMathArg);
++        }
++        let mut output = ArrayVec::new();
++        for (&value, &exponent) in values.iter().zip(&exponents) {
++            check_exponent(exponent, 4)?;
++            // 不先计算2^exponent：128和i32::MIN均交已有libm单一缩放primitive。
++            output.push(libm::scalbnf(value, exponent));
++        }
++        LiteralVector::F32(output).register_as_evaluated_expr(self, span)
++    }
++}
+--- a/src/proc/constant_evaluator/reinterpret.rs
++++ b/src/proc/constant_evaluator/reinterpret.rs
+@@ -0,0 +1,50 @@
++//! 32位同形重解释只改变标量种类；形状与常量Literal注册复用原Evaluator。
++use super::*;
++impl ConstantEvaluator<'_> {
++    pub(super) fn reinterpret_32(
++        &mut self,
++        expr: Handle<Expression>,
++        kind: ScalarKind,
++        span: Span,
++    ) -> Result<Handle<Expression>, ConstantEvaluatorError> {
++        let input = self.extract_vec(expr, true)?;
++        let mut words = ArrayVec::<u32, { crate::VectorSize::MAX }>::new();
++        match input {
++            LiteralVector::F32(values) => {
++                for value in values {
++                    words.push(value.to_bits());
++                }
++            }
++            LiteralVector::I32(values) => {
++                for value in values {
++                    words.push(value as u32);
++                }
++            }
++            LiteralVector::U32(values) => words = values,
++            _ => {
++                return Err(ConstantEvaluatorError::NotImplemented(
++                    "bitcast requires same-shape 32-bit values in constant evaluation".into(),
++                ))
++            }
++        }
++        let result = match kind {
++            ScalarKind::Float => {
++                let mut values = ArrayVec::new();
++                for word in words {
++                    values.push(f32::from_bits(word));
++                }
++                LiteralVector::F32(values)
++            }
++            ScalarKind::Sint => {
++                let mut values = ArrayVec::new();
++                for word in words {
++                    values.push(word as i32);
++                }
++                LiteralVector::I32(values)
++            }
++            ScalarKind::Uint => LiteralVector::U32(words),
++            _ => return Err(ConstantEvaluatorError::InvalidMathArg),
++        };
++        result.register_as_evaluated_expr(self, span)
++    }
++}
+--- a/src/proc/constant_evaluator.rs
++++ b/src/proc/constant_evaluator.rs
+@@ -610,7 +610,9 @@
+ }
+ 
+ mod geometric;
++mod ldexp;
+ mod packing;
++mod reinterpret;
+ 
+ #[derive(Debug)]
+ enum Behavior<'a> {
+@@ -926,6 +928,8 @@
+     Literal(#[from] crate::valid::LiteralError),
+     #[error("Can't use pipeline-overridable constants in const-expressions")]
+     Override,
++    #[error("ldexp exponent {value} exceeds the format limit {maximum}")]
++    LdexpExponentTooLarge { value: i32, maximum: i32 },
+     #[error("Unexpected runtime-expression")]
+     RuntimeExpr,
+     #[error("Unexpected override-expression")]
+@@ -1298,9 +1302,7 @@
+ 
+                 match convert {
+                     Some(width) => self.cast(expr, crate::Scalar { kind, width }, span),
+-                    None => Err(ConstantEvaluatorError::NotImplemented(
+-                        "bitcast built-in function".into(),
+-                    )),
++                    None => self.reinterpret_32(expr, kind, span),
+                 }
+             }
+             Expression::Select {
+@@ -1980,10 +1982,11 @@
+             | crate::MathFunction::Unpack4xI8
+             | crate::MathFunction::Unpack4xU8 => self.data_packing(fun, arg, span),
+ 
++            crate::MathFunction::Ldexp => self.ldexp(arg, arg1.unwrap(), span),
++
+             // unimplemented
+             crate::MathFunction::Modf
+             | crate::MathFunction::Frexp
+-            | crate::MathFunction::Ldexp
+             | crate::MathFunction::Outer
+             | crate::MathFunction::Mix
+             | crate::MathFunction::SmoothStep

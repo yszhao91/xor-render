@@ -1,0 +1,68 @@
+{
+  "schema": "XOR_NAGA_FOUR_NUMERIC_V1",
+  "relation": "local_finite_evaluator_and_original_argument_stage_qualification_not_upstream_backport",
+  "base": "已验Node12数值求值补丁，G1冻结基线；shape原normal入口误接受另有actual-r1",
+  "normative": "https://www.w3.org/TR/2026/CRD-WGSL-20261026/",
+  "scope": [
+    "同形32位bitcast Const/Override及32位Native目标shape拒绝",
+    "f32/i32同形ldexp Const/Override+独立指数阶段资格",
+    "复用原packed_dot_product，不改其数值算法或运行时后端"
+  ],
+  "changed_sources": [
+    {
+      "path": "src/back/pipeline_constants.rs",
+      "before_sha256": "cd02a317825fe30456212ae5916c146e37a89fdafce46c2b4b52ef9ba538a268",
+      "after_sha256": "66cc5e58f99716ce33efebfa47a0e13392170c0e8c7892fd42511b447a2bef37"
+    },
+    {
+      "path": "src/front/wgsl/lower/mod.rs",
+      "before_sha256": "e3c187366a51c649d209ac4d0752c9e5f1ba3e623080d00c31af85a95d0297f2",
+      "after_sha256": "6c181c1f1044345887b8de243ebad75c7149bc0ce8cb8647938f2d2615f06ec6"
+    },
+    {
+      "path": "src/proc/constant_evaluator/ldexp.rs",
+      "before_sha256": null,
+      "after_sha256": "84c5f3757ee91b820a99c6cb914ec38e749d5e1f2867e57a9de84cdb821a0377"
+    },
+    {
+      "path": "src/proc/constant_evaluator/reinterpret.rs",
+      "before_sha256": null,
+      "after_sha256": "96dacb05556a4b0348f5d0ff70c5f29acf76fece362d6cf723a59a11ca3c8df2"
+    },
+    {
+      "path": "src/proc/constant_evaluator.rs",
+      "before_sha256": "76779133b4ffe375e7ef09251660a224076a400cb9c64376272b80186b69ee2d",
+      "after_sha256": "79fbf2b6eb332aa953e053f5be0096317d629aee53b47e1d9fff9a130f74c6ae"
+    }
+  ],
+  "patch": "xor-four-numeric.patch",
+  "patch_sha256": "e3f0a2d801304aed0cb37b6922c6aea5fc69eefdad8ab85bf8b392d2a9bfac17",
+  "unchanged": [
+    "官方UPSTREAM.json与许可证",
+    "原PACKED点积算法、HLSL/SPV运行期数值后端",
+    "Cargo.toml/Cargo.lock/libm版本、Device能力/预算及PSO合同",
+    "旧bitfield/normalized/numeric补丁与首错"
+  ],
+  "primitive": {
+    "name": "libm::scalbnf",
+    "locked_version": "0.2.16",
+    "purpose": "一次直接缩放f32指数，避免预先计算2^128及i32MIN取负",
+    "source": "https://docs.rs/libm/0.2.16/libm/fn.scalbnf.html"
+  },
+  "identity": "原xor-xsl shader_module::compiler_fingerprint实际语义feed包含新两个Naga叶；Python identity新增调用适配叶",
+  "validation": {
+    "status": "raw_only_pending_root_build",
+    "rustfmt_exit": 0,
+    "compiled": false,
+    "cpu_tests": false,
+    "gpu": false,
+    "normal_product": false,
+    "native_shape_old_acceptance": "D:\\Projects\\Xor\\.tmp\\xsl-numeric-four-next\\native-shape-actual-r1\\result.json"
+  },
+  "limits": [
+    "f16位宽重打包及Python f16/64位不在此片",
+    "全部CTS/Metal/GL/Web设备未测",
+    "Runtime >128/NaN/overflow不作确定数值Oracle；规范允许零符号/FTZ/定向舍入逐行分列"
+  ],
+  "independent_build_watch_overlay": "另一个目的/来源，未合入此补丁；README共享叶须Root按最终基线重放，不覆盖watch记录"
+}

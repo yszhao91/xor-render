@@ -1,0 +1,127 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "units": {
+        "enum": [
+          "mm",
+          "cm",
+          "m"
+        ]
+      },
+      "plane": {
+        "enum": [
+          "xy",
+          "xz",
+          "yz"
+        ]
+      },
+      "geometry": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            },
+            "kind": {
+              "enum": [
+                "point",
+                "line",
+                "circle",
+                "arc"
+              ]
+            },
+            "points": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "maxItems": 4
+            },
+            "radius": {
+              "type": "number",
+              "minimum": 0
+            },
+            "construction": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "points",
+            "radius",
+            "construction"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 10000
+      },
+      "constraints": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            },
+            "kind": {
+              "enum": [
+                "fixed",
+                "coincident",
+                "horizontal",
+                "vertical",
+                "distance",
+                "parallel",
+                "perpendicular",
+                "tangent",
+                "equal",
+                "angle"
+              ]
+            },
+            "targets": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+              },
+              "maxItems": 4
+            },
+            "value": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "targets",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 10000
+      }
+    },
+    "required": [
+      "units",
+      "plane",
+      "geometry",
+      "constraints"
+    ],
+    "additionalProperties": false
+  },
+  "template": {
+    "units": "mm",
+    "plane": "xy",
+    "geometry": [],
+    "constraints": []
+  }
+}

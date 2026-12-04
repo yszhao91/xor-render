@@ -1,0 +1,85 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "seed": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 4294967295
+      },
+      "density_per_m2": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1000000.0
+      },
+      "region": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "species": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "weight": {
+              "type": "number",
+              "minimum": 0
+            },
+            "min_scale": {
+              "type": "number",
+              "minimum": 0.001
+            },
+            "max_scale": {
+              "type": "number",
+              "minimum": 0.001
+            }
+          },
+          "required": [
+            "id",
+            "model",
+            "weight",
+            "min_scale",
+            "max_scale"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 256
+      }
+    },
+    "required": [
+      "seed",
+      "density_per_m2",
+      "region",
+      "species"
+    ],
+    "additionalProperties": false
+  },
+  "template": {
+    "seed": 1,
+    "density_per_m2": 0.1,
+    "region": null,
+    "species": []
+  }
+}

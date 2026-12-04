@@ -1,0 +1,83 @@
+//! Opaque/Mask的内建完整四槽与作者真实槽，共用同一Shader/布局和PSO创建核。
+use super::super::ScenePipelines;
+use super::programs::SurfaceProducerProgram;
+use crate::canvas::CanvasAuxiliaryOutputs;
+use std::sync::Arc;
+mod authored;
+mod build;
+mod slots;
+pub(super) use authored::{create_author, create_author_with_wind};
+use build::RasterBuild;
+
+pub(super) struct RasterRequest<'a> {
+    pub outputs: CanvasAuxiliaryOutputs,
+    pub temporal_aa: bool,
+    pub identity_layout: Option<Arc<wgpu::BindGroupLayout>>,
+    pub dynamic: bool,
+    pub wind: bool,
+    pub author: Option<&'a super::author::SurfaceAuthorDescriptor>,
+    pub controlled: bool,
+}
+pub(super) fn create_bare(
+    device: &wgpu::Device,
+    pipelines: &ScenePipelines,
+    request: RasterRequest<'_>,
+) -> Result<SurfaceProducerProgram, crate::canvas_wgpu::CanvasRenderError> {
+    let build = RasterBuild::new(device, pipelines, request)?;
+    let direct = build
+        .variants(device, false, 0b1111)
+        .map(|p| p.expect("内建完整四槽"));
+    let visible = pipelines.visible.as_ref().map(|_| {
+        build
+            .variants(device, true, 0b1111)
+            .map(|p| p.expect("内建完整Visible四槽"))
+    });
+    Ok(SurfaceProducerProgram {
+        native_lines: None,
+        author_demand: None,
+        passthrough: Default::default(),
+        specialized: Default::default(),
+        outputs: build.outputs,
+        direct,
+        visible,
+        identity_layout: build.identity_layout,
+        empty_identity: build.empty_identity,
+        motion_layout: build.motion_layout,
+    })
+}
+
+pub(super) type AuthoredSlots = [Option<(wgpu::RenderPipeline, Option<wgpu::RenderPipeline>)>; 4];
+
+/// 一组作者缺槽共用一次Shader与每角色布局，返回的None没有伪造或重复句柄。
+pub(super) fn create_authored_slots(
+    device: &wgpu::Device,
+    pipelines: &ScenePipelines,
+    request: RasterRequest<'_>,
+    mask: u8,
+) -> Result<AuthoredSlots, crate::canvas_wgpu::CanvasRenderError> {
+    assert_eq!(mask & !0b1111, 0, "作者AOV掩码只允许原四槽");
+    if mask == 0 {
+        return Ok(std::array::from_fn(|_| None));
+    }
+    let build = RasterBuild::new(device, pipelines, request)?;
+    let mut direct = build.variants(device, false, mask);
+    let mut visible = pipelines
+        .visible
+        .as_ref()
+        .map(|_| build.variants(device, true, mask));
+    Ok(std::array::from_fn(|index| {
+        direct[index].take().map(|pipeline| {
+            (
+                pipeline,
+                visible.as_mut().and_then(|slots| slots[index].take()),
+            )
+        })
+    }))
+}
+pub(super) fn target(format: wgpu::TextureFormat) -> wgpu::ColorTargetState {
+    wgpu::ColorTargetState {
+        format,
+        blend: None,
+        write_mask: wgpu::ColorWrites::ALL,
+    }
+}

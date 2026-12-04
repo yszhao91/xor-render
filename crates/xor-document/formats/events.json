@@ -1,0 +1,33 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "stream_name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      },
+      "time_unit": {
+        "enum": [
+          "unix_seconds"
+        ]
+      },
+      "clock": {
+        "enum": [
+          "business"
+        ]
+      }
+    },
+    "required": [
+      "stream_name",
+      "time_unit",
+      "clock"
+    ],
+    "additionalProperties": false
+  },
+  "template": {
+    "stream_name": "Events",
+    "time_unit": "unix_seconds",
+    "clock": "business"
+  }
+}

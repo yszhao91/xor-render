@@ -1,0 +1,51 @@
+{
+  "schema": "XOR_NAGA_BACKPORT_PATCHES_V1",
+  "base_archive_sha256": "aa2630921705b9b01dcdd0b6864b9562ca3c1951eecd0f0c4f5f04f61e412647",
+  "base_upstream_git": "923b896955655600c38ac93d6e9ae26845682f80",
+  "upstream_reference_commit": "103a70e581e2ed14ea1fb4edbe377fd8acba7b52",
+  "upstream_patch_sha256": "eba712824d91e1f1762ba4456f6c9d0da392f08b771e7e41e7c1814d0fda3658",
+  "upstream_patch_relation": "reference_only_not_verbatim_applied",
+  "upstream_reference_url": "https://github.com/gfx-rs/wgpu/commit/103a70e581e2ed14ea1fb4edbe377fd8acba7b52",
+  "changed_files": [
+    {
+      "path": "src/back/pipeline_constants.rs",
+      "before_sha256": "015fd8a06faeacd89f6aa89545d460ab705959f640b060f072859a331c21151a",
+      "after_sha256": "cd02a317825fe30456212ae5916c146e37a89fdafce46c2b4b52ef9ba538a268"
+    },
+    {
+      "path": "src/front/wgsl/lower/mod.rs",
+      "before_sha256": "1992e43793bbdafb481419683a3cc07ca129d02a0133e82d631bdd9f920aaec9",
+      "after_sha256": "e3c187366a51c649d209ac4d0752c9e5f1ba3e623080d00c31af85a95d0297f2"
+    },
+    {
+      "path": "src/proc/constant_evaluator.rs",
+      "before_sha256": "7cedbd37719966ed3a7385c5a170332bae0dec7e112ba6f768878b5d0cf5b65a",
+      "after_sha256": "69dde9d147ef54fd1ca4509c29ba37f6c53daf37beea41000de64c80675446a4"
+    },
+    {
+      "path": "src/proc/mod.rs",
+      "before_sha256": "85ce9ef6de3101ca7a9de38723d1fda401b28f5f85bce0ac4bf3f27f6812d8ab",
+      "after_sha256": "7c2167c446918697f791334b782273aa53c5c2e84f23e9ca8d03359114fd20f0"
+    }
+  ],
+  "diff": {
+    "path": "xor-bitfields.patch",
+    "bytes": 20803,
+    "sha256": "61a4a25dcb1806135189f6e62bd0e034891f79a03fbd6c42468cf62fd4bba79d"
+  },
+  "xor_additions": [
+    "原始const/override/let范围资格的特化准入；范围数值继续复用Naga evaluator",
+    "原WGSL let/phony纯初始化根隔离及特化select/access求值结果二次隔离，Runtime副作用根不复制",
+    "compact后完整目录内真实类型宽度投影；后续沿原句柄映射，不扩大公共IR",
+    "新增validator通过原check_and_get将全局Constant投影到局部arena后检查，避免合法边界误拒",
+    "Root等价size_of拼写调整；实际源码进入公共compiler fingerprint"
+  ],
+  "unrelated_upstream_features_not_backported": [
+    "faceForward",
+    "reflect",
+    "refract"
+  ],
+  "validation_status": "候选来源已封；正式语义CPU/GPU/离源产品未在本文件宣称通过",
+  "known_precheck_history": "上一快验272通过/2失败/4忽略；两失败由范围Constant投影缺失导致；当前r3修复仍待Root执行",
+  "patched_tree_does_not_have_official_archive_checksum": true
+}

@@ -1,0 +1,35 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "friction": {
+        "type": "number",
+        "minimum": 0
+      },
+      "restitution": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "combine": {
+        "enum": [
+          "average",
+          "min",
+          "max",
+          "multiply"
+        ]
+      }
+    },
+    "required": [
+      "friction",
+      "restitution",
+      "combine"
+    ],
+    "additionalProperties": false
+  },
+  "template": {
+    "friction": 0.5,
+    "restitution": 0,
+    "combine": "average"
+  }
+}

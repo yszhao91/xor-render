@@ -1,0 +1,160 @@
+//! 持久浏览器 Surface；不使用原生轮询、不假设 Web 支持所有原生可选特性。
+use wasm_bindgen::prelude::*;
+use web_sys::HtmlCanvasElement;
+
+#[wasm_bindgen]
+pub struct BrowserScene {
+    demo: super::host::Demo,
+    surface: wgpu::Surface<'static>,
+    config: wgpu::SurfaceConfiguration,
+    render_format: wgpu::TextureFormat,
+    target: Option<wgpu::Texture>,
+    blit: xor_gpu::GpuTextureBlit,
+}
+
+/// 创建与给定 Canvas 绑定的真实 WebGPU 渲染器；无 WebGPU 或能力不足会拒绝 Promise。
+#[wasm_bindgen]
+pub async fn create_scene(canvas: HtmlCanvasElement) -> Result<BrowserScene, JsValue> {
+    let instance = super::host::instance();
+    let surface = instance
+        .instance()
+        .create_surface(wgpu::SurfaceTarget::Canvas(canvas))
+        .map_err(js)?;
+    let context = super::host::context(instance, Some(&surface))
+        .await
+        .map_err(js)?;
+    let caps = surface.get_capabilities(context.adapter());
+    let format = caps
+        .formats
+        .iter()
+        .copied()
+        .find(wgpu::TextureFormat::is_srgb)
+        .or_else(|| caps.formats.first().copied())
+        .ok_or_else(|| js("没有可呈现的颜色格式"))?;
+    let alpha_mode = caps
+        .alpha_modes
+        .first()
+        .copied()
+        .ok_or_else(|| js("没有可呈现的透明模式"))?;
+    // Web Canvas 使用 Unorm 存储，显式 sRGB 视图与原生示例保持同一线性色彩输出。
+    let render_format = format.add_srgb_suffix();
+    let scope = xor_gpu::GpuErrorScope::begin(context.device());
+    let blit = xor_gpu::GpuTextureBlit::new(context.device(), render_format);
+    scope.finish().await.map_err(js)?;
+    let demo = super::host::Demo::new(context, render_format)
+        .await
+        .map_err(js)?;
+    Ok(BrowserScene {
+        demo,
+        surface,
+        render_format,
+        target: None,
+        blit,
+        config: wgpu::SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format,
+            width: 640,
+            height: 360,
+            present_mode: wgpu::PresentMode::Fifo,
+            alpha_mode,
+            view_formats: (render_format != format)
+                .then_some(render_format)
+                .into_iter()
+                .collect(),
+            desired_maximum_frame_latency: 2,
+        },
+    })
+}
+
+#[wasm_bindgen]
+impl BrowserScene {
+    /// 更新下一帧配置，不触发绘制。10 个 f32 的顺序与范围见 SceneConfig::checked。
+    /// 调用者须等待 render Promise 结束后再配置；无效值不会修改原场景。
+    pub fn configure(&mut self, parameters: &[f32], display_style: &str) -> Result<(), JsValue> {
+        let config = super::scene::SceneConfig::checked(parameters, display_style).map_err(js)?;
+        self.demo.configure(config);
+        Ok(())
+    }
+
+    /// 返回本次实际申请的设备能力；不把适配器可选能力当成已启用功能。
+    pub fn capabilities(&self) -> String {
+        let device = self.demo.context.device();
+        let limits = device.limits();
+        format!(
+            "后端: {:?}\n颜色附件: {:?}\n已启用设备特性: {:?}\n最大二维纹理: {} px\n每阶段采样纹理: {}\n每阶段采样器: {}\n线框: 原 renderer 兼容性边线，不要求 POLYGON_MODE_LINE\n场景单位: 米；方向光: lx（原 renderer 以 10 000 lx 归一化直接光）",
+            self.demo.context.adapter().get_info().backend,
+            self.render_format,
+            device.features(),
+            limits.max_texture_dimension_2d,
+            limits.max_sampled_textures_per_shader_stage,
+            limits.max_samplers_per_shader_stage,
+        )
+    }
+
+    /// 物理像素尺寸，不能并行调用。保留 renderer/资源，重新绘制不会重建整套设备。
+    pub async fn render(&mut self, width: u32, height: u32) -> Result<(), JsValue> {
+        let limit = self.demo.context.device().limits().max_texture_dimension_2d;
+        if width == 0 || height == 0 || width > limit || height > limit {
+            return Err(js("Canvas 物理像素尺寸为零或超出真实设备上限"));
+        }
+        self.config.width = width;
+        self.config.height = height;
+        let scope = xor_gpu::GpuErrorScope::begin(self.demo.context.device());
+        self.surface
+            .configure(self.demo.context.device(), &self.config);
+        scope.finish().await.map_err(js)?;
+        // 持有自己创建的目标跨 await；浏览器当前画布纹理会在事件回合结束时过期。
+        let extent = wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        };
+        if self
+            .target
+            .as_ref()
+            .is_none_or(|target| target.size() != extent)
+        {
+            self.target = Some(self.demo.context.device().create_texture(
+                &wgpu::TextureDescriptor {
+                    label: Some("Xor public asynchronous Web frame"),
+                    size: extent,
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: self.render_format,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                        | wgpu::TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
+                },
+            ));
+        }
+        let target = self.target.as_ref().expect("目标已按尺寸准备");
+        let view = target.create_view(&Default::default());
+        let surface = &self.surface;
+        let blit = &self.blit;
+        let format = self.render_format;
+        let output = self
+            .demo
+            .draw_with(&view, width, height, |encoder| {
+                let output = match surface.get_current_texture() {
+                    wgpu::CurrentSurfaceTexture::Success(value)
+                    | wgpu::CurrentSurfaceTexture::Suboptimal(value) => value,
+                    other => return Err(format!("WebGPU Surface 未取得帧：{other:?}")),
+                };
+                let presented = output.texture.create_view(&wgpu::TextureViewDescriptor {
+                    format: Some(format),
+                    ..Default::default()
+                });
+                blit.encode(encoder, &view, &presented);
+                Ok(output)
+            })
+            .await
+            .map_err(js)?;
+        output.present();
+        Ok(())
+    }
+}
+
+fn js(error: impl std::fmt::Display) -> JsValue {
+    JsValue::from_str(&error.to_string())
+}

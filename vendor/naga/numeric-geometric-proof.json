@@ -1,0 +1,33 @@
+{
+  "schema": "XOR_NAGA_GEOMETRIC_FIXED_SOURCE_PROOF_V1",
+  "upstream_commit": "103a70e581e2ed14ea1fb4edbe377fd8acba7b52",
+  "upstream_patch_url": "https://github.com/gfx-rs/wgpu/commit/103a70e581e2ed14ea1fb4edbe377fd8acba7b52.patch",
+  "upstream_patch_bytes": 40311,
+  "upstream_patch_sha256": "eba712824d91e1f1762ba4456f6c9d0da392f08b771e7e41e7c1814d0fda3658",
+  "actual_source": "src/proc/constant_evaluator/geometric.rs",
+  "actual_source_sha256": "fbaafac1fa9c05ebcbff57902bff571622f6066f40d18ed0c5a1c251b81c3a4d",
+  "recipe": "固定patch取新增行；提取四个顶层泛型函数至同列闭括号；删//注释，按identifier/number/single-nonspace分token；UTF8 compact JSON token列表SHA256。签名/完整函数体相等，不做IR或运行时identity。",
+  "functions": {
+    "float_dot": {
+      "upstream_tokens_sha256": "2846942121273fa94381877bc38b887b5188974ea895331471cf3ec78090850f",
+      "actual_tokens_sha256": "2846942121273fa94381877bc38b887b5188974ea895331471cf3ec78090850f",
+      "equal": true
+    },
+    "float_face_forward": {
+      "upstream_tokens_sha256": "f4ece395036f0c8e463429a291ce004576b5201faba8ca89f21e33873278a629",
+      "actual_tokens_sha256": "f4ece395036f0c8e463429a291ce004576b5201faba8ca89f21e33873278a629",
+      "equal": true
+    },
+    "float_reflect": {
+      "upstream_tokens_sha256": "21f7e865357c4e3ead2399a5e3e5cfd75f1695a891195b661d042e9544de3c5a",
+      "actual_tokens_sha256": "21f7e865357c4e3ead2399a5e3e5cfd75f1695a891195b661d042e9544de3c5a",
+      "equal": true
+    },
+    "float_refract": {
+      "upstream_tokens_sha256": "ba0d05c95e1ff60f7302364014c4e88e46de4c4ead7d98ad82e21efb393a4a1b",
+      "actual_tokens_sha256": "ba0d05c95e1ff60f7302364014c4e88e46de4c4ead7d98ad82e21efb393a4a1b",
+      "equal": true
+    }
+  },
+  "licenses": "沿官方MIT OR Apache-2.0，原许可证原字节保留"
+}

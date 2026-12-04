@@ -1,0 +1,73 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "calendar": {
+        "enum": [
+          "continuous",
+          "weekdays"
+        ]
+      },
+      "tasks": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "planned_start": {
+              "type": "number",
+              "minimum": 0
+            },
+            "planned_duration": {
+              "type": "number",
+              "minimum": 0
+            },
+            "predecessors": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+              },
+              "maxItems": 256
+            },
+            "objects": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+              },
+              "maxItems": 1024
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "planned_start",
+            "planned_duration",
+            "predecessors",
+            "objects"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 10000
+      }
+    },
+    "required": [
+      "calendar",
+      "tasks"
+    ],
+    "additionalProperties": false
+  },
+  "template": {
+    "calendar": "weekdays",
+    "tasks": []
+  }
+}

@@ -1,0 +1,3 @@
+# 固定作者字节沿原文件的 -text 合同，避免跨平台检出改变 Cook 来源摘要。
+reverse.xsl -text
+reverse.wgsl -text

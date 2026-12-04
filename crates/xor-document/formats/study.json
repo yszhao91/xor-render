@@ -1,0 +1,95 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "kind": {
+        "enum": [
+          "optimization",
+          "simulation",
+          "verification"
+        ]
+      },
+      "source": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "parameters": {
+        "type": "object",
+        "additionalProperties": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 1024
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maxProperties": 256
+      },
+      "objectives": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "quantity": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            },
+            "goal": {
+              "enum": [
+                "minimize",
+                "maximize",
+                "target"
+              ]
+            },
+            "target": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "quantity",
+            "goal",
+            "target"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 128
+      },
+      "sample_budget": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000000
+      }
+    },
+    "required": [
+      "kind",
+      "source",
+      "parameters",
+      "objectives",
+      "sample_budget"
+    ],
+    "additionalProperties": false
+  },
+  "template": {
+    "kind": "verification",
+    "source": null,
+    "parameters": {},
+    "objectives": [],
+    "sample_budget": 100
+  }
+}

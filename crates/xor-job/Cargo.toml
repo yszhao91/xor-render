@@ -1,0 +1,3 @@
+# 由 Xor 单一源码导出；请在源仓库修改。
+"package" = { "name" = "xor-job", "version" = "0.1.0", "edition" = "2021" }
+"target" = { "cfg(not(target_arch = \"wasm32\"))" = { "dependencies" = { "num_cpus" = { "version" = "1.16" } } } }

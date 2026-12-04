@@ -1,0 +1,34 @@
+{
+  "schema": "XOR_NAGA_F16_HEX_LITERALS_V1",
+  "relation": "local_existing_parser_fix_not_upstream_backport",
+  "version": "29.0.1",
+  "normative": "https://www.w3.org/TR/2026/CRD-WGSL-20261026/#numeric-literals",
+  "prior_failure": {
+    "path": "D:/Projects/Xor/.tmp/xsl-closeout-wave4-20261117/cpu-xor_xsl-r2.log",
+    "sha256": "7fdf191e98b5df3e88a9f497d78195c9e236a5aa86d28f94cf62ec9e48f38fff",
+    "passed": 354,
+    "failed": 2,
+    "ignored": 8,
+    "invalid_constructor": "vec3f(input[0])",
+    "valid_literal_wrongly_rejected": "0x1p-14h"
+  },
+  "changed_sources": [
+    {
+      "path": "src/front/wgsl/parse/number.rs",
+      "before_sha256": "7af92c71031e4c4258e9d8d323f7ee99a2fd4be3b6975ab9b8b53b95431845d9",
+      "after_sha256": "52a0f83be6144d35f458b566ab5c085c8a9cf6a96fb63fe95768980a6b4a36c0"
+    }
+  ],
+  "patch": {
+    "path": "xor-f16-hex-literals.patch",
+    "sha256": "d978d1c95019c23ff3d8cee7e0fb3ed9870346085972d9481accd7dbe3c7a159",
+    "apply_from": "vendor/naga",
+    "replay_verified": true
+  },
+  "mechanism": "精确 hexf32 解析并验证原 half 精确往返，检查原有限值资格，不增加算法副本。",
+  "validation": {
+    "rustfmt": "3 叶通过",
+    "state": "raw_replay_verified_real_cpu_and_gpu_pending"
+  },
+  "fingerprint_add": "vendor/naga/src/front/wgsl/parse/number.rs"
+}

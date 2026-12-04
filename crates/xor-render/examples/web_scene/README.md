@@ -1,0 +1,110 @@
+# xor-render 浏览器 WebGPU 场景
+
+本页把与原生 [minimal_scene](../minimal_scene/README.md)相同的程序立方体、球体、地面和灯光交给原 `WgpuCanvasRenderer`。Renderer 与资源持久保留，重绘不重复创建设备。不是另一套清屏专用 Web renderer，也不回退 WebGL。
+
+这是有限基础场景入口；全库能力、浏览器颜色/画质、连续帧率和设备恢复仍需分别验收。
+
+## 构建和运行
+
+需要 Rust 1.94+、WASM target、与 lock 匹配的 wasm-bindgen CLI（本候选 0.2.118）。从**独立 xor-render 仓库根**或 **Xor 根**执行，相对路径相同：
+
+```powershell
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.118 --locked
+cargo build -p xor-render --example web_scene --target wasm32-unknown-unknown --features web
+wasm-bindgen target/wasm32-unknown-unknown/debug/examples/web_scene.wasm --target web --out-dir crates/xor-render/examples/web_scene/pkg
+python -m http.server 8080 --directory crates/xor-render/examples/web_scene
+```
+
+如果设置 `CARGO_TARGET_DIR`，wasm-bindgen 输入使用实际目录；不要为示例新建重复缓存。Xor 开发树内先通过原空间准入，保持 `CARGO_INCREMENTAL=0`。若选择 release，两条构建/输入路径必须一致。
+
+打开 localhost，远端需要 HTTPS 和可用 WebGPU；不能使用 `file://`。页面不需要 npm；生成的 `pkg` 是构建制品，不手工维护。
+
+## JavaScript 调用
+
+HTML 中提供 `<canvas width="960" height="540"></canvas>`，经 HTTP 加载的模块可直接使用：
+
+```javascript
+import init, { create_scene } from "./pkg/web_scene.js";
+await init();
+const canvas = document.querySelector("canvas");
+const scene = await create_scene(canvas);
+scene.configure(new Float32Array([30, 20, 8, 0.25, 0.7, 0.65, 0, 1500, 45, 50]), "shaded");
+console.log(scene.capabilities());
+await scene.render(canvas.width, canvas.height);
+```
+
+- `create_scene(canvas)` 异步请求真实设备并准备场景；失败拒绝 Promise。
+- `configure(parameters, style)` 为同步有限绑定：要求恰好 10 个有限 f32、下表范围和合法样式，否则抛异常且不修改旧配置；成功不立即绘制。
+- `capabilities()` 返回说明字符串，列本次真实后端、颜色格式、已启用设备特性/限额；不是可选特性全集或功能验收结论。
+- `render(width, height)` 的单位是附件物理像素，拒绝零尺寸和超设备上限尺寸；必须串行，不能同一个对象重入。
+- `render` 成功表示本次编码/提交/呈现调用完成，不表示 GPU 空闲、画质通过或帧率达标。
+- 这是示例绑定，不是完整 Renderer 的 JS API；其它渲染能力由 Rust/WASM 宿主使用公开 Rust 接口接线。
+
+上述方法共享一个对象；上次 `render` Promise 完成前不能配置、查询或重绘。跨事件等待期间使用自有纹理，帧末同步取得 Surface，交原 `xor-gpu::GpuTextureBlit` 全屏绘制并统一提交、呈现，不依赖浏览器 Surface 的 COPY_DST。
+
+## 参数与页面覆盖
+
+数组顺序固定，范围含两端：
+
+| 索引 | 参数 | 范围 |
+| --- | --- | --- |
+| 0 | 相机方位 yaw | −180–180° |
+| 1 | 相机俯仰 pitch | 5–85° |
+| 2 | 相机距离 | 3–20 m |
+| 3 / 4 | 立方体粗糙度 / 金属度 | 各 0–1 |
+| 5 / 6 | 球体粗糙度 / 金属度 | 各 0–1 |
+| 7 | 太阳照度 | 0–120,000 lx |
+| 8 | 太阳方位 | −180–180° |
+| 9 | 太阳高度 | 5–90° |
+
+相机始终看向 `[0, 0.5, 0] m`；方位 0° 为 +Z、90° 为 +X，高度朝 +Y。太阳参数表示天空位置，灯光传播向量取反。原 Renderer 以 10,000 lx 归一化直接光，曝光保持原示例；不是摄影测光认证。
+
+`style` 为 `shaded`、`wireframe`、`shaded-edges`。后两者显示原渲染网格边线，不应解读为 CAD 几何面边界；Web 宿主请求 `Scene3D` 视图以使用这些检查模式。着色和原生默认仍请求 `Game`，保留游戏视图不受编辑器全局线框影响的原合同。页面用滑条编辑后点“应用参数”，也可重置或重绘；显示实际已提交 JS 调用和设备能力。耗时是整个异步调用耗时，不是 GPU 帧时或 FPS。
+
+[index.html](index.html)捕获错误并显示，失败后旧画面不算新参数成功。Canvas 的尺寸与传入尺寸须一致；CSS 尺寸和物理像素不同。**2026-12-02 的本地 Chrome r4 已通过以下实际交互**，不以页面成功文字代替 GPU 截图证据：
+
+| 验收组 | 实际结果 |
+| --- | --- |
+| 相机 yaw / pitch / distance（3 组） | 真实键盘改滑条、应用后各自 GPU 图像变化 |
+| 立方体、球体粗糙度/金属度（2 组） | 各物体组合材质调整后图像变化；不等同两参数各自独立画质认证 |
+| 太阳照度、方向（2 组） | 图像变化；方向组包含方位与高度，不单独量化阴影输出 |
+| 线框、着色边线（2 组） | 真实模式切换，均与着色初始图像不同 |
+| 每组重置 | 恢复 10 个输入与着色模式，截图 SHA-256 与初始图完全一致 |
+| 滑条边界拒绝后恢复 | Home→ArrowLeft 保持 0、End→ArrowRight 保持 1；未应用时画面不变，再合法编辑/应用/重置通过 |
+
+共 22 次真实提交只观察到一个 Adapter 和一个 Device，页面错误、GPU 错误和设备丢失均为 0。输入测试没有改写页面成功状态，也没有修改滑条约束来制造非法输入。范围控件本身阻止越界，不能称为 UI 已提交 NaN 后捕获 Rust 异常；该入口另由配置合同测试覆盖。
+
+原生可执行 4 项配置合同（无需 GPU），检查输入范围、实际材质/太阳/相机数据、原生默认值和三种模式的请求 profile：
+
+```powershell
+cargo test -p xor-render --features wgpu-backend --example minimal_scene controls_tests
+```
+
+2026-12-02 这 **4 项原生配置合同全部通过，0 失败/忽略**，原件为 `process/reviews/evidence/open-source-2026-12-02/render-controls-native.log`。这些 CPU 合同不证明浏览器画面正确；浏览器 r4 使用独立真实 GPU 截图。原生/Web 同场景像素对照仍未由两者覆盖。
+
+## 验收内容
+
+1. 先检查原控制台错误；初始化或 Surface 失败不能按“浏览器不支持”跳过后计成功。
+2. 必须看见三种物体和材质，核对深度遮挡、法线和灯光，只有清屏不算出图。
+3. 对照原生相同场景/相机/尺寸核对颜色；不同后端不要求未经论证的逐字节一致。
+4. 单独检查重绘、非法尺寸拒绝、错误后重试和宿主资源寿命。
+5. Compute/Fullscreen、Scene Post、全部作者材质、HDR 导入、恢复和大场景性能不计入本页完成范围。
+
+2026-12-02 的 `renderer-browser-r4` 原件记录 Windows / Chrome 158.0.8127.37 上述 9 组交互、重置与边界恢复。它是有限场景出图和参数行为证据，不是完整材质、光照或持续帧率认证。共享 `xor-gpu` 原生 23 项测试（含原 ignored GPU 合同）全过；其 blit 的 3×2 奇数宽非对称像素在 `Rgba8Unorm` 和 `Rgba8UnormSrgb` 同格式传递中，最大通道误差均为 0（Intel UHD / Vulkan）。原件位于 Xor 的 `process/reviews/evidence/open-source-2026-12-02/`：`renderer-browser-r4/browser-check.json`、相邻 PNG、`gpu-web-fixes-native.log`；r2 基础出图和 r3 线框首错证据均保留。
+
+同目录 `render-strict-final-r2.log` 记录 Renderer 严格检查通过；`render-native-demo.log` 记录原生同源程序场景在 **RTX 3070 Laptop / Vulkan（驱动 610.88）** 实际运行并输出 `renderer-native.ppm`。这些是独立的编译/执行证据，不等同 Web 与原生逐像素或画质一致性验收。
+
+Xor 开发树复验使用已有 Chrome/Playwright 和已生成的 WASM，不运行 Cargo、不安装依赖；输出选新目录以保留原件：
+
+```powershell
+node scripts/oss_release/browser_check.mjs --serve --only renderer --port 8798 --output process/reviews/evidence/open-source-2026-12-02/renderer-browser-next
+```
+
+独立发行物是否包含该开发树验收工具须另查导出清单；不以本地 r4 代替独立发行构建和公网部署验证。
+
+## GitHub Pages
+
+计划在线入口为 [yszhao91.github.io/xor-render/](https://yszhao91.github.io/xor-render/)，本场景发布在站点 `demos/`。独立仓库先生成真实 `pkg`，执行 `cargo doc --no-deps -p xor-render --features wgpu-backend`，再运行 `python scripts/build_site.py --output _site` 与 `python -m http.server 8080 --directory _site`。组装不运行 Cargo，要求实际 `target/doc/xor_render/index.html`，输出目录必须尚不存在。
+
+默认分支 `.github/workflows/pages.yml` 构建成功后部署，PR 只构建；Settings → Pages → Source 选择 GitHub Actions。共用站点工具的 32 项测试已通过，认证与公网部署尚未完成。构建、上传和浏览器实际显示分别核验，不能预先宣称上线或全部 WebGPU 能力通过。

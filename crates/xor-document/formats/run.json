@@ -1,0 +1,75 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "source": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "time_step_seconds": {
+        "type": "number",
+        "minimum": 1e-06,
+        "maximum": 1
+      },
+      "execution": {
+        "enum": [
+          "manual",
+          "fixed_step"
+        ]
+      },
+      "write_target": {
+        "enum": [
+          "temporary",
+          "checkpoint",
+          "events"
+        ]
+      },
+      "checkpoint": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "events": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "source",
+      "time_step_seconds",
+      "execution",
+      "write_target",
+      "checkpoint",
+      "events"
+    ],
+    "additionalProperties": false
+  },
+  "template": {
+    "source": null,
+    "time_step_seconds": 0.016666666666666666,
+    "execution": "manual",
+    "write_target": "temporary",
+    "checkpoint": null,
+    "events": null
+  }
+}

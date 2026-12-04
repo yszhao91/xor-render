@@ -1,0 +1,38 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "reference_width": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 16384
+      },
+      "reference_height": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 16384
+      },
+      "root": {
+        "$ref": "#/$defs/component"
+      }
+    },
+    "required": [
+      "reference_width",
+      "reference_height",
+      "root"
+    ],
+    "additionalProperties": false
+  },
+  "template": {
+    "reference_width": 1920,
+    "reference_height": 1080,
+    "root": {
+      "id": "root",
+      "type": "panel",
+      "text": "",
+      "layout": "column",
+      "properties": {},
+      "children": []
+    }
+  }
+}

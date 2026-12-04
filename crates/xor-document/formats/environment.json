@@ -1,0 +1,70 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "ambient_color": {
+        "type": "array",
+        "items": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "minItems": 4,
+        "maxItems": 4
+      },
+      "ambient_intensity": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1000000.0
+      },
+      "sun_direction": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3
+      },
+      "sun_intensity_lux": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1000000000.0
+      },
+      "sky_texture": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "ambient_color",
+      "ambient_intensity",
+      "sun_direction",
+      "sun_intensity_lux",
+      "sky_texture"
+    ],
+    "additionalProperties": false
+  },
+  "template": {
+    "ambient_color": [
+      0.5,
+      0.6,
+      0.8,
+      1
+    ],
+    "ambient_intensity": 0.2,
+    "sun_direction": [
+      0,
+      -1,
+      0
+    ],
+    "sun_intensity_lux": 10000,
+    "sky_texture": null
+  }
+}

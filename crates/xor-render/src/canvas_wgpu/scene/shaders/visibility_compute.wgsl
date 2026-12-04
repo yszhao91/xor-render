@@ -1,0 +1,161 @@
+// 世界 AABB 保守剔除及有序分层压缩。GPU Gems 3 的块扫描适配到 WGSL 阶段依赖。
+struct Bounds { center: vec4<f32>, extent: vec4<f32> }
+struct Bin { first: u32, end: u32, first_index: u32, index_count: u32, reserved: vec4<u32> }
+// 与 indexed-indirect 的20B ABI一致；默认保留逐draw动态base的旧合同。
+override GLOBAL_FIRST_INSTANCE: bool = false;
+// 独立caster PSO显式开启；主图及空间目录保持原政策与独立输出。
+override SHADOW_CASTERS: bool = false;
+struct Args { index_count: u32, count: u32, first_index: u32, base_vertex: i32, first_instance: u32 }
+struct Params { view_projection: mat4x4<f32>, counts: vec4<u32>, levels: array<vec4<u32>, 6> }
+@group(0) @binding(0) var<storage, read> bounds: array<Bounds>;
+@group(0) @binding(1) var<storage, read> references: array<vec4<u32>>;
+@group(0) @binding(2) var<storage, read> metadata: array<ObjectMeta>;
+@group(0) @binding(3) var<storage, read> bins: array<Bin>;
+@group(0) @binding(4) var<storage, read_write> visible: array<u32>;
+@group(0) @binding(5) var<storage, read_write> args: array<Args>;
+@group(0) @binding(6) var<storage, read_write> prefix: array<u32>;
+@group(0) @binding(7) var<uniform> params: Params;
+@group(0) @binding(8) var<uniform> scan_stage: vec4<u32>;
+var<workgroup> sums: array<u32, 64>;
+
+// 二维分派覆盖大规模尾部，不能把工作组上限误当候选上限。
+fn linear_id(id: vec3<u32>, groups: vec3<u32>) -> u32 { return id.x + id.y * groups.x * 64u; }
+fn outside(plane: vec4<f32>, bound: Bounds) -> bool {
+    let center = dot(plane.xyz, bound.center.xyz);
+    let radius = dot(abs(plane.xyz), bound.extent.xyz);
+    let epsilon = 0.00001 * (abs(center) + radius + abs(plane.w) + 1.0);
+    return center + plane.w + radius < -epsilon;
+}
+fn in_frustum(bound: Bounds) -> bool {
+    if !visibility_bound_valid(bound) { return true; }
+    let r = transpose(params.view_projection);
+    // z∈[0,w]；近平面不可使用 OpenGL 的 z+w。接触边界始终保留。
+    return !outside(r[3] + r[0], bound) && !outside(r[3] - r[0], bound)
+        && !outside(r[3] + r[1], bound) && !outside(r[3] - r[1], bound)
+        && !outside(r[2], bound) && !outside(r[3] - r[2], bound);
+}
+fn visibility_flag(draw: u32) -> u32 {
+    if draw >= params.counts.x || draw >= arrayLength(&references) { return 0u; }
+    let reference = references[draw];
+    if reference.x >= arrayLength(&metadata) || reference.x >= arrayLength(&bounds) { return 0u; }
+    let object_info = metadata[reference.x];
+    if !object_meta_valid(object_info, reference) { return 0u; }
+    if SHADOW_CASTERS {
+        if hlod_proxy(object_info.layer_data.w) { return 0u; }
+        // canonical owner的相邻页alias具有相同source范围与投影资格。
+        var lo = 0u;
+        var hi = params.counts.y;
+        loop {
+            if lo >= hi { break; }
+            let middle = lo + (hi - lo) / 2u;
+            if bins[middle].first <= draw { lo = middle + 1u; } else { hi = middle; }
+        }
+        if lo == 0u { return 0u; }
+        let bin = bins[lo - 1u];
+        if draw >= bin.end || bin.reserved.z != 1u
+            || !shadow_visible(object_info.layer_data.x, object_info.layer_data.y,
+                object_info.layer_data.z, params.levels[0].w, params.levels[1].w) { return 0u; }
+    } else if !main_visible(object_info.layer_data.x, object_info.layer_data.z, params.levels[0].w) {
+        return 0u;
+    }
+    if !SHADOW_CASTERS && !hlod_main_visible(object_info.layer_data.w) { return 0u; }
+    let bound = bounds[reference.x];
+    // 相机距离不能借主图政策删去独立光源的投影来源。
+    return select(0u, 1u, in_frustum(bound) && (SHADOW_CASTERS || (view_distance_visible(bound) && occlusion_visible(bound))));
+}
+
+// Blelloch 上扫/下扫，共享内存加法为 O(64)；所有尾部线程也必须参与屏障。
+fn inclusive_scan(value: u32, local: u32) -> u32 {
+    sums[local] = value;
+    workgroupBarrier();
+    for (var step = 1u; step < 64u; step *= 2u) {
+        let index = (local + 1u) * step * 2u - 1u;
+        if index < 64u { sums[index] += sums[index - step]; }
+        workgroupBarrier();
+    }
+    if local == 0u { sums[63] = 0u; }
+    workgroupBarrier();
+    for (var step = 32u; step > 0u; step /= 2u) {
+        let index = (local + 1u) * step * 2u - 1u;
+        if index < 64u {
+            let left = sums[index - step];
+            sums[index - step] = sums[index];
+            sums[index] += left;
+        }
+        workgroupBarrier();
+    }
+    return sums[local] + value;
+}
+
+@compute @workgroup_size(64)
+fn cull_scan(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>,
+    @builtin(local_invocation_index) local: u32) {
+    let draw = linear_id(id, groups);
+    let sum = inclusive_scan(visibility_flag(draw), local);
+    if draw < params.counts.x { prefix[draw] = sum; }
+}
+
+// 每块尾部已有完整块和；更高层只扫描这些块和，不让单线程串行遍历全部候选。
+@compute @workgroup_size(64)
+fn scan_levels(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>,
+    @builtin(local_invocation_index) local: u32) {
+    let index = linear_id(id, groups);
+    let src = params.levels[scan_stage.x - 1u];
+    let dst = params.levels[scan_stage.x];
+    var value = 0u;
+    if index < dst.y { value = prefix[src.x + min((index + 1u) * 64u, src.y) - 1u]; }
+    let sum = inclusive_scan(value, local);
+    if index < dst.y { prefix[dst.x + index] = sum; }
+}
+
+// 查询 [0,end) 全局计数，逐层补足此前完整块，成本不随 N 线性增长。
+fn global_count(end: u32) -> u32 {
+    if end == 0u { return 0u; }
+    var index = end - 1u;
+    var count = prefix[index];
+    for (var level = 1u; level < 6u; level += 1u) {
+        index /= 64u;
+        let info = params.levels[level];
+        if info.y == 0u { break; }
+        if index % 64u != 0u { count += prefix[info.x + index - 1u]; }
+    }
+    return count;
+}
+
+@compute @workgroup_size(64)
+fn write_arguments(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {
+    let draw = linear_id(id, groups);
+    if draw < params.counts.y {
+        let bin = bins[draw];
+        let dst = params.counts.z * params.counts.y * 2u + draw;
+        let count = global_count(bin.end) - global_count(bin.first);
+        // global模式直接寻址这个view/bin的真实visible段，不能使用全局前缀计数。
+        let first_instance = select(0u, params.counts.w + bin.first, GLOBAL_FIRST_INSTANCE);
+        args[dst] = Args(bin.index_count, count, bin.first_index, 0, first_instance);
+        // 表面和可交换边线共享稳定引用段；各自的 index 范围与间接参数独立。
+        args[dst + params.counts.y] = Args(bin.reserved.y, count, bin.reserved.x, 0, first_instance);
+    }
+}
+
+// N 规模搬运不承载 B 规模参数分支；两个独立 pass 都只读已完成的扫描结果。
+@compute @workgroup_size(64)
+fn scatter_visible(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {
+    let draw = linear_id(id, groups);
+    if draw >= params.counts.x { return; }
+    var previous = 0u;
+    if draw % 64u != 0u { previous = prefix[draw - 1u]; }
+    if prefix[draw] == previous { return; }
+    var lo = 0u;
+    var hi = params.counts.y;
+    loop {
+        if lo >= hi { break; }
+        let middle = lo + (hi - lo) / 2u;
+        if bins[middle].first <= draw { lo = middle + 1u; } else { hi = middle; }
+    }
+    if lo == 0u { return; }
+    let bin = bins[lo - 1u];
+    if draw >= bin.end { return; }
+    let offset = global_count(draw + 1u) - global_count(bin.first) - 1u;
+    // 保持批次内来源先后；不存在原子追加导致的重叠表面随机覆盖。
+    visible[params.counts.w + bin.first + offset] = draw;
+}

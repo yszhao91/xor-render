@@ -1,0 +1,14 @@
+{
+  "upstream_commit": "32fc887e548ca9d67ba8a6beeed60abb9fda21b7",
+  "upstream_url": "https://github.com/bevyengine/naga_oil/commit/32fc887e548ca9d67ba8a6beeed60abb9fda21b7",
+  "upstream_date": "2026-07-04",
+  "upstream_redirect_sha256": "d6dfce51ef9ef8b2c4dba281af6b7858ff9e4e15a3ccb61167e8f2bbccf3aea6",
+  "original_redirect_sha256": "237fe39e8476f194a73380808d93729a6ef8eb6588b7ac5b80679215b0f1918c",
+  "patched_redirect_sha256": "58400da84c188ffcf338beec4e4ba70596b603925f3749dff2d588d3ea34f049",
+  "same_rust_tokens_as_fixed_upstream": true,
+  "semantics": "requirements collection only: std HashMap -> source-arena insertion-order IndexMap; HashSet remains membership only",
+  "dependency_graph": "keep naga_oil0.22.0+naga29.0.1; upstream fix commit Cargo uses0.23/Naga30 and is not adopted",
+  "public_api_changed": false,
+  "second_remapper_added": false,
+  "tests_run": false
+}

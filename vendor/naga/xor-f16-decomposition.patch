@@ -1,0 +1,276 @@
+--- a/src/back/hlsl/help.rs
++++ b/src/back/hlsl/help.rs
+@@ -1231,18 +1231,19 @@
+             match type_key {
+                 &crate::PredeclaredType::ModfResult { size, scalar }
+                 | &crate::PredeclaredType::FrexpResult { size, scalar } => {
+-                    let arg_type_name_owner;
+-                    let arg_type_name = if let Some(size) = size {
+-                        arg_type_name_owner = format!(
+-                            "{}{}",
+-                            if scalar.width == 8 { "double" } else { "float" },
+-                            size as u8
+-                        );
+-                        &arg_type_name_owner
+-                    } else if scalar.width == 8 {
+-                        "double"
++                    let input_type = size.map_or(crate::TypeInner::Scalar(scalar), |size| {
++                        crate::TypeInner::Vector { size, scalar }
++                    });
++                    // HLSL 分解内建使用 float out；入口签名仍须区分 WGSL half 与 float。
++                    let decomposition_type = if scalar.width == 2 {
++                        size.map_or(crate::TypeInner::Scalar(crate::Scalar::F32), |size| {
++                            crate::TypeInner::Vector {
++                                size,
++                                scalar: crate::Scalar::F32,
++                            }
++                        })
+                     } else {
+-                        "float"
++                        input_type.clone()
+                     };
+ 
+                     let (defined_func_name, called_func_name, second_field_name, sign_multiplier) =
+@@ -1259,12 +1260,27 @@
+ 
+                     let struct_name = &self.names[&NameKey::Type(*struct_ty)];
+ 
++                    write!(self.out, "{struct_name} {defined_func_name}(")?;
++                    self.write_value_type(module, &input_type)?;
++                    writeln!(self.out, " arg) {{")?;
++                    write!(self.out, "    ")?;
++                    self.write_value_type(module, &decomposition_type)?;
++                    writeln!(self.out, " other;")?;
++                    let struct_name = &self.names[&NameKey::Type(*struct_ty)];
++                    writeln!(self.out, "    {struct_name} result;")?;
++                    write!(
++                        self.out,
++                        "    result.fract = {sign_multiplier}{called_func_name}("
++                    )?;
++                    if scalar == crate::Scalar::F16 {
++                        self.write_value_type(module, &decomposition_type)?;
++                        write!(self.out, "(arg)")?;
++                    } else {
++                        write!(self.out, "arg")?;
++                    }
+                     writeln!(
+                         self.out,
+-                        "{struct_name} {defined_func_name}({arg_type_name} arg) {{
+-    {arg_type_name} other;
+-    {struct_name} result;
+-    result.fract = {sign_multiplier}{called_func_name}(arg, other);
++                        ", other);
+     result.{second_field_name} = other;
+     return result;
+ }}"
+@@ -1371,7 +1387,12 @@
+                 let arg_ty = func_ctx.resolve_type(arg, &module.types);
+ 
+                 match fun {
+-                    crate::MathFunction::Ldexp if arg_ty.scalar() == Some(crate::Scalar::F32) => {
++                    crate::MathFunction::Ldexp
++                        if matches!(
++                            arg_ty.scalar(),
++                            Some(crate::Scalar::F16 | crate::Scalar::F32)
++                        ) =>
++                    {
+                         self.write_ldexp_function(module, arg_ty)?;
+                     }
+                     crate::MathFunction::ExtractBits => {
+--- a/src/back/hlsl/ldexp.rs
++++ b/src/back/hlsl/ldexp.rs
+@@ -8,9 +8,11 @@
+         module: &Module,
+         arg_type: &TypeInner,
+     ) -> BackendResult {
++        let scalar = arg_type.scalar().unwrap();
++        let split_exponent = if scalar == Scalar::F16 { 15 } else { 127 };
+         let wrapped = WrappedMath {
+             fun: MathFunction::Ldexp,
+-            scalar: Scalar::F32,
++            scalar,
+             components: arg_type.components(),
+         };
+         if !self.wrapped.insert(WrappedType::Math(wrapped)) {
+@@ -45,12 +47,17 @@
+         writeln!(self.out, " result;")?;
+         for (lane, suffix) in lanes.iter().enumerate() {
+             // min只收上界，无指数取负/减法；i32MIN仍沿原intrinsic产生允许的零。
+-            writeln!(self.out,"    precise float scaled_{lane} = ldexp(value{suffix}, min(exponent{suffix}, 127));")?;
++            // 半精度用无损 float 输入，保证计算 2^16 的中间值不会溢出。
++            if scalar == Scalar::F16 {
++                writeln!(self.out,"    precise float scaled_{lane} = ldexp(float(value{suffix}), min(exponent{suffix}, {split_exponent}));")?;
++            } else {
++                writeln!(self.out,"    precise float scaled_{lane} = ldexp(value{suffix}, min(exponent{suffix}, {split_exponent}));")?;
++            }
+             // precise覆盖两个乘法，防DXC/driver合并为value*2^128而再次产生Inf/NaN。
+             // 标量分量条件兼容HLSL2018/2021，不引入vector短路条件或ShaderModel新资格。
+             writeln!(
+                 self.out,
+-                "    result{suffix} = scaled_{lane} * ((exponent{suffix} > 127) ? 2.0 : 1.0);"
++                "    result{suffix} = scaled_{lane} * ((exponent{suffix} > {split_exponent}) ? 2.0 : 1.0);"
+             )?;
+         }
+         writeln!(
+--- a/src/back/hlsl/writer.rs
++++ b/src/back/hlsl/writer.rs
+@@ -3790,8 +3790,10 @@
+                     Mf::Modf => Function::Regular(MODF_FUNCTION),
+                     Mf::Frexp => Function::Regular(FREXP_FUNCTION),
+                     Mf::Ldexp
+-                        if func_ctx.resolve_type(arg, &module.types).scalar()
+-                            == Some(Scalar::F32) =>
++                        if matches!(
++                            func_ctx.resolve_type(arg, &module.types).scalar(),
++                            Some(Scalar::F16 | Scalar::F32)
++                        ) =>
+                     {
+                         Function::Regular(LDEXP_FUNCTION)
+                     }
+--- a/src/front/type_gen.rs
++++ b/src/front/type_gen.rs
+@@ -543,50 +543,25 @@
+                 }
+             }
+             crate::PredeclaredType::FrexpResult { size, scalar } => {
+-                let float_ty = self.types.insert(
+-                    crate::Type {
+-                        name: None,
+-                        inner: crate::TypeInner::Scalar(scalar),
+-                    },
+-                    Span::UNDEFINED,
+-                );
+-
+-                let int_ty = self.types.insert(
+-                    crate::Type {
+-                        name: None,
+-                        inner: crate::TypeInner::Scalar(crate::Scalar {
+-                            kind: crate::ScalarKind::Sint,
+-                            width: scalar.width,
+-                        }),
+-                    },
+-                    Span::UNDEFINED,
+-                );
+-
+-                let (fract_member_ty, exp_member_ty, second_offset) = if let Some(size) = size {
+-                    let vec_float_ty = self.types.insert(
+-                        crate::Type {
+-                            name: None,
+-                            inner: crate::TypeInner::Vector { size, scalar },
+-                        },
+-                        Span::UNDEFINED,
+-                    );
+-                    let vec_int_ty = self.types.insert(
+-                        crate::Type {
+-                            name: None,
+-                            inner: crate::TypeInner::Vector {
+-                                size,
+-                                scalar: crate::Scalar {
+-                                    kind: crate::ScalarKind::Sint,
+-                                    width: scalar.width,
+-                                },
+-                            },
+-                        },
+-                        Span::UNDEFINED,
+-                    );
+-                    (vec_float_ty, vec_int_ty, size as u32 * scalar.width as u32)
+-                } else {
+-                    (float_ty, int_ty, scalar.width as u32)
+-                };
++                use crate::proc::Alignment;
++
++                // WGSL 和 SPIR-V 的指数是同分量数的 32 位整数，独立于有效数宽度。
++                let exponent = crate::Scalar::I32;
++                let members = [scalar, exponent].map(|scalar| {
++                    let inner = match size {
++                        Some(size) => crate::TypeInner::Vector { size, scalar },
++                        None => crate::TypeInner::Scalar(scalar),
++                    };
++                    self.types
++                        .insert(crate::Type { name: None, inner }, Span::UNDEFINED)
++                });
++                let components = size.map_or(1, |size| size as u32);
++                let factor = size.map_or(Alignment::ONE, Alignment::from);
++                let fract_align = factor * Alignment::from_width(scalar.width);
++                let exp_align = factor * Alignment::from_width(exponent.width);
++                let second_offset = exp_align.round_up(components * u32::from(scalar.width));
++                let end = second_offset + components * u32::from(exponent.width);
++                let span = fract_align.max(exp_align).round_up(end);
+ 
+                 crate::Type {
+                     name: Some(name),
+@@ -594,18 +569,18 @@
+                         members: vec![
+                             crate::StructMember {
+                                 name: Some("fract".to_string()),
+-                                ty: fract_member_ty,
++                                ty: members[0],
+                                 binding: None,
+                                 offset: 0,
+                             },
+                             crate::StructMember {
+                                 name: Some("exp".to_string()),
+-                                ty: exp_member_ty,
++                                ty: members[1],
+                                 binding: None,
+                                 offset: second_offset,
+                             },
+                         ],
+-                        span: second_offset * 2,
++                        span,
+                     },
+                 }
+             }
+--- a/src/proc/constant_evaluator/ldexp.rs
++++ b/src/proc/constant_evaluator/ldexp.rs
+@@ -40,20 +40,38 @@
+     ) -> Result<Handle<Expression>, ConstantEvaluatorError> {
+         let base = self.extract_vec(arg, true)?;
+         let exponent = self.extract_vec(exponent, true)?;
+-        let (LiteralVector::F32(values), LiteralVector::I32(exponents)) = (base, exponent) else {
+-            return Err(ConstantEvaluatorError::NotImplemented(
+-                "ldexp constant evaluation requires f32 and i32".into(),
+-            ));
++        let LiteralVector::I32(exponents) = exponent else {
++            return Err(ConstantEvaluatorError::InvalidMathArg);
+         };
+-        if values.len() != exponents.len() {
++        if base.len() != exponents.len() {
+             return Err(ConstantEvaluatorError::InvalidMathArg);
+         }
+-        let mut output = ArrayVec::new();
+-        for (&value, &exponent) in values.iter().zip(&exponents) {
+-            check_exponent(exponent, 4)?;
+-            // 不先计算2^exponent：128和i32::MIN均交已有libm单一缩放primitive。
+-            output.push(libm::scalbnf(value, exponent));
+-        }
+-        LiteralVector::F32(output).register_as_evaluated_expr(self, span)
++        let result = match base {
++            LiteralVector::F16(values) => {
++                let mut output = ArrayVec::new();
++                for (value, exponent) in values.into_iter().zip(exponents) {
++                    check_exponent(exponent, 2)?;
++                    // f32 精确容纳 f16 有效数与所有可表示 f16 结果的精确缩放，
++                    // 包括次正规数和舍入中点。仅在这里向目标宽度舍入。
++                    output.push(f16::from_f32(libm::scalbnf(f32::from(value), exponent)));
++                }
++                LiteralVector::F16(output)
++            }
++            LiteralVector::F32(values) => {
++                let mut output = ArrayVec::new();
++                for (value, exponent) in values.into_iter().zip(exponents) {
++                    check_exponent(exponent, 4)?;
++                    // 128和i32::MIN均交已有libm单一缩放primitive。
++                    output.push(libm::scalbnf(value, exponent));
++                }
++                LiteralVector::F32(output)
++            }
++            _ => {
++                return Err(ConstantEvaluatorError::NotImplemented(
++                    "ldexp constant evaluation requires f16 or f32".into(),
++                ))
++            }
++        };
++        result.register_as_evaluated_expr(self, span)
+     }
+ }

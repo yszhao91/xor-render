@@ -1,0 +1,129 @@
+//! 原fs_surface的唯一PSO描述；按实际mask创建，不能复用fs_scene的不同附件合同。
+use super::{build::RasterBuild, target};
+use crate::canvas_wgpu::scene::pipeline;
+impl RasterBuild<'_> {
+    pub(super) fn variants(
+        &self,
+        device: &wgpu::Device,
+        visible: bool,
+        mask: u8,
+    ) -> [Option<wgpu::RenderPipeline>; 4] {
+        assert_eq!(mask & !0b1111, 0, "AOV光栅掩码只允许原四槽");
+        let pipelines = self.pipelines;
+        let outputs = self.outputs;
+        let dynamic = self.dynamic;
+        let temporal_aa = self.temporal_aa;
+        let shader = &self.shader;
+        let wind_layout = &self.wind_layout;
+        let control_layout = &self.control_layout;
+        let specialized_layout = &self.specialized_layout;
+        let identity_layout = &self.identity_layout;
+        let motion_layout = &self.motion_layout;
+        let draw_layout =
+            visible.then(|| crate::canvas_wgpu::scene::visibility::raster::draw_layout(device));
+        let mut layouts = vec![
+            Some(wind_layout.as_ref().unwrap_or(&pipelines.uniform_layout)),
+            Some(
+                control_layout
+                    .as_ref()
+                    .or(specialized_layout.as_ref())
+                    .unwrap_or(&pipelines.material_layout),
+            ),
+            Some(motion_layout.as_ref().unwrap_or(identity_layout.as_ref())),
+        ];
+        if let Some(draw) = &draw_layout {
+            layouts.push(Some(draw));
+        }
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Xor shared screen surface pipeline layout"),
+            bind_group_layouts: &layouts,
+            immediate_size: 0,
+        });
+        let mut buffers = pipeline::passes::vertex_buffers(device);
+        if dynamic {
+            buffers.push(wgpu::VertexBufferLayout {
+                array_stride: 16,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &[wgpu::VertexAttribute {
+                    format: wgpu::VertexFormat::Float32x4,
+                    offset: 0,
+                    shader_location: 14,
+                }],
+            });
+        }
+        let identity_attributes = [wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Uint32,
+            offset: 0,
+            shader_location: if dynamic { 15 } else { 14 },
+        }];
+        if outputs.object_id && !pipelines.storage_instances {
+            buffers.push(wgpu::VertexBufferLayout {
+                array_stride: 4,
+                step_mode: wgpu::VertexStepMode::Instance,
+                attributes: &identity_attributes,
+            });
+        }
+        let mut targets = vec![outputs
+            .normal_roughness
+            .then(|| target(wgpu::TextureFormat::Rgba16Float))];
+        if outputs.object_id || outputs.motion_vectors {
+            targets.push(
+                outputs
+                    .object_id
+                    .then(|| target(wgpu::TextureFormat::Rg16Uint)),
+            );
+        }
+        if outputs.motion_vectors {
+            targets.push(Some(target(wgpu::TextureFormat::Rgba16Float)));
+        }
+        if temporal_aa {
+            targets.push(Some(target(wgpu::TextureFormat::R32Float)));
+        }
+        if !outputs.normal_roughness && !outputs.object_id && !outputs.motion_vectors {
+            targets.clear();
+        }
+        std::array::from_fn(|index| {
+            (mask & (1 << index) != 0).then(|| {
+                #[cfg(test)]
+                let observation=crate::canvas_wgpu::scene::program_preparation::test_observation::begin_api(
+                    "pipeline",None,||serde_json::json!({"consumer":"AOVFactory",
+                        "shader":crate::canvas_wgpu::scene::program_preparation::test_observation::shader(shader),
+                        "raster":index,"requested_mask":mask,"visible":visible,"dynamic":dynamic,"taa":temporal_aa,
+                        "vertex_entry":if visible {"vs_surface_visible"}else{"vs_surface"},
+                        "fragment_entry":"fs_surface","samples":pipelines.surface_sample_count(),
+                        "targets":format!("{targets:?}")}));
+                let pipeline=device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("Xor shared screen surface raster variant"),
+                    layout: Some(&layout),
+                    vertex: wgpu::VertexState {
+                        module: shader,
+                        entry_point: Some(if visible {
+                            "vs_surface_visible"
+                        } else {
+                            "vs_surface"
+                        }),
+                        compilation_options: Default::default(),
+                        buffers: &buffers,
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: shader,
+                        entry_point: Some("fs_surface"),
+                        compilation_options: Default::default(),
+                        targets: &targets,
+                    }),
+                    primitive: pipeline::raster::primitive(index & 2 != 0, index & 1 != 0),
+                    depth_stencil: Some(pipeline::passes::camera_depth_state(true)),
+                    multisample: wgpu::MultisampleState {
+                        count: pipelines.surface_sample_count(),
+                        ..Default::default()
+                    },
+                    multiview_mask: None,
+                    cache: None,
+                });
+                #[cfg(test)]
+                crate::canvas_wgpu::scene::program_preparation::test_observation::finish(observation,true,||serde_json::Value::Null);
+                pipeline
+            })
+        })
+    }
+}

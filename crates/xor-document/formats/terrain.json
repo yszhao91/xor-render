@@ -1,0 +1,64 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "tile_size_m": {
+        "type": "number",
+        "minimum": 0.01,
+        "maximum": 1000000.0
+      },
+      "resolution": {
+        "enum": [
+          33,
+          65,
+          129,
+          257,
+          513,
+          1025
+        ]
+      },
+      "height_source": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "material": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "height_scale_m": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1000000.0
+      }
+    },
+    "required": [
+      "tile_size_m",
+      "resolution",
+      "height_source",
+      "material",
+      "height_scale_m"
+    ],
+    "additionalProperties": false
+  },
+  "template": {
+    "tile_size_m": 100,
+    "resolution": 129,
+    "height_source": null,
+    "material": null,
+    "height_scale_m": 10
+  }
+}

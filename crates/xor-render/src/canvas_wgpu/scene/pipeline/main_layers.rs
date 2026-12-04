@@ -1,0 +1,126 @@
+//! 有限真实Main族：coat/spec/glass三个来源位、surface-layer与actualAO两模式位。
+pub(super) mod bindings;
+pub(in crate::canvas_wgpu::scene) use bindings::controlled_material_layout;
+pub(in crate::canvas_wgpu::scene) use bindings::material_layout as surface_material_layout;
+mod demand;
+mod limits;
+pub(super) mod preparation;
+use super::{raster::SurfacePipelines, TransparentPipelines};
+pub(in crate::canvas_wgpu::scene) use demand::raster_mask;
+pub(in crate::canvas_wgpu) use demand::MainLayerDemand;
+#[cfg_attr(test, derive(Clone))]
+pub(super) struct MainLayerFamily {
+    shader: wgpu::ShaderModule,
+    pub material_layout: wgpu::BindGroupLayout,
+    pub lighting_layout: wgpu::BindGroupLayout,
+    surface: SurfacePipelines,
+    visible: Option<SurfacePipelines>,
+    transparent: Option<TransparentPipelines>,
+}
+pub(in crate::canvas_wgpu::scene) struct MainLayerStage {
+    new: [bool; 512],
+    blend: [bool; 512],
+    visible: bool,
+    legacy: bool,
+}
+pub(in crate::canvas_wgpu::scene) struct MainLayerCandidate([Option<MainLayerPart>; 512]);
+enum MainLayerPart {
+    Family(Box<MainLayerFamily>),
+    Blend(Box<TransparentPipelines>),
+}
+pub(in crate::canvas_wgpu::scene) fn key(
+    material: &super::super::materials::MaterialBindingKey,
+    ao: bool,
+) -> usize {
+    usize::from(material.coated())
+        + 2 * usize::from(material.specular_textured())
+        + 4 * usize::from(material.glass())
+        + 8 * usize::from(material.surface_layers())
+        + 16 * usize::from(ao)
+        + 128 * usize::from(material.lightmap().is_some())
+        + 256 * usize::from(material.wind())
+}
+impl MainLayerStage {
+    pub(in crate::canvas_wgpu::scene) fn pipeline_count(&self) -> u32 {
+        (0..512)
+            .map(|i| {
+                u32::from(self.new[i]) * (1 + u32::from(self.visible && i & 4 == 0))
+                    + u32::from(self.blend[i])
+            })
+            .sum::<u32>()
+            * if self.legacy { 8 } else { 4 }
+    }
+}
+impl super::ScenePipelines {
+    pub(in crate::canvas_wgpu::scene) fn main_layer_material_layout(
+        &self,
+        k: usize,
+    ) -> Option<&wgpu::BindGroupLayout> {
+        self.main_layers
+            .iter()
+            .enumerate()
+            .find(|(i, v)| i & 143 == k & 143 && v.is_some())
+            .and_then(|(_, v)| v.as_ref())
+            .map(|v| &v.material_layout)
+            .or_else(|| self.author_programs.resource_material_layout(k))
+    }
+    pub(in crate::canvas_wgpu::scene) fn main_layer_lighting_layout(
+        &self,
+        mode: u8,
+    ) -> Option<&wgpu::BindGroupLayout> {
+        self.main_layers
+            .iter()
+            .enumerate()
+            .find(|(i, v)| (*i & 127) >> 3 == usize::from(mode) && v.is_some())
+            .and_then(|(_, v)| v.as_ref())
+            .map(|v| &v.lighting_layout)
+    }
+    pub(in crate::canvas_wgpu::scene) fn main_layer_surface(
+        &self,
+        k: usize,
+        visible: bool,
+    ) -> &SurfacePipelines {
+        let f = self.main_layers[k]
+            .as_ref()
+            .expect("本次实际Main族已联合准入");
+        f.visible.as_ref().filter(|_| visible).unwrap_or(&f.surface)
+    }
+    pub(in crate::canvas_wgpu::scene) fn main_layer_transparent(
+        &self,
+        k: usize,
+    ) -> &TransparentPipelines {
+        self.main_layers[k]
+            .as_ref()
+            .and_then(|v| v.transparent.as_ref())
+            .expect("本次实际Main Blend族已联合准入")
+    }
+    pub(in crate::canvas_wgpu::scene) fn main_layer_pipeline_count(&self) -> u32 {
+        self.main_layers
+            .iter()
+            .flatten()
+            .map(|v| 1 + u32::from(v.visible.is_some()) + u32::from(v.transparent.is_some()))
+            .sum::<u32>()
+            * if self.environment_flavor == super::EnvironmentPipelineFlavor::LegacyModes {
+                8
+            } else {
+                4
+            }
+    }
+    pub(in crate::canvas_wgpu::scene) fn publish_main_layers(
+        &mut self,
+        c: Option<MainLayerCandidate>,
+    ) {
+        if let Some(c) = c {
+            for (slot, part) in self.main_layers.iter_mut().zip(c.0) {
+                match part {
+                    Some(MainLayerPart::Family(f)) => {
+                        assert!(slot.is_none());
+                        *slot = Some(f);
+                    }
+                    Some(MainLayerPart::Blend(b)) => slot.as_mut().unwrap().transparent = Some(*b),
+                    None => {}
+                }
+            }
+        }
+    }
+}

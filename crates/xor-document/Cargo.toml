@@ -1,0 +1,5 @@
+# 由 Xor 单一源码导出；请在源仓库修改。
+"package" = { "name" = "xor-document", "edition" = "2024", "version" = "0.1.0", "license" = "MIT OR Apache-2.0", "authors" = ["赵耀圣(无尽星域（贵州）科技有限公司)"], "rust-version" = "1.94" }
+"dependencies" = { "serde" = { "version" = "1.0", "features" = ["derive"] }, "serde_json" = { "version" = "1.0" }, "jsonschema" = { "version" = "0.56", "default-features" = false }, "uuid" = { "version" = "1", "features" = ["v4", "serde"] } }
+"target" = { "cfg(target_arch = \"wasm32\")" = { "dependencies" = { "uuid" = { "version" = "1", "features" = ["js"] } } } }
+"lints" = { "rust" = { "unsafe_op_in_unsafe_fn" = "deny" }, "clippy" = { "dbg_macro" = "deny", "todo" = "deny", "unimplemented" = "deny" } }

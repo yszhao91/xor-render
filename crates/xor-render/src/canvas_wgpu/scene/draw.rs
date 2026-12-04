@@ -1,0 +1,156 @@
+//! 实际阴影、表面和边线绘制及 API 工作量统计。
+use super::pipeline::passes::CAMERA_DEPTH_CLEAR;
+use super::post_pipeline::set_viewport;
+use super::targets::FrameTargets;
+use super::SceneRenderer;
+use crate::canvas::RenderCanvasProfile;
+use crate::canvas_scene::CanvasDisplayStyle;
+use crate::canvas_wgpu::uploads::FrameUploads;
+use crate::canvas_wgpu::views::FrameViewsPlan;
+use crate::production::RenderWorkStats;
+
+impl SceneRenderer {
+    pub(super) fn draw_hdr(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        uploads: &mut FrameUploads<'_>,
+        targets: &FrameTargets,
+        views: &FrameViewsPlan,
+        display_style: CanvasDisplayStyle,
+        precipitation: super::pipeline::precipitation::PrecipitationDraw,
+    ) -> RenderWorkStats {
+        let materials = self.materials.as_ref().expect("材质库须先通过整体准入");
+        let mut work = RenderWorkStats::default();
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("Xor HDR Forward PBR pass"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: targets.hdr_attachment(),
+                resolve_target: targets.hdr_resolve_target(),
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    // Resolve保留1×HDR输出，多采样颜色本体无后续消费者。
+                    store: if targets.scene_sample_count() > 1 && !self.glass.active {
+                        wgpu::StoreOp::Discard
+                    } else {
+                        wgpu::StoreOp::Store
+                    },
+                },
+                depth_slice: None,
+            })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &targets.depth,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(CAMERA_DEPTH_CLEAR),
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        for view in views.views() {
+            let slot = view.output_slot as usize;
+            let profile = view.profile;
+            // Game不继承编辑器全局线框模式；共享Scene的编辑状态仍完整保留。
+            let style = if profile == RenderCanvasProfile::Game {
+                CanvasDisplayStyle::Shaded
+            } else {
+                display_style
+            };
+            let transparent = super::mesh::transparent::ordered_for_view(
+                &self.mesh,
+                &view.camera,
+                view.visibility_distance,
+            );
+            set_viewport(&mut pass, view.rect);
+            // CAD 视口由 xor-ui Canvas 提供稳定的中性底色；天空渐变只属于场景与游戏域。
+            pass.set_pipeline(if profile == RenderCanvasProfile::Cad {
+                &self.pipelines.cad_background
+            } else if self.moon_bindings.is_some() {
+                &self.pipelines.moon.as_ref().expect("已准入月面管线").gpu
+            } else {
+                &self.pipelines.sky
+            });
+            self.light_binding(slot).retain_resources(uploads);
+            pass.set_bind_group(
+                0,
+                self.light_binding(slot).gpu(),
+                &[self.view_uniforms.offset(view.output_slot)],
+            );
+            work.resource_bind_calls += 1;
+            if profile != RenderCanvasProfile::Cad {
+                if let Some(moon) = &self.moon_bindings {
+                    moon.bind(&mut pass, uploads);
+                    work.resource_bind_calls += 1;
+                } else if let Some(sky) = &self.sky_bindings {
+                    sky.bind(&mut pass, uploads);
+                    work.resource_bind_calls += 1;
+                }
+            }
+            pass.draw(0..3, 0..1);
+            work.pipeline_bind_calls += 1;
+            work.fullscreen();
+            if self.mesh.indices.is_empty() {
+                if profile != RenderCanvasProfile::Cad {
+                    work +=
+                        self.draw_precipitation(&mut pass, view.output_slot, precipitation, false);
+                }
+                continue;
+            }
+            pass.set_bind_group(
+                0,
+                self.light_binding(slot).gpu(),
+                &[self.view_uniforms.offset(view.output_slot)],
+            );
+            self.light_binding(slot).retain_resources(uploads);
+            self.retain_lighting_for_view(view.output_slot, uploads);
+            pass.set_bind_group(
+                2,
+                self.lighting_bindings_for_view(view.output_slot),
+                self.lighting_dynamic_offsets_for_view(view.output_slot),
+            );
+            work.resource_bind_calls += 2;
+            self.bind_instance_attributes(&mut pass, uploads);
+            let routes = self.draw_routes(profile, slot);
+            let ordered = profile == RenderCanvasProfile::Cad;
+            work += if ordered {
+                self.draw_ordered_surfaces(
+                    &mut pass,
+                    materials,
+                    uploads,
+                    style,
+                    view.output_slot,
+                    super::view_params::columns(view.raster_camera().view_projection()),
+                )
+            } else {
+                self.draw_surfaces(&mut pass, materials, uploads, style, routes, view)
+            };
+            if profile != RenderCanvasProfile::Cad {
+                work += self.draw_precipitation(&mut pass, view.output_slot, precipitation, false);
+            }
+            if !self.glass.active {
+                work += self.draw_transparent(
+                    &mut pass,
+                    materials,
+                    uploads,
+                    &transparent,
+                    style,
+                    profile,
+                    view.output_slot,
+                );
+            }
+            // 边线仍用原基础G2，不能继承刚绘制surface扩展族的布局。
+            pass.set_bind_group(
+                2,
+                self.lighting_bindings_for_view(view.output_slot),
+                self.lighting_dynamic_offsets_for_view(view.output_slot),
+            );
+            work.resource_bind_calls += 1;
+            work += self.draw_edges(&mut pass, materials, uploads, style, routes, view);
+            work += self.draw_authored_lines(&mut pass, uploads, view);
+            work += self.draw_interaction_feedback(&mut pass, uploads, view);
+        }
+        work
+    }
+}

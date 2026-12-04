@@ -1,0 +1,60 @@
+{
+  "schema": "XOR_NAGA_NORMALIZED_PACK_FIX_V1",
+  "relation": "local_fix_from_fixed_WGSL_not_upstream_backport",
+  "base_package": "naga29.0.1-controlled-node10",
+  "unchanged_ir_api": true,
+  "pinned_normative_source": "https://www.w3.org/TR/2026/CRD-WGSL-20261026/#pack4x8snorm-builtin",
+  "first_failure": {
+    "path": "D:/Projects/Xor/.tmp/xsl-normalized-packing-probe-20261107/actual-r1/result.json",
+    "sha256": "fb19de53a25f4d359ca70d6fb3758480c085fc886d396db9fea04e4b4a41a610"
+  },
+  "changed_sources": [
+    {
+      "path": "src/back/hlsl/mod.rs",
+      "before_sha256": "873aabbfc8627a226ceb90f0f3934c09f247f6ef330d1e89144d13d6777ee086",
+      "after_sha256": "0f79ebd47da1cc93ac3c1ede45b7c650427ab70e6267ac87190ee5f0522b9fc3"
+    },
+    {
+      "path": "src/back/hlsl/normalized.rs",
+      "before_sha256": null,
+      "after_sha256": "4b1a52fe3992092551536f81f231d93804a833e2ac9438318cc4a25302ebfdcb"
+    },
+    {
+      "path": "src/back/hlsl/writer.rs",
+      "before_sha256": "e40d23091f338a6c3c9e7c5f48a2faa57ac20142eb0a0d13f42c710430039a94",
+      "after_sha256": "2262b2dc5e596a046a628f25d462d02c77f3c18e5ea72d614aad24c8b6ba6354"
+    },
+    {
+      "path": "src/back/spv/block.rs",
+      "before_sha256": "66b0914e1fb189d400f2ce284e43ea42903fb3e7165b5f1203a7ba47040e5057",
+      "after_sha256": "366a124acd60276aa992ee030a6fa9d920d09037d23553924545c9b3471496b3"
+    },
+    {
+      "path": "src/back/spv/mod.rs",
+      "before_sha256": "62e31c7a56ad5e3b04d1fc17d362c04c62444d3d13ef811cd0d9fdefff616de8",
+      "after_sha256": "007cfc27cb56d9ecab056ecafdec9efd72765fffebedfe47e2a222746319cda0"
+    },
+    {
+      "path": "src/back/spv/normalized.rs",
+      "before_sha256": null,
+      "after_sha256": "8b5d6697e140ac2dbb6017fc68ec0ae83076c5c08334fb6b6ffb0b85d718ca1f"
+    },
+    {
+      "path": "src/proc/mod.rs",
+      "before_sha256": "7c2167c446918697f791334b782273aa53c5c2e84f23e9ca8d03359114fd20f0",
+      "after_sha256": "0364f64b66384393beabd6d934ee9045964554dab4e59ad1ceacbc201d5eda13"
+    },
+    {
+      "path": "src/proc/normalized.rs",
+      "before_sha256": null,
+      "after_sha256": "34fe20c7617c9c0d4a45c38427dff29caa083d0b9c907d770a256495cc825176"
+    }
+  ],
+  "diff": {
+    "path": "xor-normalized-pack.patch",
+    "sha256": "de0518fbf529f74525dea6ccc753db66ca8f4886f3ae18015ef9e343939eb29e"
+  },
+  "existing_bitfield_PATCHES_record": "历史四源回移及其diff原样保留，本条是后续补丁链，proc/mod.rs after以本条为当前值",
+  "licenses": "原MIT OR Apache-2.0不改",
+  "validation_status": "fmt/静态核通过，编译/CPU/GPU/正常产品待Root实验"
+}

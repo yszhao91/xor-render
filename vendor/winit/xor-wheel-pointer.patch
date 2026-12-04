@@ -1,0 +1,361 @@
+--- a/src/event.rs
++++ b/src/event.rs
+@@ -147,6 +147,19 @@
+     Init,
+ }
+ 
++/// Xor：与滚轮事件一起捕获的原客户区物理位置、DPI比例及修饰键。
++///
++/// 该上下文随原事件缓冲/克隆，不反查派发时光标或使用另一个消息队列。
++#[derive(Debug, Clone, Copy, PartialEq)]
++pub struct MouseWheelPointer {
++    /// 原生客户区物理像素。
++    pub position: PhysicalPosition<f64>,
++    /// 事件发生时物理像素/逻辑像素的比例，必须有限且大于零。
++    pub scale_factor: f64,
++    /// 事件发生时的修饰键；不改写随后事件的全局状态。
++    pub modifiers: ModifiersState,
++}
++
+ /// Describes an event from a [`Window`].
+ #[derive(Debug, Clone, PartialEq)]
+ pub enum WindowEvent {
+@@ -272,7 +285,13 @@
+     CursorLeft { device_id: DeviceId },
+ 
+     /// A mouse wheel movement or touchpad scroll occurred.
+-    MouseWheel { device_id: DeviceId, delta: MouseScrollDelta, phase: TouchPhase },
++    MouseWheel {
++        device_id: DeviceId,
++        delta: MouseScrollDelta,
++        phase: TouchPhase,
++        /// Xor：本事件完整指针上下文；尚未增强的其它后端可省略。
++        pointer: Option<MouseWheelPointer>,
++    },
+ 
+     /// An mouse button press has been received.
+     MouseInput { device_id: DeviceId, state: ElementState, button: MouseButton },
+@@ -1055,6 +1074,7 @@
+                     device_id: did,
+                     delta: event::MouseScrollDelta::LineDelta(0.0, 0.0),
+                     phase: event::TouchPhase::Started,
++                    pointer: None,
+                 });
+                 with_window_event(MouseInput {
+                     device_id: did,
+--- a/src/platform_impl/linux/wayland/seat/pointer/mod.rs
++++ b/src/platform_impl/linux/wayland/seat/pointer/mod.rs
+@@ -210,7 +210,7 @@
+                     };
+ 
+                     self.events_sink.push_window_event(
+-                        WindowEvent::MouseWheel { device_id, delta, phase },
++                        WindowEvent::MouseWheel { pointer: None, device_id, delta, phase },
+                         window_id,
+                     )
+                 },
+--- a/src/platform_impl/linux/x11/event_processor.rs
++++ b/src/platform_impl/linux/x11/event_processor.rs
+@@ -1081,6 +1081,7 @@
+             // evdev (and XInput2 in turn) as axis motion, so we don't otherwise
+             // special-case these button presses.
+             4..=7 => WindowEvent::MouseWheel {
++                pointer: None,
+                 device_id,
+                 delta: match event.detail {
+                     4 => MouseScrollDelta::LineDelta(0.0, 1.0),
+@@ -1164,7 +1165,7 @@
+                     ScrollOrientation::Vertical => MouseScrollDelta::LineDelta(0.0, -delta as f32),
+                 };
+ 
+-                WindowEvent::MouseWheel { device_id, delta, phase: TouchPhase::Moved }
++                WindowEvent::MouseWheel { pointer: None, device_id, delta, phase: TouchPhase::Moved }
+             } else {
+                 WindowEvent::AxisMotion { device_id, axis: i as u32, value: unsafe { *value } }
+             };
+--- a/src/platform_impl/macos/view.rs
++++ b/src/platform_impl/macos/view.rs
+@@ -694,6 +694,7 @@
+ 
+             self.ivars().app_delegate.maybe_queue_device_event(DeviceEvent::MouseWheel { delta });
+             self.queue_event(WindowEvent::MouseWheel {
++                pointer: None,
+                 device_id: DEVICE_ID,
+                 delta,
+                 phase,
+--- a/src/platform_impl/orbital/event_loop.rs
++++ b/src/platform_impl/orbital/event_loop.rs
+@@ -440,6 +440,7 @@
+                 event_handler(event::Event::WindowEvent {
+                     window_id: RootWindowId(window_id),
+                     event: event::WindowEvent::MouseWheel {
++                        pointer: None,
+                         device_id: event::DeviceId(DeviceId),
+                         delta: event::MouseScrollDelta::LineDelta(x as f32, y as f32),
+                         phase: event::TouchPhase::Moved,
+--- a/src/platform_impl/web/event_loop/window_target.rs
++++ b/src/platform_impl/web/event_loop/window_target.rs
+@@ -504,6 +504,7 @@
+                 Event::WindowEvent {
+                     window_id: RootWindowId(id),
+                     event: WindowEvent::MouseWheel {
++                        pointer: None,
+                         device_id: RootDeviceId(DeviceId(pointer_id)),
+                         delta,
+                         phase: TouchPhase::Moved,
+--- a/src/platform_impl/windows/event_loop.rs
++++ b/src/platform_impl/windows/event_loop.rs
+@@ -1,6 +1,7 @@
+ #![allow(non_snake_case)]
+ 
+ mod runner;
++mod mouse_wheel;
+ 
+ use std::cell::Cell;
+ use std::collections::VecDeque;
+@@ -1727,6 +1728,17 @@
+         WM_MOUSEWHEEL => {
+             use crate::event::MouseScrollDelta::LineDelta;
+ 
++            // Xor：在可能重入App的ModifiersChanged之前捕获本条消息完整上下文。
++            let scale_factor = userdata.window_state_lock().scale_factor;
++            let pointer = match mouse_wheel::capture(window, wparam, lparam, scale_factor) {
++                Ok(pointer) => pointer,
++                Err(error) => {
++                    eprintln!("[winit wheel] 拒绝无效原生滚轮位置，不使用旧光标：{error}");
++                    result = ProcResult::Value(0);
++                    return;
++                },
++            };
++
+             let value = (wparam >> 16) as i16;
+             let value = value as f32 / WHEEL_DELTA as f32;
+ 
+@@ -1738,6 +1750,7 @@
+                     device_id: DEVICE_ID,
+                     delta: LineDelta(0.0, value),
+                     phase: TouchPhase::Moved,
++                    pointer: Some(pointer),
+                 },
+             });
+ 
+@@ -1746,6 +1759,17 @@
+ 
+         WM_MOUSEHWHEEL => {
+             use crate::event::MouseScrollDelta::LineDelta;
++
++            // Xor：横滚与竖滚使用同一个原消息坐标Owner及原runner。
++            let scale_factor = userdata.window_state_lock().scale_factor;
++            let pointer = match mouse_wheel::capture(window, wparam, lparam, scale_factor) {
++                Ok(pointer) => pointer,
++                Err(error) => {
++                    eprintln!("[winit wheel] 拒绝无效原生横滚位置，不使用旧光标：{error}");
++                    result = ProcResult::Value(0);
++                    return;
++                },
++            };
+ 
+             let value = (wparam >> 16) as i16;
+             let value = -value as f32 / WHEEL_DELTA as f32; // NOTE: inverted! See https://github.com/rust-windowing/winit/pull/2105/
+@@ -1758,6 +1782,7 @@
+                     device_id: DEVICE_ID,
+                     delta: LineDelta(value, 0.0),
+                     phase: TouchPhase::Moved,
++                    pointer: Some(pointer),
+                 },
+             });
+ 
+--- /dev/null
++++ b/src/platform_impl/windows/event_loop/mouse_wheel.rs
+@@ -0,0 +1,80 @@
++//! Xor：仅补原滚轮消息缺失的上下文，不改变原消息循环、缓冲或窗口寿命。
++use crate::dpi::PhysicalPosition;
++use crate::event::MouseWheelPointer;
++use crate::keyboard::ModifiersState;
++use crate::platform_impl::platform::dpi::dpi_to_scale_factor;
++use crate::platform_impl::platform::util::GET_DPI_FOR_WINDOW;
++use std::io;
++use windows_sys::Win32::{
++    Foundation::{HWND, LPARAM, POINT, WPARAM},
++    Graphics::Gdi::ScreenToClient,
++    UI::Input::KeyboardAndMouse::{GetKeyState, VK_LWIN, VK_MENU, VK_RWIN},
++};
++
++pub(super) fn capture(
++    window: HWND,
++    wparam: WPARAM,
++    lparam: LPARAM,
++    window_scale_factor: f64,
++) -> io::Result<MouseWheelPointer> {
++    let [x, y] = signed_screen_position(lparam);
++    let mut client = POINT { x, y };
++    // 安全：window为当前原WndProc有效窗口，坐标来自此WM_WHEEL的lParam。
++    if unsafe { ScreenToClient(window, &mut client) } == 0 {
++        return Err(io::Error::last_os_error());
++    }
++    let scale_factor = if let Some(get_dpi) = *GET_DPI_FOR_WINDOW {
++        // 安全：读取原WndProc有效窗口；不申请DC，不把API失败伪装成96DPI。
++        dpi_to_scale_factor(unsafe { get_dpi(window) })
++    } else {
++        // 旧系统沿原winit窗口DPI Owner在消息入口的值，不读取后续派发时状态。
++        window_scale_factor
++    };
++    if !scale_factor.is_finite() || scale_factor <= 0.0 {
++        return Err(io::Error::new(
++            io::ErrorKind::InvalidData,
++            "滚轮事件DPI无效",
++        ));
++    }
++    // 安全：GetKeyState是当前线程消息键盘状态，不是处理时全局异步按键查询。
++    let held = |key| unsafe { GetKeyState(i32::from(key)) < 0 };
++    Ok(MouseWheelPointer {
++        position: PhysicalPosition::new(f64::from(client.x), f64::from(client.y)),
++        scale_factor,
++        modifiers: message_modifiers(wparam, held(VK_MENU), held(VK_LWIN) || held(VK_RWIN)),
++    })
++}
++
++fn signed_screen_position(lparam: LPARAM) -> [i32; 2] {
++    [i32::from(lparam as i16), i32::from((lparam >> 16) as i16)]
++}
++
++fn message_modifiers(wparam: WPARAM, alt: bool, meta: bool) -> ModifiersState {
++    let mut modifiers = ModifiersState::empty();
++    modifiers.set(ModifiersState::SHIFT, wparam & 0x0004 != 0);
++    modifiers.set(ModifiersState::CONTROL, wparam & 0x0008 != 0);
++    modifiers.set(ModifiersState::ALT, alt);
++    modifiers.set(ModifiersState::SUPER, meta);
++    modifiers
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn signed_virtual_screen_and_message_modifiers_keep_original_bits() {
++        let packed = ((-320_i16 as u16 as u32) << 16) | (-1920_i16 as u16 as u32);
++        assert_eq!(signed_screen_position(packed as isize), [-1920, -320]);
++        for bits in 0..16 {
++            let modifiers = message_modifiers(
++                (if bits & 1 != 0 { 4 } else { 0 }) | (if bits & 2 != 0 { 8 } else { 0 }),
++                bits & 4 != 0,
++                bits & 8 != 0,
++            );
++            assert_eq!(modifiers.shift_key(), bits & 1 != 0);
++            assert_eq!(modifiers.control_key(), bits & 2 != 0);
++            assert_eq!(modifiers.alt_key(), bits & 4 != 0);
++            assert_eq!(modifiers.super_key(), bits & 8 != 0);
++        }
++    }
++}
+--- a/src/platform_impl/windows/event_loop/runner.rs
++++ b/src/platform_impl/windows/event_loop/runner.rs
+@@ -15,6 +15,8 @@
+ use crate::window::WindowId;
+ 
+ use super::ControlFlow;
++#[cfg(test)]
++mod xor_wheel_tests;
+ 
+ pub(crate) type EventLoopRunnerShared<T> = Rc<EventLoopRunner<T>>;
+ 
+--- /dev/null
++++ b/src/platform_impl/windows/event_loop/runner/xor_wheel_tests.rs
+@@ -0,0 +1,97 @@
++//! Xor回归使用原runner本身：重入缓冲内Down/Wheel/Up/Focus不可被第二队列改序。
++use super::*;
++use crate::dpi::PhysicalPosition;
++use crate::event::{
++    DeviceId, ElementState, MouseButton, MouseScrollDelta, MouseWheelPointer, TouchPhase,
++};
++use crate::keyboard::ModifiersState;
++
++fn event(event: WindowEvent) -> Event<()> {
++    Event::WindowEvent {
++        window_id: WindowId::from(7),
++        event,
++    }
++}
++fn wheel(x: f64) -> Event<()> {
++    event(WindowEvent::MouseWheel {
++        device_id: DeviceId::dummy(),
++        delta: MouseScrollDelta::LineDelta(0., 1.),
++        phase: TouchPhase::Moved,
++        pointer: Some(MouseWheelPointer {
++            position: PhysicalPosition::new(x, -20.),
++            scale_factor: 1.5,
++            modifiers: ModifiersState::CONTROL | ModifiersState::SHIFT,
++        }),
++    })
++}
++
++#[test]
++fn reentrant_original_runner_keeps_down_wheel_up_focus_and_nested_wheel_order() {
++    let runner = Rc::new(EventLoopRunner::<()>::new(0));
++    let seen = Rc::new(RefCell::new(Vec::new()));
++    let weak = Rc::downgrade(&runner);
++    let output = Rc::clone(&seen);
++    // 安全：闭包只捕获拥有的Rc/Weak，测试末尾按原合同clear，不借栈对象。
++    unsafe {
++        runner.set_event_handler(move |input| {
++            let runner = weak.upgrade().unwrap();
++            match input {
++                Event::UserEvent(()) => {
++                    runner.send_event(event(WindowEvent::MouseInput {
++                        device_id: DeviceId::dummy(),
++                        state: ElementState::Pressed,
++                        button: MouseButton::Right,
++                    }));
++                    runner.send_event(wheel(150.));
++                    runner.send_event(event(WindowEvent::MouseInput {
++                        device_id: DeviceId::dummy(),
++                        state: ElementState::Released,
++                        button: MouseButton::Right,
++                    }));
++                    runner.send_event(event(WindowEvent::Focused(false)));
++                }
++                Event::WindowEvent {
++                    event: WindowEvent::MouseInput { state, .. },
++                    ..
++                } => {
++                    output.borrow_mut().push(if state == ElementState::Pressed {
++                        "down"
++                    } else {
++                        "up"
++                    });
++                    if state == ElementState::Pressed {
++                        runner.send_event(wheel(300.));
++                    }
++                }
++                Event::WindowEvent {
++                    event:
++                        WindowEvent::MouseWheel {
++                            pointer: Some(pointer),
++                            ..
++                        },
++                    ..
++                } => {
++                    assert_eq!(pointer.scale_factor, 1.5);
++                    assert!(pointer.modifiers.control_key() && pointer.modifiers.shift_key());
++                    output.borrow_mut().push(if pointer.position.x == 150. {
++                        "wheel-original"
++                    } else {
++                        "wheel-nested"
++                    });
++                }
++                Event::WindowEvent {
++                    event: WindowEvent::Focused(false),
++                    ..
++                } => output.borrow_mut().push("focus-lost"),
++                other => panic!("非预期原事件：{other:?}"),
++            }
++        });
++    }
++    runner.send_event(Event::UserEvent(()));
++    runner.clear_event_handler();
++    assert!(runner.take_panic_error().is_ok(), "原runner回调不得panic");
++    assert_eq!(
++        *seen.borrow(),
++        ["down", "wheel-original", "up", "focus-lost", "wheel-nested"]
++    );
++}

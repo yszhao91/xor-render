@@ -1,0 +1,55 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "source": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "color_space": {
+        "enum": [
+          "srgb",
+          "linear"
+        ]
+      },
+      "address": {
+        "enum": [
+          "repeat",
+          "clamp",
+          "mirror"
+        ]
+      },
+      "filter": {
+        "enum": [
+          "nearest",
+          "linear"
+        ]
+      },
+      "mipmaps": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "source",
+      "color_space",
+      "address",
+      "filter",
+      "mipmaps"
+    ],
+    "additionalProperties": false
+  },
+  "template": {
+    "source": null,
+    "color_space": "srgb",
+    "address": "repeat",
+    "filter": "linear",
+    "mipmaps": true
+  }
+}

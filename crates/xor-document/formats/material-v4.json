@@ -1,0 +1,614 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "schema": {
+        "const": "xor-material/12"
+      },
+      "parent": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "minLength": 1,
+        "maxLength": 1024
+      },
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "base_color": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "minItems": 4,
+                "maxItems": 4
+              }
+            ]
+          },
+          "emissive_color": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            ]
+          },
+          "metallic": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            ]
+          },
+          "roughness": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            ]
+          },
+          "occlusion_strength": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            ]
+          },
+          "emissive_strength": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "normal_scale": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "alpha_cutoff": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "ior": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unlit": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "alpha_mode": {
+            "enum": [
+              "OPAQUE",
+              "MASK",
+              "BLEND",
+              null
+            ]
+          },
+          "clearcoat": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "maxProperties": 16
+          },
+          "specular": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "maxProperties": 16
+          },
+          "transmission": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "maxProperties": 16
+          },
+          "volume": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "maxProperties": 16
+          },
+          "anisotropy": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "maxProperties": 16
+          },
+          "sheen": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "maxProperties": 16
+          },
+          "double_sided": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "mask_coverage": {
+            "enum": [
+              "hard_cutoff",
+              "area_hash",
+              null
+            ]
+          },
+          "named": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "const": "set"
+                    },
+                    "name": {
+                      "$ref": "#/$defs/material_parameter_name"
+                    },
+                    "value": {
+                      "$ref": "#/$defs/material_parameter_value"
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "name",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "const": "reset"
+                    },
+                    "name": {
+                      "$ref": "#/$defs/material_parameter_name"
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "textures": {
+        "type": "object",
+        "properties": {
+          "base_color": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "normal": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "metallic_roughness": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "occlusion": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "emissive": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "clearcoat": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "maxProperties": 16
+          },
+          "specular": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "maxProperties": 16
+          },
+          "transmission": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "maxProperties": 16
+          },
+          "volume": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "maxProperties": 16
+          },
+          "anisotropy": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "maxProperties": 16
+          },
+          "sheen": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "maxProperties": 16
+          },
+          "samplers": {
+            "type": "object",
+            "maxProperties": 32
+          },
+          "coordinates": {
+            "type": "object",
+            "maxProperties": 32
+          }
+        },
+        "additionalProperties": false
+      },
+      "graph": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "maxProperties": 8
+      },
+      "program": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "xsl"
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              }
+            },
+            "required": [
+              "kind",
+              "path"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "wgsl"
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "interface": {
+                "type": "array",
+                "maxItems": 32,
+                "items": {
+                  "$ref": "#/$defs/material_parameter_declaration"
+                }
+              }
+            },
+            "required": [
+              "kind",
+              "path"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "module"
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "vertex_entry": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "fragment_entry": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "target_naga_bits": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 18446744073709551615
+              }
+            },
+            "required": [
+              "kind",
+              "path",
+              "vertex_entry",
+              "fragment_entry"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "domain": {
+        "enum": [
+          "surface",
+          "post_process"
+        ]
+      }
+    },
+    "required": [
+      "schema",
+      "parent",
+      "parameters",
+      "textures"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+      "material_parameter_name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]+$"
+      },
+      "material_parameter_value": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "bool"
+              },
+              "value": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "i32"
+              },
+              "value": {
+                "type": "integer",
+                "minimum": -2147483648,
+                "maximum": 2147483647
+              }
+            },
+            "required": [
+              "type",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "u32"
+              },
+              "value": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              }
+            },
+            "required": [
+              "type",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "f32"
+              },
+              "value": {
+                "type": "number",
+                "minimum": -3.4028234663852886e+38,
+                "maximum": 3.4028234663852886e+38
+              }
+            },
+            "required": [
+              "type",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "vec2"
+              },
+              "value": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -3.4028234663852886e+38,
+                  "maximum": 3.4028234663852886e+38
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "required": [
+              "type",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "vec3"
+              },
+              "value": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -3.4028234663852886e+38,
+                  "maximum": 3.4028234663852886e+38
+                },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            },
+            "required": [
+              "type",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "vec4"
+              },
+              "value": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -3.4028234663852886e+38,
+                  "maximum": 3.4028234663852886e+38
+                },
+                "minItems": 4,
+                "maxItems": 4
+              }
+            },
+            "required": [
+              "type",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "material_parameter_declaration": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "$ref": "#/$defs/material_parameter_name"
+          },
+          "default": {
+            "$ref": "#/$defs/material_parameter_value"
+          }
+        },
+        "required": [
+          "name",
+          "default"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "template": {
+    "schema": "xor-material/12",
+    "parent": null,
+    "parameters": {
+      "base_color": [
+        0.7,
+        0.7,
+        0.7,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.5,
+      "named": []
+    },
+    "textures": {},
+    "domain": "surface"
+  }
+}

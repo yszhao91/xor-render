@@ -1,0 +1,547 @@
+--- a/vendor/naga/src/back/pipeline_constants.rs
++++ b/vendor/naga/src/back/pipeline_constants.rs
+@@ -119,6 +119,18 @@
+     if module.overrides.is_empty() {
+         return revalidate(module);
+     }
++
++    // 只从原 WGSL 表达式资格登记范围，不能在 override 变 Literal 后猜阶段。
++    let function_bitfields = module
++        .functions
++        .iter()
++        .map(|(_, function)| bitfield_checks(&module, function))
++        .collect::<Result<Vec<_>, _>>()?;
++    let entry_bitfields = module
++        .entry_points
++        .iter()
++        .map(|entry| bitfield_checks(&module, &entry.function))
++        .collect::<Result<Vec<_>, _>>()?;
+ 
+     // A map from override handles to the handles of the constants
+     // we've replaced them with.
+@@ -265,14 +277,26 @@
+     }
+ 
+     let mut functions = mem::take(&mut module.functions);
+-    for (_, function) in functions.iter_mut() {
+-        process_function(&mut module, &override_map, &mut layouter, function)?;
++    for (handle, function) in functions.iter_mut() {
++        process_function(
++            &mut module,
++            &override_map,
++            &mut layouter,
++            function,
++            &function_bitfields[handle.index()],
++        )?;
+     }
+     module.functions = functions;
+ 
+     let mut entry_points = mem::take(&mut module.entry_points);
+-    for ep in entry_points.iter_mut() {
+-        process_function(&mut module, &override_map, &mut layouter, &mut ep.function)?;
++    for (ep, checks) in entry_points.iter_mut().zip(&entry_bitfields) {
++        process_function(
++            &mut module,
++            &override_map,
++            &mut layouter,
++            &mut ep.function,
++            checks,
++        )?;
+         process_workgroup_size_override(&mut module, &adjusted_global_expressions, ep)?;
+         process_mesh_shader_overrides(&mut module, &adjusted_global_expressions, ep)?;
+     }
+@@ -403,6 +427,89 @@
+     Ok(h)
+ }
+ 
++/// 短命资格目录；只接 WGSL 前端已隔离 let/phony 纯根的 Module。
++/// 手工 IR 的任意 named_expressions 不是作者阶段元数据，不能冒此来源合同。
++struct BitfieldCheck {
++    expression: Handle<Expression>,
++    builtin: &'static str,
++    offset: Handle<Expression>,
++    count: Handle<Expression>,
++    width: u32,
++}
++
++fn bitfield_checks(
++    module: &Module,
++    function: &Function,
++) -> Result<Vec<BitfieldCheck>, ConstantEvaluatorError> {
++    if !function.expressions.iter().any(|(_, expression)| {
++        matches!(
++            expression,
++            Expression::Math {
++                fun: crate::MathFunction::ExtractBits | crate::MathFunction::InsertBits,
++                ..
++            }
++        )
++    }) {
++        return Ok(Vec::new());
++    }
++    let tracker = crate::proc::ExpressionKindTracker::from_arena_with_runtime_roots(
++        &function.expressions,
++        |handle| function.named_expressions.contains_key(&handle),
++    );
++    let mut checks = Vec::new();
++    let mut typifier = crate::front::Typifier::new();
++    let context = crate::proc::ResolveContext::with_locals(
++        module,
++        &function.local_variables,
++        &function.arguments,
++    );
++    for (handle, expression) in function.expressions.iter() {
++        let check = match *expression {
++            Expression::Math {
++                fun: crate::MathFunction::ExtractBits,
++                arg,
++                arg1: Some(offset),
++                arg2: Some(count),
++                ..
++            } => Some(("extractBits", arg, offset, count)),
++            Expression::Math {
++                fun: crate::MathFunction::InsertBits,
++                arg,
++                arg2: Some(offset),
++                arg3: Some(count),
++                ..
++            } => Some(("insertBits", arg, offset, count)),
++            _ => None,
++        };
++        let check = if let Some((builtin, arg, offset, count)) = check {
++            if tracker.is_const_or_override(offset) && tracker.is_const_or_override(count) {
++                typifier
++                    .grow(arg, &function.expressions, &context)
++                    .map_err(|_| ConstantEvaluatorError::InvalidMathArg)?;
++                let scalar = typifier[arg]
++                    .inner_with(&module.types)
++                    .scalar()
++                    .ok_or(ConstantEvaluatorError::InvalidMathArg)?;
++                Some(BitfieldCheck {
++                    expression: handle,
++                    builtin,
++                    offset,
++                    count,
++                    width: u32::from(scalar.width) * 8,
++                })
++            } else {
++                None
++            }
++        } else {
++            None
++        };
++        if let Some(check) = check {
++            checks.push(check);
++        }
++    }
++    Ok(checks)
++}
++
+ /// Replace all override expressions in `function` with fully-evaluated constants.
+ ///
+ /// Replace all `Expression::Override`s in `function`'s expression arena with
+@@ -417,6 +524,7 @@
+     override_map: &HandleVec<Override, Handle<Constant>>,
+     layouter: &mut crate::proc::Layouter,
+     function: &mut Function,
++    bitfields: &[BitfieldCheck],
+ ) -> Result<(), ConstantEvaluatorError> {
+     // A map from original local expression handles to
+     // handles in the new, local expression arena.
+@@ -446,12 +554,27 @@
+         false,
+     );
+ 
++    let mut bitfields = bitfields.iter().peekable();
+     for (old_h, mut expr, span) in expressions.drain() {
+         if let Expression::Override(h) = expr {
+             expr = Expression::Constant(override_map[h]);
+         }
+         adjust_expr(&adjusted_local_expressions, &mut expr);
++        if let Some(check) = bitfields.next_if(|check| check.expression == old_h) {
++            evaluator.validate_bitfield_range(
++                check.builtin,
++                adjusted_local_expressions[check.offset],
++                adjusted_local_expressions[check.count],
++                check.width,
++                span,
++            )?;
++        }
+         let h = evaluator.try_eval_and_append(expr, span)?;
++        let h = if function.named_expressions.contains_key(&old_h) {
++            evaluator.isolate_named_result(h, span)
++        } else {
++            h
++        };
+         adjusted_local_expressions.insert(old_h, h);
+     }
+ 
+--- a/vendor/naga/src/front/wgsl/lower/mod.rs
++++ b/vendor/naga/src/front/wgsl/lower/mod.rs
+@@ -1787,6 +1787,39 @@
+         Ok(block)
+     }
+ 
++    /// let 与 phony 命名单独的纯根，不能污染被 local const 继续引用的原句柄。
++    /// Runtime 根可能承载真实调用/内存副作用，必须保持原句柄、绝不复制。
++    fn isolate_named_initializer(
++        initializer: Handle<ir::Expression>,
++        block: &mut ir::Block,
++        emitter: &mut proc::Emitter,
++        ctx: &mut StatementContext<'source, '_, '_>,
++    ) -> Handle<ir::Expression> {
++        if !ctx
++            .local_expression_kind_tracker
++            .is_const_or_override(initializer)
++        {
++            return initializer;
++        }
++        let kind = if ctx.local_expression_kind_tracker.is_const(initializer) {
++            proc::ExpressionKind::Const
++        } else {
++            proc::ExpressionKind::Override
++        };
++        let expression = ctx.function.expressions[initializer].clone();
++        let span = ctx.function.expressions.get_span(initializer);
++        let pre_emit = expression.needs_pre_emit();
++        if pre_emit {
++            block.extend(emitter.finish(&ctx.function.expressions));
++        }
++        let isolated = ctx.function.expressions.append(expression, span);
++        ctx.local_expression_kind_tracker.insert(isolated, kind);
++        if pre_emit {
++            emitter.start(&ctx.function.expressions);
++        }
++        isolated
++    }
++
+     fn statement(
+         &mut self,
+         stmt: &ast::Statement<'source>,
+@@ -1838,6 +1871,9 @@
+                     // will get a lowered initializer expression back.
+                     let initializer =
+                         initializer.expect("type_and_init did not return an initializer");
++
++                    let initializer =
++                        Self::isolate_named_initializer(initializer, block, &mut emitter, ctx);
+ 
+                     // The WGSL spec says that any expression that refers to a
+                     // `let`-bound variable is not a const expression. This
+@@ -2281,6 +2317,7 @@
+                 emitter.start(&ctx.function.expressions);
+ 
+                 let value = self.expression(expr, &mut ctx.as_expression(block, &mut emitter))?;
++                let value = Self::isolate_named_initializer(value, block, &mut emitter, ctx);
+                 block.extend(emitter.finish(&ctx.function.expressions));
+                 ctx.named_expressions
+                     .insert(value, ("phony".to_string(), stmt.span));
+@@ -4027,6 +4064,8 @@
+         let rule = self.resolve_overloads(span, fun, fun_overloads, &lowered_arguments, ctx)?;
+         self.apply_automatic_conversions_for_call(&rule, &mut lowered_arguments, ctx)?;
+ 
++        self.check_bitfield_range(span, fun, &rule, &lowered_arguments, ctx)?;
++
+         // If this function returns a predeclared type, register it
+         // in `Module::special_types`. The typifier will expect to
+         // be able to find it there.
+@@ -4041,6 +4080,48 @@
+             arg2: lowered_arguments.get(2).cloned(),
+             arg3: lowered_arguments.get(3).cloned(),
+         })
++    }
++
++    /// Check the `offset` and `count` arguments of a call to [`ExtractBits`]
++    /// or [`InsertBits`] to make sure it fits inside the number's `width`.
++    ///
++    /// If `offset` and `count` are fixed numbers and they pick bits outside
++    /// the range we must return a shader creation error.
++    ///
++    /// If the pipeline overrides the numbers, we do not check them here.
++    /// [`get_const_val`] reports them as non-const, so they fall through
++    /// this check.
++    ///
++    /// [`ExtractBits`]: ir::MathFunction::ExtractBits
++    /// [`InsertBits`]: ir::MathFunction::InsertBits
++    /// [`get_const_val`]: ExpressionContext::get_const_val
++    fn check_bitfield_range(
++        &mut self,
++        span: Span,
++        fun: ir::MathFunction,
++        rule: &proc::Rule,
++        arguments: &[Handle<ir::Expression>],
++        ctx: &ExpressionContext<'source, '_, '_>,
++    ) -> Result<'source, ()> {
++        let (builtin, offset, count) = match fun {
++            ir::MathFunction::ExtractBits => ("extractBits", 1, 2),
++            ir::MathFunction::InsertBits => ("insertBits", 2, 3),
++            _ => return Ok(()),
++        };
++
++        let (Ok(offset), Ok(count)) = (
++            ctx.get_const_val::<u32>(arguments[offset]),
++            ctx.get_const_val::<u32>(arguments[count]),
++        ) else {
++            return Ok(());
++        };
++
++        let Some(scalar) = rule.arguments[0].inner_with(&ctx.module.types).scalar() else {
++            return Ok(());
++        };
++
++        proc::check_bitfield_range(builtin, offset, count, u32::from(scalar.width) * 8)
++            .map_err(|e| Box::new(Error::ConstantEvaluatorError(Box::new(e), span)))
+     }
+ 
+     /// Choose the right overload for a function call.
+--- a/vendor/naga/src/proc/constant_evaluator.rs
++++ b/vendor/naga/src/proc/constant_evaluator.rs
+@@ -746,6 +746,14 @@
+     }
+ 
+     pub fn from_arena(arena: &Arena<Expression>) -> Self {
++        Self::from_arena_with_runtime_roots(arena, |_| false)
++    }
++
++    /// WGSL let/phony 的纯初始化根已由前端隔离；恢复后续引用的运行时资格。
++    pub(crate) fn from_arena_with_runtime_roots(
++        arena: &Arena<Expression>,
++        mut is_runtime_root: impl FnMut(Handle<Expression>) -> bool,
++    ) -> Self {
+         let mut tracker = Self {
+             inner: HandleVec::with_capacity(arena.len()),
+         };
+@@ -753,6 +761,9 @@
+             tracker
+                 .inner
+                 .insert(handle, tracker.type_of_with_expr(expr));
++            if is_runtime_root(handle) {
++                tracker.force_non_const(handle);
++            }
+         }
+         tracker
+     }
+@@ -863,6 +874,16 @@
+     InvalidMathArgCount(crate::MathFunction, usize, usize),
+     #[error("{0} built-in function argument is out of valid range")]
+     InvalidMathArgValue(String),
++    #[error(
++        "`offset` + `count` must be at most {width}, the bit width of the operand of the \
++         {builtin} built-in function, but {offset} + {count} is greater"
++    )]
++    BitfieldRangeTooLarge {
++        builtin: &'static str,
++        offset: u32,
++        count: u32,
++        width: u32,
++    },
+     #[error("Cannot apply relational function to type")]
+     InvalidRelationalArg(RelationalFunction),
+     #[error("value of `low` is greater than `high` for clamp built-in function")]
+@@ -1770,6 +1791,36 @@
+             crate::MathFunction::ReverseBits => {
+                 component_wise_concrete_int!(self, span, [arg], |e| { Ok([e.reverse_bits()]) })
+             }
++            crate::MathFunction::ExtractBits => {
++                // https://www.w3.org/TR/WGSL/#extractBits-signed-builtin
++                let (offset, count) = self.bitfield_range(arg1.unwrap(), arg2.unwrap(), span)?;
++                let e = self.extract_vec(arg, true)?;
++
++                let result = match_literal_vector!(match e => LiteralVector {
++                    I32 => |e| { extract_bits(e, offset, count)? },
++                    U32 => |e| { extract_bits(e, offset, count)? },
++                    I64 => |e| { extract_bits(e, offset, count)? },
++                    U64 => |e| { extract_bits(e, offset, count)? },
++                })?;
++                result.register_as_evaluated_expr(self, span)
++            }
++            crate::MathFunction::InsertBits => {
++                // https://www.w3.org/TR/WGSL/#insertBits-builtin
++                let (offset, count) = self.bitfield_range(arg2.unwrap(), arg3.unwrap(), span)?;
++                let e = self.extract_vec(arg, true)?;
++                let newbits = self.extract_vec(arg1.unwrap(), true)?;
++                if e.len() != newbits.len() {
++                    return Err(ConstantEvaluatorError::InvalidMathArg);
++                }
++
++                let result = match_literal_vector!(match (e, newbits) => LiteralVector {
++                    I32 => |e, n| { insert_bits(e, n, offset, count)? },
++                    U32 => |e, n| { insert_bits(e, n, offset, count)? },
++                    I64 => |e, n| { insert_bits(e, n, offset, count)? },
++                    U64 => |e, n| { insert_bits(e, n, offset, count)? },
++                })?;
++                result.register_as_evaluated_expr(self, span)
++            }
+             crate::MathFunction::FirstTrailingBit => {
+                 component_wise_concrete_int(self, span, [arg], |ci| Ok(first_trailing_bit(ci)))
+             }
+@@ -1935,8 +1986,6 @@
+             | crate::MathFunction::Transpose
+             | crate::MathFunction::Determinant
+             | crate::MathFunction::QuantizeToF16
+-            | crate::MathFunction::ExtractBits
+-            | crate::MathFunction::InsertBits
+             | crate::MathFunction::Pack4x8snorm
+             | crate::MathFunction::Pack4x8unorm
+             | crate::MathFunction::Pack2x16snorm
+@@ -2126,6 +2175,62 @@
+             }
+             _ => Err(ConstantEvaluatorError::InvalidMathArg),
+         }
++    }
++
++    /// Extract the `offset` and `count` arguments shared by the `extractBits`
++    /// and `insertBits` built ins, both of which are `u32` scalars.
++    fn bitfield_range(
++        &mut self,
++        offset: Handle<Expression>,
++        count: Handle<Expression>,
++        span: Span,
++    ) -> Result<(u32, u32), ConstantEvaluatorError> {
++        let offset = self.eval_zero_value_and_splat(offset, span)?;
++        let count = self.eval_zero_value_and_splat(count, span)?;
++
++        match (&self.expressions[offset], &self.expressions[count]) {
++            (
++                &Expression::Literal(Literal::U32(offset)),
++                &Expression::Literal(Literal::U32(count)),
++            ) => Ok((offset, count)),
++            _ => Err(ConstantEvaluatorError::InvalidMathArg),
++        }
++    }
++
++    /// 求值可返回 select/access 的共享子根；命名结果须再次隔离后才降为运行时。
++    pub(crate) fn isolate_named_result(
++        &mut self,
++        expression: Handle<Expression>,
++        span: Span,
++    ) -> Handle<Expression> {
++        if self
++            .expression_kind_tracker
++            .is_const_or_override(expression)
++        {
++            self.append_expr(
++                self.expressions[expression].clone(),
++                span,
++                ExpressionKind::Runtime,
++            )
++        } else {
++            expression
++        }
++    }
++
++    /// 范围值由同一常量求值核取得；输入操作数可以是运行时值。
++    pub(crate) fn validate_bitfield_range(
++        &mut self,
++        builtin: &'static str,
++        offset: Handle<Expression>,
++        count: Handle<Expression>,
++        width: u32,
++        span: Span,
++    ) -> Result<(), ConstantEvaluatorError> {
++        // 与 math() 同源：特化实参可保留函数 arena 的 Constant 引用，先取得其已求值初值。
++        let offset = self.check_and_get(offset)?;
++        let count = self.check_and_get(count)?;
++        let (offset, count) = self.bitfield_range(offset, count, span)?;
++        check_bitfield_range(builtin, offset, count, width)
+     }
+ 
+     fn array_length(
+@@ -3520,6 +3625,85 @@
+     }
+ }
+ 
++/// Return a u32 according to the number of bits in `T`, the `w` of the
++/// `extractBits` and `insertBits` specifications.
++const fn bit_width<T>() -> u32 {
++    size_of::<T>() as u32 * 8
++}
++
++/// Reject the `offset` and `count` arguments of `extractBits` and `insertBits`
++/// if they select bits outside an operand `width` bits wide.
++///
++/// The WGSL specification says that this is a shader creation error if `offset`
++/// and `count` are const expressions, *even if the operand is not*, so the WGSL
++/// front end will fail immediately if it sees both are const.
++pub fn check_bitfield_range(
++    builtin: &'static str,
++    offset: u32,
++    count: u32,
++    width: u32,
++) -> Result<(), ConstantEvaluatorError> {
++    if u64::from(offset) + u64::from(count) > u64::from(width) {
++        return Err(ConstantEvaluatorError::BitfieldRangeTooLarge {
++            builtin,
++            offset,
++            count,
++            width,
++        });
++    }
++    Ok(())
++}
++
++fn extract_bits<T>(
++    e: &[T],
++    offset: u32,
++    count: u32,
++) -> Result<ArrayVec<T, { crate::VectorSize::MAX }>, ConstantEvaluatorError>
++where
++    T: num_traits::PrimInt,
++{
++    check_bitfield_range("extractBits", offset, count, bit_width::<T>())?;
++    let w = bit_width::<T>();
++
++    let mut out = ArrayVec::new();
++    for &e in e {
++        out.push(if count == 0 {
++            T::zero()
++        } else {
++            // Shift field up then shift back down.
++            // - if signed, the empty space fills with the field's top bit
++            // - if unsigned, the empty space will fill with zeroes
++            // count is never zero here
++            (e << (w - offset - count) as usize) >> (w - count) as usize
++        });
++    }
++    Ok(out)
++}
++
++fn insert_bits<T>(
++    e: &[T],
++    newbits: &[T],
++    offset: u32,
++    count: u32,
++) -> Result<ArrayVec<T, { crate::VectorSize::MAX }>, ConstantEvaluatorError>
++where
++    T: num_traits::PrimInt,
++{
++    check_bitfield_range("insertBits", offset, count, bit_width::<T>())?;
++    let w = bit_width::<T>();
++
++    let mut out = ArrayVec::new();
++    for (&e, &newbits) in e.iter().zip(newbits) {
++        out.push(if count == 0 {
++            e
++        } else {
++            let mask = (!T::zero()).unsigned_shr(w - count) << offset as usize;
++            (e & !mask) | ((newbits << offset as usize) & mask)
++        });
++    }
++    Ok(out)
++}
++
+ fn first_trailing_bit(concrete_int: ConcreteInt<1>) -> ConcreteInt<1> {
+     // NOTE: Bit indices for this built-in start at 0 at the "right" (or LSB). For example, a value
+     // of 1 means the least significant bit is set. Therefore, an input of `0x[80 00…]` would
+--- a/vendor/naga/src/proc/mod.rs
++++ b/vendor/naga/src/proc/mod.rs
+@@ -14,7 +14,8 @@
+ mod typifier;
+ 
+ pub use constant_evaluator::{
+-    ConstantEvaluator, ConstantEvaluatorError, ExpressionKind, ExpressionKindTracker,
++    check_bitfield_range, ConstantEvaluator, ConstantEvaluatorError, ExpressionKind,
++    ExpressionKindTracker,
+ };
+ pub use emitter::Emitter;
+ pub use index::{BoundsCheckPolicies, BoundsCheckPolicy, IndexableLength, IndexableLengthError};

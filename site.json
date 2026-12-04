@@ -1,0 +1,341 @@
+{
+  "owner": "xor-render",
+  "api_crate": "xor_render",
+  "readme": "crates/xor-render/README.md",
+  "licenses": [
+    "crates/xor-asset/tests/fixtures/raster/pngsuite/PngSuite.LICENSE",
+    "crates/xor-render/LICENSE-APACHE",
+    "crates/xor-render/LICENSE-MIT",
+    "crates/xor-render/THIRD_PARTY_NOTICES.md",
+    "vendor/naga/LICENSE.APACHE",
+    "vendor/naga/LICENSE.MIT",
+    "vendor/naga_oil/LICENSE-APACHE",
+    "vendor/naga_oil/LICENSE-MIT",
+    "vendor/winit/LICENSE"
+  ],
+  "repository": "https://github.com/yszhao91/xor-render",
+  "commands": "cargo run -p xor-render --features wgpu-backend --example minimal_scene -- output.ppm",
+  "demo": {
+    "directory": "crates/xor-render/examples/web_scene",
+    "binding": "web_scene",
+    "title": "WebGPU 场景",
+    "description": "同源渲染器、程序模型与材质；可重绘，真实设备能力不足会报错。"
+  },
+  "capabilities": [
+    {
+      "name": "advanced_lighting",
+      "source": "crates/xor-render/src/advanced_lighting.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "advanced_post_processing",
+      "source": "crates/xor-render/src/advanced_post_processing.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "async_compute",
+      "source": "crates/xor-render/src/async_compute.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "backend",
+      "source": "crates/xor-render/src/backend/mod.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "batch_renderer",
+      "source": "crates/xor-render/src/batch_renderer.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "batch_rendering",
+      "source": "crates/xor-render/src/batch_rendering.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "bind_group",
+      "source": "crates/xor-render/src/bind_group.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "brdf",
+      "source": "crates/xor-render/src/brdf.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "camera",
+      "source": "crates/xor-render/src/camera.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "canvas",
+      "source": "crates/xor-render/src/canvas.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "canvas_scene",
+      "source": "crates/xor-render/src/canvas_scene.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "canvas_tiles",
+      "source": "crates/xor-render/src/canvas_tiles.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "canvas_wgpu",
+      "source": "crates/xor-render/src/canvas_wgpu.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "canvas_world",
+      "source": "crates/xor-render/src/canvas_world.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "context",
+      "source": "crates/xor-render/src/context.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "depth_of_field",
+      "source": "crates/xor-render/src/depth_of_field.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "exports",
+      "source": "crates/xor-render/src/exports.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "global_illumination",
+      "source": "crates/xor-render/src/global_illumination.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "gpu_buffer",
+      "source": "crates/xor-render/src/gpu_buffer.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "gpu_particle_system",
+      "source": "crates/xor-render/src/gpu_particle_system.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "gpu_profiler",
+      "source": "crates/xor-render/src/gpu_profiler.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "ibl",
+      "source": "crates/xor-render/src/ibl.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "instance_buffer",
+      "source": "crates/xor-render/src/instance_buffer.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "light",
+      "source": "crates/xor-render/src/light.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "light_attenuation",
+      "source": "crates/xor-render/src/light_attenuation.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "light_probe",
+      "source": "crates/xor-render/src/light_probe.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "light_volume",
+      "source": "crates/xor-render/src/light_volume.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "lod",
+      "source": "crates/xor-render/src/lod.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "material",
+      "source": "crates/xor-render/src/material.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "material_editor",
+      "source": "crates/xor-render/src/material_editor.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "material_presets",
+      "source": "crates/xor-render/src/material_presets.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "material_system",
+      "source": "crates/xor-render/src/material_system.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "material_type",
+      "source": "crates/xor-render/src/material_type.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "material_variant",
+      "source": "crates/xor-render/src/material_variant.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "mesh_builder",
+      "source": "crates/xor-render/src/mesh_builder.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "mesh_renderer",
+      "source": "crates/xor-render/src/mesh_renderer.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "particle_editor",
+      "source": "crates/xor-render/src/particle_editor.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "particle_system",
+      "source": "crates/xor-render/src/particle_system.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "pbr_material",
+      "source": "crates/xor-render/src/pbr_material.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "pipeline_state",
+      "source": "crates/xor-render/src/pipeline_state.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "post_process",
+      "source": "crates/xor-render/src/post_process.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "post_process_stack_editor",
+      "source": "crates/xor-render/src/post_process_stack_editor.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "production",
+      "source": "crates/xor-render/src/production/mod.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "reflection_probe",
+      "source": "crates/xor-render/src/reflection_probe.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "render_command",
+      "source": "crates/xor-render/src/render_command.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "render_graph",
+      "source": "crates/xor-render/src/render_graph.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "render_pass",
+      "source": "crates/xor-render/src/render_pass.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "render_pipeline",
+      "source": "crates/xor-render/src/render_pipeline.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "shader",
+      "source": "crates/xor-render/src/shader.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "shader_cache",
+      "source": "crates/xor-render/src/shader_cache.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "shader_compiler",
+      "source": "crates/xor-render/src/shader_compiler.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "shadow_map",
+      "source": "crates/xor-render/src/shadow_map.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "skybox",
+      "source": "crates/xor-render/src/skybox.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "ssr",
+      "source": "crates/xor-render/src/ssr.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "texture",
+      "source": "crates/xor-render/src/texture.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "texture_manager",
+      "source": "crates/xor-render/src/texture_manager.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "texture_streaming",
+      "source": "crates/xor-render/src/texture_streaming.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "tile_renderer",
+      "source": "crates/xor-render/src/tile_renderer.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "vertex",
+      "source": "crates/xor-render/src/vertex.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "volumetric_fog_atmosphere",
+      "source": "crates/xor-render/src/volumetric_fog_atmosphere.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "volumetric_light",
+      "source": "crates/xor-render/src/volumetric_light.rs",
+      "coverage": "source"
+    },
+    {
+      "name": "volumetric_lighting",
+      "source": "crates/xor-render/src/volumetric_lighting.rs",
+      "coverage": "source"
+    }
+  ],
+  "limitations": [
+    "模块目录只证明源码归属，不代表每项功能已有 Web 演示或达到生产标准。",
+    "Rust 编译到 WASM 与 JavaScript 公共绑定是不同入口；以各示例导出函数为准。",
+    "原生与浏览器支持范围、已知缺口和构建前提见 README。"
+  ]
+}

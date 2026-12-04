@@ -1,0 +1,151 @@
+//! 在同一活跃层和投影轴内即时采样所需槽。寄存状态为当前子足迹的通道和，不跨层缓存。
+use super::{
+    sampling,
+    terrain_layers::{PROJECTIONS, STOCHASTIC_AXES},
+};
+use std::fmt::Write;
+
+pub(super) fn function(mask: u8) -> String {
+    let slots: Vec<_> = (0..3).filter(|s| mask & (1 << s) != 0).collect();
+    let ty = format!("AgTerrainGroup{mask}");
+    let mut code = format!("struct {ty} {{\n");
+    for slot in &slots {
+        writeln!(code, "s{slot}: vec3<f32>,").unwrap();
+    }
+    code.push_str("}\n");
+    taps(&mut code, &slots, &ty, mask);
+    filter(&mut code, &slots, &ty, mask);
+    layer(&mut code, &slots, &ty, mask);
+    compose(&mut code, &slots, &ty, mask);
+    code
+}
+
+/// 三角格、随机种子和最终 atlas 坐标只求一次；颜色、法线和 ARM 各自读取原纹理/采样器。
+fn taps(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
+    writeln!(code, "fn ag_group_sample_{mask}(uv:vec2<f32>,origin:vec2<f32>,border:f32,margin:vec2<f32>,lod:f32,width:f32,enabled:u32)->{ty} {{ var r:{ty};").unwrap();
+    code.push_str("if margin.x >= 0.25 {\n");
+    for &slot in slots {
+        let (_, tex, smp, _) = sampling::slot_info(slot);
+        if slot == 1 {
+            code.push_str("r.s1=vec3<f32>(0.5,0.5,1.0);\n");
+        } else {
+            writeln!(
+                code,
+                "if (enabled & (1u<<{slot}u))!=0u {{r.s{slot}=textureSampleLevel({tex},{smp},origin+vec2<f32>(0.25),lod).rgb;}}"
+            )
+            .unwrap();
+        }
+    }
+    code.push_str("return r; }\nlet tri=ag_terrain_triangle(uv);\nfor(var i=0u;i<3u;i++) {\nlet tap=ag_terrain_tap(uv,tri.ids[i],origin,border,margin);\n");
+    for &slot in slots {
+        let (_, tex, smp, _) = sampling::slot_info(slot);
+        let sample = format!("textureSampleLevel({tex},{smp},tap.coordinate,lod)");
+        let sample = if slot == 1 {
+            format!("ag_terrain_unrotate_normal({sample},tap.seed)")
+        } else {
+            sample
+        };
+        writeln!(
+            code,
+            "if (enabled & (1u<<{slot}u))!=0u {{r.s{slot}+={sample}.rgb*tri.weights[i];}}"
+        )
+        .unwrap();
+    }
+    code.push_str("}\n");
+    if slots.contains(&1) {
+        code.push_str(
+            "r.s1=mix(r.s1,vec3<f32>(0.5,0.5,1.0),smoothstep(0.125,0.25,exp2(lod)/width));\n",
+        );
+    }
+    code.push_str("return r; }\n");
+}
+
+fn filter(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
+    writeln!(code, "fn ag_group_filter_{mask}(uv:vec2<f32>,gx:vec2<f32>,gy:vec2<f32>,origin:vec2<f32>,border:f32,dim:vec2<f32>,maximum:f32,enabled:u32)->{ty} {{").unwrap();
+    code.push_str("let span=0.5-2.0*border;let shape=ag_terrain_filter(gx*dim,gy*dim,dim.x*span);let lod=ag_terrain_phase_lod(shape.footprint,dim.x*span,maximum);let margin=vec2<f32>(0.5*exp2(min(lod+1.0,maximum)))/dim;\n");
+    writeln!(code, "var total:{ty};").unwrap();
+    code.push_str("let count=ag_terrain_sample_count(shape,margin);for(var i=0u;i<count;i++){\nlet point=ag_terrain_sample_point(uv,shape,i,count);\n");
+    writeln!(
+        code,
+        "let v=ag_group_sample_{mask}(point,origin,border,margin,lod,dim.x,enabled);"
+    )
+    .unwrap();
+    for slot in slots {
+        writeln!(code, "total.s{slot}+=v.s{slot};").unwrap();
+    }
+    code.push_str("}\n");
+    for slot in slots {
+        writeln!(code, "total.s{slot}/=f32(count);").unwrap();
+    }
+    code.push_str("return total; }\n");
+}
+
+fn layer(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
+    writeln!(code, "fn ag_group_layer_{mask}(p:vec3<f32>,g:vec3<f32>,dx:vec3<f32>,dy:vec3<f32>,inverse:f32,border:f32,origin:vec2<f32>,dim:vec2<f32>,maximum:f32,axes:vec3<f32>,signs:vec3<f32>,enabled:u32)->{ty} {{let span=0.5-2.0*border;var r:{ty};").unwrap();
+    code.push_str("for(var axis=0u;axis<3u;axis++){let weight=axes[axis];if !(weight>0.0) {continue;}\nvar uv:vec2<f32>;var gx:vec2<f32>;var gy:vec2<f32>;var t:vec3<f32>;var b:vec3<f32>;var face:vec3<f32>;\nswitch axis {\n");
+    for (index, (uv, t, b, face)) in PROJECTIONS.into_iter().enumerate() {
+        let case = match index {
+            0 => "case 0u",
+            1 => "case 1u",
+            _ => "default",
+        };
+        let (coord, gx, gy) = (
+            uv.replace('P', "p"),
+            uv.replace('P', "dx"),
+            uv.replace('P', "dy"),
+        );
+        writeln!(
+            code,
+            "{case}: {{uv={coord};gx={gx};gy={gy};t={t};b={b};face={face};}}"
+        )
+        .unwrap();
+    }
+    writeln!(code, "}}let v=ag_group_filter_{mask}(uv*inverse,gx*inverse*span,gy*inverse*span,origin,border,dim,maximum,enabled);").unwrap();
+    for &slot in slots {
+        if slot == 1 {
+            code.push_str("if (enabled & 2u)!=0u {let n=normalize(v.s1*2.0-vec3<f32>(1.0));r.s1+=ag_terrain_whiteout(n,g,t,b,face)*weight;}\n");
+        } else {
+            writeln!(code, "r.s{slot}+=v.s{slot}*weight;").unwrap();
+        }
+    }
+    code.push_str("}\n");
+    code.push_str("return r; }\n");
+}
+
+fn compose(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
+    writeln!(code, "fn ag_terrain_group_{mask}(p:vec3<f32>,g:vec3<f32>,dx:vec3<f32>,dy:vec3<f32>,weights:vec3<f32>,meters:vec3<f32>,border:f32)->{ty} {{").unwrap();
+    // 元数据只随绑定的纹理变化。每种实际尺寸和 mip 链执行一次，只有组内槽可以读取。
+    for &slot in slots {
+        let (_, tex, _, _) = sampling::slot_info(slot);
+        writeln!(
+            code,
+            "let info{slot}=vec3<u32>(textureDimensions({tex}),textureNumLevels({tex}));"
+        )
+        .unwrap();
+    }
+    writeln!(code, "let signs=select(vec3<f32>(-1.0),vec3<f32>(1.0),g>=vec3<f32>(0.0));let aw={STOCHASTIC_AXES};let axes=aw/max(dot(aw,vec3<f32>(1.0)),0.000001);var r:{ty};var pending={mask}u;").unwrap();
+    code.push_str("loop {if pending==0u {break;}let first=firstTrailingBit(pending);\n");
+    writeln!(code, "var info=info{};", slots[0]).unwrap();
+    for &slot in &slots[1..] {
+        writeln!(code, "if first=={slot}u {{info=info{slot};}}").unwrap();
+    }
+    code.push_str("var enabled=0u;\n");
+    for &slot in slots {
+        writeln!(code, "if all(info==info{slot}) {{enabled|=(1u<<{slot}u);}}").unwrap();
+    }
+    code.push_str("pending &= ~enabled;let dim=vec2<f32>(info.xy);let maximum=min(f32(info.z-1u),log2(min(dim.x,dim.y))-1.0);\n");
+    code.push_str("for(var layer=0u;layer<3u;layer++){let weight=weights[layer];if weight==0.0 {continue;}let origin=vec2<f32>(select(0.0,0.5,layer==1u),select(0.0,0.5,layer==2u));\n");
+    writeln!(code, "let v=ag_group_layer_{mask}(p,g,dx,dy,1.0/meters[layer],border,origin,dim,maximum,axes,signs,enabled);").unwrap();
+    for &slot in slots {
+        writeln!(
+            code,
+            "if (enabled & (1u<<{slot}u))!=0u {{r.s{slot}+=v.s{slot}*weight;}}"
+        )
+        .unwrap();
+    }
+    code.push_str("}}\n");
+    if slots.contains(&1) {
+        code.push_str("r.s1=normalize(r.s1);\n");
+    }
+    code.push_str("return r; }\n");
+}

@@ -1,0 +1,174 @@
+//! 有限配方先整体准入，再checked创建并整体发布；没有Draw期间PSO expect补建。
+use super::super::{EnvironmentPipelineFlavor, ScenePipelines, bindings::layout};
+use super::*;
+use crate::canvas_wgpu::CanvasRenderError;
+impl ScenePipelines {
+    pub(in crate::canvas_wgpu::scene) fn stage_main_layers(
+        &self,
+        device: &wgpu::Device,
+        d: MainLayerDemand,
+    ) -> Result<Option<MainLayerStage>, CanvasRenderError> {
+        if d.sheen && self.environment_flavor == EnvironmentPipelineFlavor::LegacyModes {
+            return Err(CanvasRenderError::InvalidSceneInstance {
+                object_id: "__xor_sheen_capabilities".into(),
+                reason: "实际Sheen层需要同kernel能量表，当前Legacy设备无合法环境bank",
+            });
+        }
+        let mut new = [false; 512];
+        let mut blend = [false; 512];
+        for k in 8..512 {
+            if !d.families[k] {
+                continue;
+            }
+            self.validate_main_layer_limits(&device.limits(), k)?;
+            new[k] = self.main_layers[k].is_none();
+            blend[k] = d.blend[k]
+                && self.main_layers[k]
+                    .as_ref()
+                    .is_none_or(|f| f.transparent.is_none());
+        }
+        Ok(new
+            .iter()
+            .chain(&blend)
+            .any(|v| *v)
+            .then_some(MainLayerStage {
+                new,
+                blend,
+                visible: self.visible.is_some(),
+                legacy: self.environment_flavor == EnvironmentPipelineFlavor::LegacyModes,
+            }))
+    }
+}
+impl MainLayerStage {
+    pub(in crate::canvas_wgpu::scene) fn prepare(
+        self,
+        device: &wgpu::Device,
+        p: &ScenePipelines,
+    ) -> MainLayerCandidate {
+        MainLayerCandidate(std::array::from_fn(|k| {
+            if !self.new[k] && !self.blend[k] {
+                return None;
+            }
+            if !self.new[k] {
+                let f = p.main_layers[k].as_ref().unwrap();
+                let pl =
+                    pipeline_layout(device, p, k, &f.material_layout, &f.lighting_layout, None);
+                return Some(MainLayerPart::Blend(Box::new(TransparentPipelines::new(
+                    device,
+                    &f.shader,
+                    &pl,
+                    self.legacy,
+                    p.surface_sample_count(),
+                ))));
+            }
+            let source = super::super::source_surface_layers::compose_with_lightmaps(
+                p.storage_instances,
+                !self.legacy,
+                p.shadow_cascades,
+                p.material_quality,
+                (k & 7) as u8,
+                k & 8 != 0,
+                k & 16 != 0,
+                k & 32 != 0,
+                k & 64 != 0,
+                k & 128 != 0,
+            );
+            let source = if k & 256 != 0 {
+                super::super::super::wind::shader::compose(source)
+            } else {
+                source
+            };
+            let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("Xor anisotropy/sheeen/actualAO main family"),
+                source: wgpu::ShaderSource::Wgsl(
+                    crate::canvas_wgpu::scene::pipeline::sampled_pbr::source(
+                        device,
+                        &crate::canvas_wgpu::scene::fog::source::finalize(&source),
+                        p.scene_msaa,
+                    )
+                    .into(),
+                ),
+            });
+            let material_layout = bindings::material_layout(
+                device,
+                p.material_quality == crate::production::SpecularAaMode::GeometricAndTexture,
+                k,
+            );
+            let lighting_layout =
+                super::super::lighting_layout::lighting_layout_with_reflection_probes(
+                    device,
+                    p.environment_flavor,
+                    p.shadow_cascades,
+                    k & 8 != 0,
+                    k & 16 != 0,
+                    k & 32 != 0,
+                    k & 64 != 0,
+                );
+            let pl = pipeline_layout(device, p, k, &material_layout, &lighting_layout, None);
+            let surface = SurfacePipelines::new(
+                device,
+                &shader,
+                &pl,
+                false,
+                self.legacy,
+                p.surface_sample_count(),
+            );
+            let visible = (self.visible && k & 4 == 0).then(|| {
+                let draw = crate::canvas_wgpu::scene::visibility::raster::draw_layout(device);
+                let pl = pipeline_layout(
+                    device,
+                    p,
+                    k,
+                    &material_layout,
+                    &lighting_layout,
+                    Some(&draw),
+                );
+                SurfacePipelines::new(
+                    device,
+                    &shader,
+                    &pl,
+                    true,
+                    self.legacy,
+                    p.surface_sample_count(),
+                )
+            });
+            let transparent = self.blend[k].then(|| {
+                TransparentPipelines::new(
+                    device,
+                    &shader,
+                    &pl,
+                    self.legacy,
+                    p.surface_sample_count(),
+                )
+            });
+            Some(MainLayerPart::Family(Box::new(MainLayerFamily {
+                shader,
+                material_layout,
+                lighting_layout,
+                surface,
+                visible,
+                transparent,
+            })))
+        }))
+    }
+}
+pub(in crate::canvas_wgpu::scene::pipeline) fn pipeline_layout(
+    device: &wgpu::Device,
+    p: &ScenePipelines,
+    k: usize,
+    material: &wgpu::BindGroupLayout,
+    lighting: &wgpu::BindGroupLayout,
+    draw: Option<&wgpu::BindGroupLayout>,
+) -> wgpu::PipelineLayout {
+    let background = (k & 4 != 0).then(|| super::super::glass::bindings::background_layout(device));
+    let fourth = background.as_ref().or(draw);
+    let wind_layout =
+        (k & 256 != 0).then(|| super::super::bindings::uniform_layout_with_wind(device, true));
+    let mut groups = vec![
+        wind_layout.as_ref().unwrap_or(&p.uniform_layout),
+        material,
+        lighting,
+    ];
+    groups.extend(fourth);
+    layout(device, "Xor joint surface-layers main layout", &groups)
+}

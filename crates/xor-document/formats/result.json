@@ -1,0 +1,77 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "source": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "executor": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      },
+      "executor_version": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      },
+      "quantities": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+            },
+            "value": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string",
+              "maxLength": 1024
+            }
+          },
+          "required": [
+            "id",
+            "value",
+            "unit"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 10000
+      },
+      "artifacts": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_./-]{0,127}$"
+        },
+        "maxItems": 1024
+      }
+    },
+    "required": [
+      "source",
+      "executor",
+      "executor_version",
+      "quantities",
+      "artifacts"
+    ],
+    "additionalProperties": false
+  },
+  "template": {
+    "source": null,
+    "executor": "unassigned",
+    "executor_version": "1",
+    "quantities": [],
+    "artifacts": []
+  }
+}

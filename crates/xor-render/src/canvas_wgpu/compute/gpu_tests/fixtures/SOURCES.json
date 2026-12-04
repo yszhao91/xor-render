@@ -1,0 +1,20 @@
+{
+  "snapshot_date": "2026-12-02",
+  "purpose": "crate自包含的原Compute作者夹具；运行时不再依赖原演示项目",
+  "files": [
+    {
+      "file": "reverse.xsl",
+      "origin": "examples/mixed-workbench/Assets/Shaders/Compute/reverse.xsl",
+      "bytes": 841,
+      "sha256": "8b85bf25a03095deed65f939f85b1cd3b01b94c6b6cb16a38d522b0019d7e0dd",
+      "encoding": "UTF-8；保留原始字节及换行"
+    },
+    {
+      "file": "reverse.wgsl",
+      "origin": "examples/mixed-workbench/Assets/Shaders/Compute/reverse.wgsl",
+      "bytes": 659,
+      "sha256": "c35b2bf3f23e88ffee5134b6f5ea288e77c6e91c6aa065f5f19fd72f6c39ca8f",
+      "encoding": "UTF-8；保留原始字节及换行"
+    }
+  ]
+}

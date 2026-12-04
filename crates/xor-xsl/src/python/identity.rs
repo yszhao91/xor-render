@@ -1,0 +1,80 @@
+//! Cook消费者取得语言语义及标准库身份，不跨crate读取源码文件。
+use sha2::{Digest, Sha256};
+
+/// 作者AST、类型降级及共同后端的实际语义源码均计入身份；仅冷导入阶段调用。
+pub fn compiler_fingerprint() -> [u8; 32] {
+    let mut hash = Sha256::new();
+    hash.update(b"xor-xsl/python-typed-wgsl-1/rustpython-0.4.0");
+    hash.update(crate::native_wgsl::compiler_fingerprint());
+    for source in [
+        include_str!("../python.rs"),
+        include_str!("parser.rs"),
+        include_str!("identity.rs"),
+        include_str!("lowering.rs"),
+        include_str!("lowering/annotations.rs"),
+        include_str!("lowering/assignment.rs"),
+        include_str!("lowering/binary.rs"),
+        include_str!("lowering/binding.rs"),
+        include_str!("lowering/calls.rs"),
+        include_str!("lowering/calls/abstract_float.rs"),
+        include_str!("lowering/calls/bitcast.rs"),
+        include_str!("lowering/constructors.rs"),
+        include_str!("lowering/control.rs"),
+        include_str!("lowering/expression.rs"),
+        include_str!("lowering/functions.rs"),
+        include_str!("lowering/integer.rs"),
+        include_str!("lowering/intrinsics.rs"),
+        include_str!("lowering/loops.rs"),
+        include_str!("lowering/module.rs"),
+        include_str!("lowering/entries.rs"),
+        include_str!("lowering/module_declarations.rs"),
+        include_str!("lowering/module_declarations/metadata.rs"),
+        include_str!("lowering/module/assertions.rs"),
+        include_str!("lowering/module/collect.rs"),
+        include_str!("lowering/module/field_constants.rs"),
+        include_str!("lowering/module/directives.rs"),
+        include_str!("lowering/module/structures.rs"),
+        include_str!("lowering/module/emission.rs"),
+        include_str!("../frontend/types.rs"),
+        include_str!("../frontend/module_compile.rs"),
+        include_str!("../frontend/source_map.rs"),
+        include_str!("lowering/parameters.rs"),
+        include_str!("lowering/predeclared.rs"),
+        include_str!("lowering/predeclared/types.rs"),
+        include_str!("lowering/predeclared/locals.rs"),
+        include_str!("lowering/parameter_defaults.rs"),
+        include_str!("lowering/state.rs"),
+        include_str!("lowering/statements.rs"),
+        include_str!("lowering/surface.rs"),
+        include_str!("lowering/textures.rs"),
+        include_str!("lowering/types.rs"),
+        include_str!("lowering/memory/annotation.rs"),
+        include_str!("lowering/memory/calls.rs"),
+        include_str!("lowering/memory/globals.rs"),
+        include_str!("lowering/memory/place.rs"),
+        include_str!("lowering/memory/private.rs"),
+        include_str!("lowering/memory/types.rs"),
+        include_str!("lowering/memory.rs"),
+        include_str!("lowering/io/annotations.rs"),
+        include_str!("lowering/io/types.rs"),
+        include_str!("lowering/io.rs"),
+        include_str!("lowering/math.rs"),
+        include_str!("lowering/math/bit_ops.rs"),
+        include_str!("lowering/math/existing.rs"),
+        include_str!("lowering/math/derivatives.rs"),
+        include_str!("lowering/math/float_ops.rs"),
+        include_str!("lowering/math/packing.rs"),
+        include_str!("lowering/math/select.rs"),
+        include_str!("lowering/resources/annotation.rs"),
+        include_str!("lowering/resources/declarations.rs"),
+        include_str!("lowering/resources/formats.rs"),
+        include_str!("lowering/resources/operations.rs"),
+        include_str!("lowering/resources/sampling.rs"),
+        include_str!("lowering/resources/types.rs"),
+        include_str!("lowering/resources.rs"),
+    ] {
+        hash.update(source.as_bytes());
+    }
+    hash.update(super::standard::SOURCE.as_bytes());
+    hash.finalize().into()
+}

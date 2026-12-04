@@ -1,0 +1,63 @@
+{
+  "schema": "xor-dxc-dependency-pin/1",
+  "release": "v1.8.2502",
+  "archive": {
+    "url": "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2502/dxc_2025_02_20.zip",
+    "bytes": 26346851,
+    "sha512": "2381852e0d57be65ab919df00d79cda3564cd3695c6415065680738b66de1fc106106baae322973c6a48337b97e603294ee5118f71559298b7097181e73e4b31",
+    "sha256": "70b1913a1bfce4a3e1a5311d16246f4ecdf3a3e613abec8aa529e57668426f85"
+  },
+  "prior_trust": {
+    "url": "https://raw.githubusercontent.com/microsoft/vcpkg/2025.03.19/ports/directx-dxc/portfile.cmake",
+    "sha256": "2906e445e668abaec1110aa3dc858b5f8db09c24ef1ef55afd25d27b417fa232",
+    "statement": "官方Microsoft vcpkg固定tag预先发布同URL的SHA512，内层文件由该已核归档逐字节投影；不是本机SDK来源"
+  },
+  "architectures": {
+    "x86_64": {
+      "pe_machine": 34404,
+      "files": [
+        {
+          "archive_path": "bin/x64/dxcompiler.dll",
+          "name": "dxcompiler.dll",
+          "bytes": 17986592,
+          "sha256": "f79943b02f73b621421b58a569fd6ee120d0023fb6bfa23844ecad6b00d6a295"
+        },
+        {
+          "archive_path": "bin/x64/dxil.dll",
+          "name": "dxil.dll",
+          "bytes": 1508896,
+          "sha256": "62736e99aa534a942873f92b881a71b2cb6ad62b8d7481ea7a8ad8e9888a8056"
+        },
+        {
+          "archive_path": "LICENSE-LLVM.txt",
+          "name": "LICENSE-LLVM.txt",
+          "bytes": 1979,
+          "sha256": "729615317e28dd03907e46f0fc3b5e88f7853cee61d1a1471d2749335516b46f"
+        },
+        {
+          "archive_path": "LICENSE-MIT.txt",
+          "name": "LICENSE-MIT.txt",
+          "bytes": 1093,
+          "sha256": "903df5512f7d02609fed0c780a9b704f5a3eeb6e4d84ebe42a29845c81899a3c"
+        },
+        {
+          "archive_path": "LICENSE-MS.txt",
+          "name": "LICENSE-MS.txt",
+          "bytes": 13163,
+          "sha256": "734f72f239fe7b07b4c7203f294c1a7ce27095687278bab7e56d630d7c672963"
+        },
+        {
+          "archive_path": "inc/hlsl/LICENSE.txt",
+          "name": "LICENSE-HLSL.txt",
+          "bytes": 12716,
+          "sha256": "f47b94fc51b04f4354a6c6f41fb84b0bd22a8ebfcde9f93c1b4d9abd7f6d14c2"
+        }
+      ]
+    }
+  },
+  "deployment": {
+    "component_directory": "native/dxc",
+    "validator": "dxil.dll",
+    "cargo_test_validator": "deps/dxil.dll"
+  }
+}

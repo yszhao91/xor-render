@@ -1,0 +1,98 @@
+//! 原图可达节点的唯一发射；固定局部前缀不携带目录ordinal。
+use super::super::directory::error;
+use super::{expression, fields, reachability, sampling, ProgramConsumer};
+use crate::canvas_wgpu::CanvasRenderError;
+use xor_asset::{CompiledMaterialGraph, MaterialGraphOperation as Op};
+
+pub(super) struct Emitted {
+    pub body: String,
+    pub slots: u16,
+    pub terrain_slots: u16,
+    pub arm_layers: u8,
+    /// 位 i 表示需要第 i 种槽组合，i 自身是三个 PBR 槽的掩码。
+    pub terrain_groups: u8,
+}
+
+pub(super) fn emit(
+    graph: &CompiledMaterialGraph,
+    consumer: ProgramConsumer,
+    available_texture_mask: u16,
+    prelude: &mut String,
+) -> Result<Emitted, CanvasRenderError> {
+    let reachable = reachability::reachable(graph, consumer);
+    let groups = super::terrain_groups::plan(graph, &reachable);
+    let prefix = "ag1";
+    let mut result = Emitted {
+        body: String::new(),
+        slots: 0,
+        terrain_slots: 0,
+        arm_layers: 0,
+        terrain_groups: 0,
+    };
+    for (node, instruction) in graph.instructions().iter().enumerate() {
+        if !reachable[node] {
+            continue;
+        }
+        if let Op::Sample { slot, uv } = &instruction.operation {
+            let slot = slot.ordinal();
+            if available_texture_mask & (1 << slot) == 0 {
+                return Err(error("作者图实际可达Sample使用了本GPU族未绑定的扩展槽"));
+            }
+            result.slots |= 1 << slot;
+            let uv_name = format!("{prefix}_uv{node}");
+            if let Some(input) = uv {
+                prelude.push_str(&reachability::uv_prelude(graph, *input, &uv_name)?);
+                prelude.push_str(&format!(
+                    "let {uv_name}_dx=dpdx({uv_name});let {uv_name}_dy=dpdy({uv_name});\n"
+                ));
+            } else {
+                prelude.push_str(&sampling::original_uv(slot, &uv_name));
+            }
+            result.body.push_str(&format!("let {prefix}_s{node}=ag_sample_{slot}({uv_name},{uv_name}_dx,{uv_name}_dy,{});\nlet {prefix}_n{node}={prefix}_s{node}.value;\n", u32::from(uv.is_some())));
+        } else {
+            let group = groups.get(node).copied().flatten();
+            if let Some(slot) = instruction.operation.terrain_texture_slot() {
+                if available_texture_mask & (1 << slot.ordinal()) == 0 {
+                    return Err(error("地表图采样缺原PBR槽绑定"));
+                }
+                if let Op::TerrainArmSample { layer, .. } = instruction.operation {
+                    result.arm_layers |= 1 << layer;
+                } else if group.is_none() {
+                    result.terrain_slots |= 1 << slot.ordinal();
+                }
+            }
+            if let Some(group) = group {
+                let slot = instruction
+                    .operation
+                    .terrain_texture_slot()
+                    .expect("组内已验证TerrainSample")
+                    .ordinal();
+                if group.first == node {
+                    let args = expression::terrain_sample_arguments(
+                        &instruction.operation,
+                        &format!("{prefix}_n"),
+                    );
+                    result.terrain_groups |= 1 << group.slots;
+                    result.body.push_str(&format!(
+                        "let {prefix}_group{node}=ag_terrain_group_{}({args});\n",
+                        group.slots
+                    ));
+                }
+                result.body.push_str(&format!(
+                    "let {prefix}_n{node}={prefix}_group{}.s{slot};\n",
+                    group.first
+                ));
+            } else {
+                result.body.push_str(&format!(
+                    "let {prefix}_n{node}={};\n",
+                    expression::expression(graph, node, &format!("{prefix}_n"), "author_material")?
+                ));
+            }
+        }
+        super::generate::check_capacity(result.body.len(), prelude.len())?;
+    }
+    result
+        .body
+        .push_str(&fields::graph_outputs(graph, consumer, prefix));
+    Ok(result)
+}

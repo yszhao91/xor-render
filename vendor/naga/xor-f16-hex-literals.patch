@@ -1,0 +1,20 @@
+--- a/src/front/wgsl/parse/number.rs
++++ b/src/front/wgsl/parse/number.rs
+@@ -382,8 +382,15 @@
+             // can only be ParseHexfErrorKind::Inexact but we can't check since it's private
+             _ => Err(NumberError::NotRepresentable),
+         },
+-        // TODO: f16 is not supported by hexf_parse
+-        Some(FloatKind::F16) => Err(NumberError::NotRepresentable),
++        Some(FloatKind::F16) => {
++            // f32 精确包含所有有限 f16（含次正规数）。先严格解析，再检查收窄无舍入。
++            let exact = hexf_parse::parse_hexf32(input, false)
++                .map_err(|_| NumberError::NotRepresentable)?;
++            let half = f16::from_f32(exact);
++            (half.is_finite() && half.to_f32().to_bits() == exact.to_bits())
++                .then_some(Number::F16(half))
++                .ok_or(NumberError::NotRepresentable)
++        }
+         Some(FloatKind::F32) => match hexf_parse::parse_hexf32(input, false) {
+             Ok(num) => Ok(Number::F32(num)),
+             // can only be ParseHexfErrorKind::Inexact but we can't check since it's private

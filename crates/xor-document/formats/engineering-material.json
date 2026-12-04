@@ -1,0 +1,43 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "density_kg_m3": {
+        "type": "number",
+        "minimum": 0
+      },
+      "young_modulus_pa": {
+        "type": "number",
+        "minimum": 0
+      },
+      "poisson_ratio": {
+        "type": "number",
+        "minimum": -1,
+        "maximum": 0.499999
+      },
+      "thermal_conductivity_w_mk": {
+        "type": "number",
+        "minimum": 0
+      },
+      "description": {
+        "type": "string",
+        "maxLength": 1024
+      }
+    },
+    "required": [
+      "density_kg_m3",
+      "young_modulus_pa",
+      "poisson_ratio",
+      "thermal_conductivity_w_mk",
+      "description"
+    ],
+    "additionalProperties": false
+  },
+  "template": {
+    "density_kg_m3": 1000,
+    "young_modulus_pa": 1000000000.0,
+    "poisson_ratio": 0.3,
+    "thermal_conductivity_w_mk": 1,
+    "description": ""
+  }
+}

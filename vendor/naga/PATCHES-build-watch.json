@@ -1,0 +1,58 @@
+{
+  "schema": "XOR_NAGA_BUILD_WATCH_V1",
+  "relation": "local_build_metadata_only_not_upstream_backport",
+  "upstream_package": "naga29.0.1",
+  "upstream_git": "923b896955655600c38ac93d6e9ae26845682f80",
+  "official_archive_sha256": "aa2630921705b9b01dcdd0b6864b9562ca3c1951eecd0f0c4f5f04f61e412647",
+  "changed_sources": [
+    {
+      "path": "build.rs",
+      "before_sha256": "e9098f486e87d91710c07d40f1b32716e5debfe94a0b5e53e37075b0ee997eec",
+      "after_sha256": "4bddf0784657aa906a169642b87fe5482b7eee87c8d87f52b86c365daa984d58"
+    }
+  ],
+  "patch": "xor-build-watch.patch",
+  "patch_sha256": "890ed95253a19131063b34dd02cbd7a4c283ce4c4e9aa9b7b76b996bab825220",
+  "original_newline": "LF",
+  "cfg_macro_original_bytes_preserved": true,
+  "unchanged": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "src/**",
+    "UPSTREAM.json",
+    "PATCHES.json",
+    "PATCHES-normalized.json",
+    "PATCHES-numeric.json",
+    "compiler validation/features"
+  ],
+  "watch_inputs": {
+    "file": [
+      "build.rs"
+    ],
+    "cargo_owned": [
+      "CARGO_FEATURE_*",
+      "CARGO_CFG_*",
+      "PROFILE",
+      "target/profile/rustflags",
+      "build dependencies"
+    ]
+  },
+  "sources": [
+    {
+      "url": "https://doc.rust-lang.org/cargo/reference/build-scripts.html#change-detection",
+      "finding": "无rerun指令时扫描包；显式watch build.rs收窄文件触发；Cargo自动处理脚本自身/依赖重编。"
+    },
+    {
+      "url": "https://doc.rust-lang.org/stable/nightly-rustc/cargo/compiler/fingerprint/index.html",
+      "finding": "官方实现说明：features/profile/target/依赖hash/编译参数属于Cargo unit/fingerprint；old-style用包中最新mtime的Precalculated。版本网页为cargo1.99开发文档，仅作机制说明，不冒充本机版本实测。"
+    }
+  ],
+  "validation": {
+    "static_only": true,
+    "compiled": false,
+    "installed": false,
+    "original_cfg_aliases_macro_equal": true,
+    "expected_cfg_output": "原cfg/check-cfg行逐字相同，增加一行Cargo rerun元数据。真实feature/target重建矩阵待Root独立验收。"
+  },
+  "audit": "D:\\Projects\\Xor\\.tmp\\xsl-naga-build-watch-next\\audit-r1\\audit.json"
+}

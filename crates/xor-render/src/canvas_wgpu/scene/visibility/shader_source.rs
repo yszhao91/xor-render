@@ -1,0 +1,30 @@
+//! 线性/空间实际Compute共用对象32B定义，不在消费者复制身份ABI。
+pub(in crate::canvas_wgpu::scene) fn source(spatial: bool) -> String {
+    source_with_occlusion(spatial, false)
+}
+pub(in crate::canvas_wgpu::scene) fn source_with_occlusion(spatial: bool, query: bool) -> String {
+    [
+        include_str!("../shaders/object_metadata.wgsl"),
+        include_str!("../shaders/visibility_compute.wgsl"),
+        &include_str!("../shaders/hlod_cut.wgsl")
+            .replace("HLOD_RESERVED", "reserved")
+            .replace("HLOD_FIRST_RECORD", "params.counts.y"),
+        include_str!("../shaders/visibility_distance.wgsl"),
+        if query {
+            include_str!("../shaders/occlusion_interval.wgsl")
+        } else {
+            ""
+        },
+        if query {
+            include_str!("../shaders/occlusion_query.wgsl")
+        } else {
+            include_str!("../shaders/occlusion_disabled.wgsl")
+        },
+        if spatial {
+            include_str!("../shaders/visibility_hierarchy.wgsl")
+        } else {
+            ""
+        },
+    ]
+    .join("\n")
+}

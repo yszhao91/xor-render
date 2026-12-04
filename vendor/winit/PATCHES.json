@@ -1,0 +1,66 @@
+{
+  "status": "CANDIDATE_NOT_PRODUCT_VALIDATED",
+  "scope": "original MouseWheel context only; original event runner preserved",
+  "files": [
+    {
+      "path": "src/event.rs",
+      "before_sha256": "ff5c577343a725173a539c797e243fa8f6150c02181d904bddb9d82581a7a61e",
+      "after_sha256": "675f2a2d8d4a958b0c788901e7b752aeb1366fa4251e677be845938648c33d83",
+      "bytes": 47030
+    },
+    {
+      "path": "src/platform_impl/linux/wayland/seat/pointer/mod.rs",
+      "before_sha256": "842ea0e853a3fef090ddf2ff6bc68f00c008f38db3b222468f8332451aa569b8",
+      "after_sha256": "8c6488e3957a9be0243b9b559bcde5425a7fe41966e909216ba964a7d59bb395",
+      "bytes": 17703
+    },
+    {
+      "path": "src/platform_impl/linux/x11/event_processor.rs",
+      "before_sha256": "eefe47e789dae7cd56f3579eb292935d6237c886d486688ed2649b2aa6a76237",
+      "after_sha256": "d04133080c38e33494380a7efa35b3ec0ed59ce319031728203944a12bc3c796",
+      "bytes": 73491
+    },
+    {
+      "path": "src/platform_impl/macos/view.rs",
+      "before_sha256": "de63351d7a757d58883600c3f1702fc369cb77b2ae323a4efca7cb520e9da90e",
+      "after_sha256": "7eb8cab181b8d67653e209cd3a2f8f056965340fcfa5189a8002b86d3133e039",
+      "bytes": 45302
+    },
+    {
+      "path": "src/platform_impl/orbital/event_loop.rs",
+      "before_sha256": "20865c2ee7405e5dec577bc5aa6c62ca043ae4c3ff0cbd17f6d029ee27b1726d",
+      "after_sha256": "9357a4265643d3cc0d9262a2217b5fc2317641fd7328557f9f57aa25f639328a",
+      "bytes": 33431
+    },
+    {
+      "path": "src/platform_impl/web/event_loop/window_target.rs",
+      "before_sha256": "8c47586f4fba7a77d8ce339289893040287b6c78e6d98dc7f12522522ace337e",
+      "after_sha256": "8bb2b79a7d3e4b5b5f6f528c977bcd07865abc237996a9888e782740bf832965",
+      "bytes": 26356
+    },
+    {
+      "path": "src/platform_impl/windows/event_loop.rs",
+      "before_sha256": "f99c748e189ea8ce4bde08ec186ee27306756ce93d5235371e198c07e582c52d",
+      "after_sha256": "e57392c054951375964b5179ebcc16d3fb3f16dca1cd0402613d74940cf47233",
+      "bytes": 110993
+    },
+    {
+      "path": "src/platform_impl/windows/event_loop/mouse_wheel.rs",
+      "before_sha256": null,
+      "after_sha256": "5f6c5dce7bb9093c7210ce1b5d22b3a09baee8891f39af72b8324b3a72b0870d",
+      "bytes": 3235
+    },
+    {
+      "path": "src/platform_impl/windows/event_loop/runner.rs",
+      "before_sha256": "dfa68a445d4218098e39c731d27abfb172d55a2580c8e5bd16e209409f315f5b",
+      "after_sha256": "5ae2be8ca4f8d249e37e1c5443da1b2669a119f0d32d53871f6699e45e4d50e0",
+      "bytes": 14913
+    },
+    {
+      "path": "src/platform_impl/windows/event_loop/runner/xor_wheel_tests.rs",
+      "before_sha256": null,
+      "after_sha256": "da1cf3e46091a479a177e2b53d6cafda135560009cb6f359836103c1689acd3c",
+      "bytes": 3751
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "schema": "XOR_NAGA_NUMERIC_BUILTINS_V1",
+  "base": "已安装normalized HLSL/SPV修复之后",
+  "official_geometric_commit": "103a70e581e2ed14ea1fb4edbe377fd8acba7b52",
+  "official_geometry_token_proof": "numeric-geometric-proof.json",
+  "scope": "3几何常量官方最小回移；pack/quantize同evaluator补全；normalized共用proc唯一目录",
+  "changed_sources": [
+    {
+      "path": "src/proc/constant_evaluator/geometric.rs",
+      "before_sha256": null,
+      "after_sha256": "fbaafac1fa9c05ebcbff57902bff571622f6066f40d18ed0c5a1c251b81c3a4d"
+    },
+    {
+      "path": "src/proc/constant_evaluator/packing/half.rs",
+      "before_sha256": null,
+      "after_sha256": "e558a2ef9e7e2d9fc796656b3d36f824586ac6fb055159611092c6d44039b6fc"
+    },
+    {
+      "path": "src/proc/constant_evaluator/packing/integer.rs",
+      "before_sha256": null,
+      "after_sha256": "c5df2d2a34b5109390f57adbd4439d33200834e497ed95d573f459da6f97665b"
+    },
+    {
+      "path": "src/proc/constant_evaluator/packing/normalized.rs",
+      "before_sha256": null,
+      "after_sha256": "fd92a890f67dd855d39ef038da7e7160faf308c4ab217e67b1741021440e1e01"
+    },
+    {
+      "path": "src/proc/constant_evaluator/packing.rs",
+      "before_sha256": null,
+      "after_sha256": "b787e39ce1a9c5f07af223dfe650fb4ea4a217f8adacd8318fc283290ae1239d"
+    },
+    {
+      "path": "src/proc/constant_evaluator.rs",
+      "before_sha256": "69dde9d147ef54fd1ca4509c29ba37f6c53daf37beea41000de64c80675446a4",
+      "after_sha256": "76779133b4ffe375e7ef09251660a224076a400cb9c64376272b80186b69ee2d"
+    },
+    {
+      "path": "src/proc/mod.rs",
+      "before_sha256": "0364f64b66384393beabd6d934ee9045964554dab4e59ad1ceacbc201d5eda13",
+      "after_sha256": "8686921bb72b183f51b9d9b10b1fdab67b1ef7d38ad88c4e6dceed497d6603f3"
+    },
+    {
+      "path": "src/proc/normalized.rs",
+      "before_sha256": "34fe20c7617c9c0d4a45c38427dff29caa083d0b9c907d770a256495cc825176",
+      "after_sha256": "49968e0553a08cb23c413487d395e98c557f936703bb9afdffc477fe93fc5d00"
+    }
+  ],
+  "diff": {
+    "path": "xor-numeric-builtins.patch",
+    "sha256": "3e9dbd633a8b55c2372af383871245693a9f0c219cf847ead4b12be3777e89aa"
+  },
+  "earlier_PATCHES_records": "Node9与normalized历史记录均保留；proc/mod.rs及proc/normalized.rs当前after见本条",
+  "unchanged_public_ir_and_dependency_versions": true,
+  "validation": "来源补丁链及actual源码已只读重放；同依赖Core296/0/7快验通过，完整八包/本组GPU及正常产品以节点正式回执为准，不据入口数称全WGSL完成",
+  "official_geometry_token_proof_sha256": "f58ed5eb5c9b83885ecd78f33fe16ba335d8cbf1f4477b081e3fa359d024ec48"
+}

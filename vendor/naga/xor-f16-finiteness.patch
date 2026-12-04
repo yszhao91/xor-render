@@ -1,0 +1,67 @@
+--- a/src/proc/constant_evaluator.rs
++++ b/src/proc/constant_evaluator.rs
+@@ -2504,13 +2504,13 @@
+                     }),
+                     Sc::F16 => Literal::F16(match literal {
+                         Literal::F16(v) => v,
+-                        Literal::F32(v) => f16::from_f32(v),
+-                        Literal::F64(v) => f16::from_f64(v),
++                        Literal::F32(v) => f16::try_from_abstract(f64::from(v))?,
++                        Literal::F64(v) => f16::try_from_abstract(v)?,
+                         Literal::Bool(v) => f16::from_u32(v as u32).unwrap(),
+-                        Literal::I64(v) => f16::from_i64(v).unwrap(),
+-                        Literal::U64(v) => f16::from_u64(v).unwrap(),
+-                        Literal::I32(v) => f16::from_i32(v).unwrap(),
+-                        Literal::U32(v) => f16::from_u32(v).unwrap(),
++                        Literal::I64(v) => f16::try_from_abstract(v)?,
++                        Literal::U64(v) => f16::try_from_abstract(v as f64)?,
++                        Literal::I32(v) => f16::try_from_abstract(i64::from(v))?,
++                        Literal::U32(v) => f16::try_from_abstract(f64::from(v))?,
+                         Literal::AbstractFloat(v) => f16::try_from_abstract(v)?,
+                         Literal::AbstractInt(v) => f16::try_from_abstract(v)?,
+                     }),
+@@ -4008,7 +4008,8 @@
+ impl TryFromAbstract<f64> for f16 {
+     fn try_from_abstract(value: f64) -> Result<f16, ConstantEvaluatorError> {
+         let f = f16::from_f64(value);
+-        if f.is_infinite() {
++        // WGSL转换检查原X的finite range；65505等舍入为MAX仍须创建期拒绝。
++        if value < f64::from(f16::MIN) || value > f64::from(f16::MAX) || f.is_infinite() {
+             return Err(ConstantEvaluatorError::AutomaticConversionLossy {
+                 value: format!("{value:?}"),
+                 to_type: "f16",
+@@ -4020,14 +4021,8 @@
+ 
+ impl TryFromAbstract<i64> for f16 {
+     fn try_from_abstract(value: i64) -> Result<f16, ConstantEvaluatorError> {
+-        let f = f16::from_i64(value);
+-        if f.is_none() {
+-            return Err(ConstantEvaluatorError::AutomaticConversionLossy {
+-                value: format!("{value:?}"),
+-                to_type: "f16",
+-            });
+-        }
+-        Ok(f.unwrap())
++        // 所有合法half范围整数都能被f64精确表示；共用同一输入范围/half转换核。
++        f16::try_from_abstract(value as f64)
+     }
+ }
+ 
+--- a/src/valid/expression.rs
++++ b/src/valid/expression.rs
+@@ -1409,6 +1409,7 @@
+     let is_nan = match literal {
+         crate::Literal::F64(v) => v.is_nan(),
+         crate::Literal::F32(v) => v.is_nan(),
++        crate::Literal::F16(v) => v.is_nan(),
+         _ => false,
+     };
+     if is_nan {
+@@ -1418,6 +1419,7 @@
+     let is_infinite = match literal {
+         crate::Literal::F64(v) => v.is_infinite(),
+         crate::Literal::F32(v) => v.is_infinite(),
++        crate::Literal::F16(v) => v.is_infinite(),
+         _ => false,
+     };
+     if is_infinite {

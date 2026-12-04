@@ -1,0 +1,117 @@
+//! 十张真实纹理加256B动态lateUniform；不借含对象表的Scene BG做全屏Resolve。
+use crate::canvas_wgpu::CanvasRenderError;
+use std::num::NonZeroU64;
+
+pub(super) struct TemporalAaProgram {
+    pub(super) layout: wgpu::BindGroupLayout,
+    pub(super) pipeline: wgpu::RenderPipeline,
+}
+pub(super) fn validate(limits: &wgpu::Limits) -> Result<(), CanvasRenderError> {
+    for (limit, required, available) in [
+        (
+            "max_sampled_textures_per_shader_stage",
+            10,
+            u64::from(limits.max_sampled_textures_per_shader_stage),
+        ),
+        (
+            "max_bindings_per_bind_group",
+            11,
+            u64::from(limits.max_bindings_per_bind_group),
+        ),
+        (
+            "max_uniform_buffer_binding_size",
+            256,
+            limits.max_uniform_buffer_binding_size,
+        ),
+        (
+            "max_dynamic_uniform_buffers_per_pipeline_layout",
+            1,
+            u64::from(limits.max_dynamic_uniform_buffers_per_pipeline_layout),
+        ),
+    ] {
+        if available < required {
+            return Err(CanvasRenderError::UnsupportedTemporalAa {
+                limit,
+                required,
+                available,
+            });
+        }
+    }
+    Ok(())
+}
+pub(super) fn source() -> String {
+    [
+        include_str!("input.wgsl"),
+        include_str!("sampling.wgsl"),
+        include_str!("sky.wgsl"),
+        include_str!("resolve.wgsl"),
+    ]
+    .concat()
+}
+pub(super) fn create(device: &wgpu::Device) -> TemporalAaProgram {
+    let mut entries: Vec<_> = (0..10)
+        .map(|binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture {
+                sample_type: if binding == 2 || binding == 7 {
+                    wgpu::TextureSampleType::Uint
+                } else {
+                    wgpu::TextureSampleType::Float { filterable: false }
+                },
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        })
+        .collect();
+    entries.push(wgpu::BindGroupLayoutEntry {
+        binding: 10,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Uniform,
+            has_dynamic_offset: true,
+            min_binding_size: NonZeroU64::new(256),
+        },
+        count: None,
+    });
+    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("Xor HDR temporal AA input layout"),
+        entries: &entries,
+    });
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("Xor HDR temporal AA pipeline layout"),
+        bind_group_layouts: &[Some(&layout)],
+        immediate_size: 0,
+    });
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("Xor HDR temporal AA shader"),
+        source: wgpu::ShaderSource::Wgsl(source().into()),
+    });
+    let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("Xor HDR temporal AA resolve"),
+        layout: Some(&pipeline_layout),
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: Some("vs_temporal_aa"),
+            compilation_options: Default::default(),
+            buffers: &[],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &shader,
+            entry_point: Some("fs_temporal_aa"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: wgpu::TextureFormat::Rgba16Float,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        primitive: Default::default(),
+        depth_stencil: None,
+        multisample: Default::default(),
+        multiview_mask: None,
+        cache: None,
+    });
+    TemporalAaProgram { layout, pipeline }
+}
