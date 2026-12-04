@@ -15,7 +15,8 @@ def index_page(config, commit):
     catalog = '<p><a href="./demos/catalog.html">全部示例、数据结构分类与完成进度 →</a></p>' if config["owner"] == "rcmg" else ''
     return f'''<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{escape(config["owner"])} · Rust 与 Web</title><link rel="stylesheet" href="./site.css"></head>
+<title>{escape(config["owner"])} · Rust 与 Web</title><link rel="stylesheet" href="./site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%233479df' d='M7 8h15l9 13-8 9zm35 0h15L41 30l-8-9zM23 34l8 9-9 13H7zm18 0 16 22H42l-9-13z'/%3E%3Cpath fill='%23d3eeff' d='m32 26 6 6-6 6-6-6z'/%3E%3C/svg%3E"></head>
 <body><header><nav><a class="brand" href="./">{escape(config["owner"])}</a><a href="#examples">在线示例</a><a href="#start">接入</a><a href="#coverage">能力目录</a><a href="./api/{config["api_crate"]}/index.html">API</a><a href="{repository}">GitHub</a></nav>
 <div class="hero"><p class="eyebrow">RUST / WEBASSEMBLY</p><h1>同一份核心，<br>在原生与网页中使用。</h1><p>从可运行示例开始，查看输入、结果和源码，再接入你的项目。</p><p class="build">{identity}</p></div></header>
 <main><section id="examples"><h2>交互演示</h2>{catalog}<article class="demo"><div><p class="eyebrow">真实 WASM 模块</p><h3>{escape(demo["title"])}</h3><p>{escape(demo["description"])}</p><a class="button" href="./demos/index.html">打开演示 →</a> <a href="{repository}/tree/{revision}/{escape(demo["directory"])}">示例源码</a></div><aside>数值与几何示例在本地执行 WASM。WebGPU 渲染示例另需设备支持；页面显示实际错误，静态构建不代表运行验收。</aside></article></section>

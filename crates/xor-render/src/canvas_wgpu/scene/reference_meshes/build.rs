@@ -119,7 +119,8 @@ impl ReferenceMeshes {
             let bounds = BoundsIndex3::build_with_options(
                 &bounds,
                 BvhBuildOptions {
-                    max_leaf_size: 4,
+                    // 每项已含16个原三角形；一组一叶，避免再次放大精筛工作量。
+                    max_leaf_size: 1,
                     strategy: BvhBuildStrategy::Median,
                 },
                 SpatialIndexLimits {

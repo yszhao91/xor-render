@@ -1,7 +1,7 @@
 {
   "source_state": "committed",
-  "source_commit": "7ba0d7e760a84e65fb6be4061991c3a955041e30",
-  "base_commit": "7ba0d7e760a84e65fb6be4061991c3a955041e30",
+  "source_commit": "b822328effa324259ffb52fd59917f68a059caae",
+  "base_commit": "b822328effa324259ffb52fd59917f68a059caae",
   "recipe": {
     "inputs": [
       {
@@ -262,7 +262,7 @@
       {
         "path": "scripts/oss_release/site_templates.py",
         "kind": "generator",
-        "sha256": "184af015e131021d3e03cf9df74d1d992c70e84f10e72ab1bbecac010c6d2297"
+        "sha256": "fb7adecafd4872804187bb1e4b6c56ac6b723648213b20206311750eeb7d376d"
       },
       {
         "path": "scripts/oss_release/toml_io.py",
@@ -293,7 +293,7 @@
       },
       "distribution": "git"
     },
-    "sha256": "8ac84b376120ac806660caf7cddb1c55f964c1acfa4d953ba365cbfc559b1922"
+    "sha256": "01c4b4af855b71b92f2a7f384b3cc27a02e959c523ed0ab6a50737d5cf2d493d"
   },
   "repository": "xor-render",
   "mode": "release",
@@ -12614,8 +12614,8 @@
     {
       "source": "crates/xor-render/examples/web_scene/index.html",
       "path": "crates/xor-render/examples/web_scene/index.html",
-      "source_sha256": "d55efce313c3a35cc5b73322df5bdb685a11c6e85f37ea4fd844c5aab5bc9d94",
-      "sha256": "d55efce313c3a35cc5b73322df5bdb685a11c6e85f37ea4fd844c5aab5bc9d94",
+      "source_sha256": "0024a68765e778a6aae69ca4d0e55102f66485ac8eddf2ab7d74ecb82546f58f",
+      "sha256": "0024a68765e778a6aae69ca4d0e55102f66485ac8eddf2ab7d74ecb82546f58f",
       "transformed": false
     },
     {
@@ -27818,8 +27818,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/reference_meshes/build.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/reference_meshes/build.rs",
-      "source_sha256": "87aca057d44206fcf4ed6188753b97ebfd9d5d9dbc047321b7acd22bcf00e9ef",
-      "sha256": "87aca057d44206fcf4ed6188753b97ebfd9d5d9dbc047321b7acd22bcf00e9ef",
+      "source_sha256": "03c2cb8c37484bea4ff2cfb8d6f85e7e534a58b148ab5f9a264ede8ff718b4ff",
+      "sha256": "03c2cb8c37484bea4ff2cfb8d6f85e7e534a58b148ab5f9a264ede8ff718b4ff",
       "transformed": false
     },
     {
@@ -43934,7 +43934,7 @@
     {
       "source": null,
       "path": "scripts/site_templates.py",
-      "sha256": "184af015e131021d3e03cf9df74d1d992c70e84f10e72ab1bbecac010c6d2297",
+      "sha256": "fb7adecafd4872804187bb1e4b6c56ac6b723648213b20206311750eeb7d376d",
       "transformed": true
     },
     {
