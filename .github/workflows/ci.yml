@@ -25,23 +25,22 @@ jobs:
       - name: Asset import without configured dependency identity
         run: |
           env -u XOR_ASSET_DEPENDENCY_LOCK XOR_TEST_EXPECT_DEPENDENCY_IDENTITY=not-configured cargo test --locked -p xor-asset --test cook_dependency_identity_contract
-      - name: Native contracts
-        run: |
-          export XOR_ASSET_DEPENDENCY_LOCK="$PWD/Cargo.lock"
-          export XOR_TEST_EXPECT_DEPENDENCY_IDENTITY=configured
-          cargo test --locked -p xor-render --features wgpu-backend --lib
-          cargo test --locked -p xor-render --features wgpu-backend --test shader_compiler_contract --example minimal_scene
-          cargo check --locked -p xor-render --features wgpu-backend --example prepare_model --example pbr_showcase
-          cargo clippy --locked -p xor-render --features wgpu-backend --example minimal_scene --example prepare_model --example pbr_showcase -- -D warnings
-          cargo test --locked -p xor-gpu --lib completion
-          cargo test --locked -p xor-xsl --lib shader_module::tests::wgsl_literals
-          cargo test --locked -p xor-asset --test cook_dependency_lock_contract --test cook_dependency_identity_contract
       - name: Web compile and explicit runtime
         run: |
           export XOR_ASSET_DEPENDENCY_LOCK="$PWD/Cargo.lock"
           export XOR_TEST_EXPECT_DEPENDENCY_IDENTITY=configured
           cargo check --locked -p xor-render --features web --example web_scene --target wasm32-unknown-unknown
           cargo clippy --locked -p xor-render --features web --example web_scene --target wasm32-unknown-unknown -- -D warnings
+      - name: Native contracts
+        run: |
+          export XOR_ASSET_DEPENDENCY_LOCK="$PWD/Cargo.lock"
+          export XOR_TEST_EXPECT_DEPENDENCY_IDENTITY=configured
+          cargo clippy --locked -p xor-render --features wgpu-backend --example minimal_scene --example prepare_model --example pbr_showcase -- -D warnings
+          cargo test --locked -p xor-render --features wgpu-backend --lib
+          cargo test --locked -p xor-render --features wgpu-backend --test shader_compiler_contract --example minimal_scene
+          cargo test --locked -p xor-gpu --lib completion
+          cargo test --locked -p xor-xsl --lib shader_module::tests::wgsl_literals
+          cargo test --locked -p xor-asset --test cook_dependency_lock_contract --test cook_dependency_identity_contract
       - name: Independent consumer actual PNG persistent reuse
         run: |
           cd examples/oss-asset-cook

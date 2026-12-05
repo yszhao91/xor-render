@@ -51,7 +51,7 @@ impl ComputeGraphLayout {
         if self.buffers.len() + self.textures.len() > 64
             || self.copies.len() + self.texture_copies.len() > 16
             || self.readback.is_some()
-                != !(self.copies.is_empty() && self.texture_copies.is_empty())
+                == (self.copies.is_empty() && self.texture_copies.is_empty())
         {
             return Err(invalid());
         }

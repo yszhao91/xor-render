@@ -20,11 +20,11 @@ impl ProgramBudget {
         let count = requested.count_ones().checked_mul(factor);
         if (prepared | requested) & !0b1111 != 0
             || prepared & requested != 0
-            || !prepared
+            || prepared
                 .count_ones()
                 .checked_mul(factor)
                 .and_then(|n| count.and_then(|c| n.checked_add(c)))
-                .is_some_and(|n| n <= 4 * factor)
+                .is_none_or(|n| n > 4 * factor)
         {
             return Err(CanvasRenderError::ProgramPreparationFailed {
                 stage: "required direct surface capacity",

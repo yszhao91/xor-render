@@ -18,7 +18,7 @@ impl ProgramBudget {
         // Legacy 的同槽两个环境模式须成对收费，数量来自原 Surface 有效掩码。
         if !prepared.is_multiple_of(factor)
             || !requested.is_multiple_of(factor)
-            || !prepared.checked_add(requested).is_some_and(|n| n <= limit)
+            || prepared.checked_add(requested).is_none_or(|n| n > limit)
         {
             return Err(CanvasRenderError::ProgramPreparationFailed {
                 stage: "required visible surface capacity",

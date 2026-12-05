@@ -53,7 +53,7 @@ impl CompiledProductionGraph {
                 .targets
                 .iter()
                 .all(|id| layout.textures.iter().any(|t| t.id == *id))
-            || layout.readback.is_some() != !layout.copied.is_empty()
+            || layout.readback.is_some() == layout.copied.is_empty()
         {
             return Err(invalid());
         }
