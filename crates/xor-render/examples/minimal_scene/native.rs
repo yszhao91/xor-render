@@ -1,12 +1,23 @@
 //! 原生附件回读适配；渲染主链与 Web 示例共享，只有文件输出属于宿主。
 use std::{fs::OpenOptions, io::Write, path::Path, sync::mpsc, time::Duration};
 
-pub(super) async fn run(path: &Path) -> Result<(), String> {
+pub(super) async fn run(path: &Path, studio: bool) -> Result<(), String> {
     const WIDTH: u32 = 640;
     const HEIGHT: u32 = 360;
     let context = super::host::context(super::host::instance(), None).await?;
     let mut demo =
         super::host::Demo::new(context.clone(), wgpu::TextureFormat::Rgba8UnormSrgb).await?;
+    if studio {
+        demo.configure(super::scene::SceneConfig::checked(
+            &[30.0, 20.0, 8.0, 0.25, 0.7, 0.65, 0.0, 1500.0, 45.0, 50.0],
+            "shaded",
+        )?)?;
+        demo.load_environment(include_bytes!("../web_scene/assets/studio_small_09_1k.hdr"))?;
+        println!(
+            "XOR_RENDER_XSL:{}",
+            demo.apply_xsl(super::host::DEFAULT_XSL)?
+        );
+    }
     let device = context.device();
     let texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("Xor public demo output"),
@@ -23,7 +34,22 @@ pub(super) async fn run(path: &Path) -> Result<(), String> {
         view_formats: &[],
     });
     let view = texture.create_view(&Default::default());
-    demo.draw(&view, WIDTH, HEIGHT).await?;
+    for _ in 0..64 {
+        demo.draw(&view, WIDTH, HEIGHT).await?;
+        device
+            .poll(wgpu::PollType::Wait {
+                submission_index: None,
+                timeout: Some(Duration::from_secs(30)),
+            })
+            .map_err(|error| error.to_string())?;
+        if demo.studio_ready() {
+            break;
+        }
+    }
+    if !demo.studio_ready() {
+        return Err("64次实际准备帧后HDR仍未Ready，拒绝输出未完成的演示".into());
+    }
+    println!("XOR_RENDER_DIAGNOSTICS:{}", demo.diagnostics_json()?);
     let bytes_per_row = WIDTH * 4; // 640 的 RGBA 行已满足 256 字节对齐。
     let buffer = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("Xor public demo readback"),

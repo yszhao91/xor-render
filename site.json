@@ -7,6 +7,7 @@
     "crates/xor-render/LICENSE-APACHE",
     "crates/xor-render/LICENSE-MIT",
     "crates/xor-render/THIRD_PARTY_NOTICES.md",
+    "crates/xor-render/examples/web_scene/assets/LICENSE-CC0.txt",
     "vendor/naga/LICENSE.APACHE",
     "vendor/naga/LICENSE.MIT",
     "vendor/naga_oil/LICENSE-APACHE",
@@ -18,8 +19,8 @@
   "demo": {
     "directory": "crates/xor-render/examples/web_scene",
     "binding": "web_scene",
-    "title": "WebGPU 场景",
-    "description": "同源渲染器、程序模型与材质；可重绘，真实设备能力不足会报错。"
+    "title": "HDR / XSL / PSO 实验室",
+    "description": "原HDR/IBL、PBR、Python XSL与生产程序诊断；能力不足明确报告，图像和性能另行验收。"
   },
   "capabilities": [
     {

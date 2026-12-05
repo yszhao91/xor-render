@@ -72,8 +72,22 @@ impl BrowserScene {
     /// 调用者须等待 render Promise 结束后再配置；无效值不会修改原场景。
     pub fn configure(&mut self, parameters: &[f32], display_style: &str) -> Result<(), JsValue> {
         let config = super::scene::SceneConfig::checked(parameters, display_style).map_err(js)?;
-        self.demo.configure(config);
-        Ok(())
+        self.demo.configure(config).map_err(js)
+    }
+
+    /// 只接收HDR原字节；复用原资产导入和Renderer目录，不在JS里处理辐射值。
+    pub fn load_environment(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
+        self.demo.load_environment(bytes).map_err(js)
+    }
+
+    /// Python XSL经原编译器产物进入真实表面/PSO链；错误保留上一作者程序。
+    pub fn apply_xsl(&mut self, source: &str) -> Result<String, JsValue> {
+        let receipt = self.demo.apply_xsl(source).map_err(js)?;
+        serde_json::to_string(&receipt).map_err(js)
+    }
+
+    pub fn diagnostics(&self) -> Result<String, JsValue> {
+        self.demo.diagnostics_json().map_err(js)
     }
 
     /// 返回本次实际申请的设备能力；不把适配器可选能力当成已启用功能。

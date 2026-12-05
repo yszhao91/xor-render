@@ -97,7 +97,7 @@ impl AsyncLoader {
             let _ = loader;
             let error = "浏览器不支持原生后台闭包加载，不在页面线程伪同步执行";
             handle.set_failed(error.to_owned());
-            return Err(xor_base::XorError::message(error));
+            Err(xor_base::XorError::message(error))
         }
         #[cfg(not(target_arch = "wasm32"))]
         {

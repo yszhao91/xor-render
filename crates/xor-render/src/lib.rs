@@ -1,6 +1,14 @@
 //! Xor 渲染模块的公共模块面。
 //!
 //! 具体类型重导出集中在 `exports`，本聚合文件只声明模块并装配公共 API。
+// 设备、帧参与者和资源复用原Arc身份；WASM只在原页面使用，不增加Send/Sync资格。
+#![cfg_attr(
+    target_arch = "wasm32",
+    allow(
+        clippy::arc_with_non_send_sync,
+        reason = "原GPU身份/寿命合同跨平台一致，Web不跨线程传递句柄"
+    )
+)]
 
 pub mod advanced_lighting;
 pub mod advanced_post_processing;

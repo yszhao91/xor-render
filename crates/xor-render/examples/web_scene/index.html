@@ -1,71 +1,45 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Xor Render · WebGPU 材质与灯光实验室</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%233479df' d='M7 8h15l9 13-8 9zm35 0h15L41 30l-8-9zM23 34l8 9-9 13H7zm18 0 16 22H42l-9-13z'/%3E%3Cpath fill='%23d3eeff' d='m32 26 6 6-6 6-6-6z'/%3E%3C/svg%3E">
-<style>
-:root{color-scheme:dark;font:15px/1.55 system-ui,sans-serif;background:#131820;color:#e8edf5}
-*{box-sizing:border-box}body{margin:0}main{max-width:1440px;margin:auto;padding:28px}
-h1{font-size:clamp(24px,4vw,36px);line-height:1.2;margin:8px 0 14px}h2{font-size:18px;margin:0 0 12px}
-p{margin:8px 0;color:#aebbd0}.eyebrow{color:#7fbcff;letter-spacing:.12em;font-size:12px;font-weight:700}
-.layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;margin-top:24px;align-items:start}
-.panel{background:#1b2330;border:1px solid #354255;border-radius:10px;padding:18px;min-width:0}
-fieldset{border:0;margin:0;padding:0;min-width:0}legend{font-size:13px;font-weight:650;color:#bccbe0;padding:0 0 8px}
-.group{border-bottom:1px solid #354255;padding:0 0 12px;margin:0 0 14px}.control{margin-bottom:8px}
-.control label{display:flex;justify-content:space-between;gap:12px;font-size:13px}output{color:#8dc4ff;font-variant-numeric:tabular-nums}
-input[type=range]{width:100%;margin:6px 0 0;accent-color:#76b7ff;cursor:pointer}
-select,button{font:inherit;border-radius:5px;border:1px solid #526580;color:inherit;background:#28364a;padding:8px 11px}
-select{width:100%;margin:6px 0 14px}button{cursor:pointer}button:hover{background:#364a65}button.primary{background:#1764af;border-color:#408bd4}
-button:disabled,fieldset:disabled{opacity:.55;cursor:wait}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #95caff;outline-offset:3px}
-.actions{display:flex;flex-wrap:wrap;gap:8px}.stage{overflow:hidden;background:#080d16;border:1px solid #354255;border-radius:9px}
-canvas{display:block;width:100%;height:auto;aspect-ratio:16/9}.caption{padding:12px 15px;font-size:13px;border-top:1px solid #354255}
-.status{white-space:pre-wrap;margin:12px 0;padding:13px;border-left:3px solid #7fbcff;background:#1b2330;overflow-wrap:anywhere}
-.status[data-state=error]{border-color:#ff9393;color:#ffd0d0}.status[data-state=edited]{border-color:#e2bc76}
-.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}.facts span{display:block;font-size:12px;color:#aebbd0}
-.facts strong{font-size:14px}details{margin-top:14px}summary{cursor:pointer;font-weight:600}pre{font:12px/1.6 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:0}
-.note{font-size:12px}.api{margin-top:20px}.api code{color:#9fcdff}a{color:#9fcdff}
-@media(max-width:800px){main{padding:16px}.layout{grid-template-columns:1fr}.viewer{grid-row:1}.facts{grid-template-columns:1fr 1fr}.panel{padding:14px}}
-</style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Xor Render · HDR / XSL / PSO 实验室</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath stroke='%2375beff' stroke-width='3' d='m3 3 10 10M3 13 13 3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./studio.css">
 </head>
-<body><main>
-<header><div class="eyebrow">XOR RENDER / WEBGPU</div>
-<h1>材质与灯光实验室</h1>
-<p>改变相机、粗糙度、金属度和太阳，观察同一程序场景的真实 GPU 输出。</p></header>
-<div class="layout">
-<form id="controls" class="panel" aria-label="场景参数">
-<h2>场景控制</h2>
-<fieldset id="settings" disabled>
+<body>
+<a class="skip" href="#scene">跳至真实渲染视口</a>
+<header><a class="brand" href="../">Xor Render</a><span>HDR / XSL / PSO 实验室</span><nav aria-label="项目导航"><a href="../api/xor_render/index.html">Rust API</a><a href="https://github.com/yszhao91/xor-render">源码与能力说明</a><a href="https://yszhao91.github.io/xor-ui/demos/">UI 实验室</a></nav></header>
+<div class="pipeline" aria-label="真实调用链">Python XSL → Naga / IR → 材质资产 → 按需 PSO → HDR / IBL → GPU 呈现</div>
+<main class="layout">
+<form id="controls" aria-label="场景参数">
+<h1>场景输入</h1><fieldset id="settings" disabled>
 <div id="parameter-groups"></div>
 <label for="display-style">显示模式</label>
 <select id="display-style"><option value="shaded">PBR 着色</option><option value="wireframe">网格线框</option><option value="shaded-edges">着色 + 三角边线</option></select>
-<div class="actions"><button class="primary" id="apply" type="submit">应用参数</button><button id="reset" type="reset">重置并绘制</button></div>
+<div class="actions"><button class="primary" id="apply" type="submit">应用参数</button><button id="reset" type="reset">重置参数</button></div>
 </fieldset>
-<p class="note">滑条调整后点击应用。线框显示原渲染网格边线。所有参数由 Rust 校验。</p>
+<p class="note">米制场景。线框是渲染网格三角边，不能用于判断CAD拓扑。参数重置保留XSL源码。</p>
 </form>
 <section class="viewer" aria-label="真实渲染视口">
-<div class="stage"><canvas id="scene" width="960" height="540" aria-label="立方体、球体及地面的 WebGPU 渲染视口">需要支持 Canvas 和 WebGPU 的浏览器。</canvas>
-<div class="caption">蓝色立方体 · 橙色球体 · 程序生成地面 / 960 × 540 物理像素</div></div>
-<p id="status" class="status" role="status" aria-live="polite">正在加载真实 WebAssembly 与 WebGPU…</p>
-<div class="actions"><button id="draw" disabled type="button">重新绘制 / 重试</button></div>
-<div class="facts"><div><strong>米 / m</strong><span>相机距离与场景长度</span></div><div><strong>勒克斯 / lx</strong><span>方向光照度</span></div><div><strong>按需绘制</strong><span>串行提交，复用同一设备</span></div></div>
-<details class="panel"><summary>坐标与设备能力</summary>
-<p class="note">相机始终看向 [0, 0.5, 0] m。方位角 0° 为 +Z，90° 为 +X；俯仰朝 +Y。太阳角度描述天空中的太阳，灯光沿反方向照向场景。照度沿原渲染器的 10 000 lx 标尺线性进入直接照明，曝光保持原场景配置。</p>
-<pre id="capabilities">等待设备创建…</pre></details>
-<details class="panel"><summary>当前实际提交的 JavaScript 调用</summary><pre id="call-code">等待首次提交…</pre></details>
+<div class="stage"><canvas id="scene" tabindex="0" width="960" height="540" aria-label="HDR照明下的立方体、球体、地面的真实WebGPU输出">需要Canvas和WebGPU。</canvas><div class="caption">真实 1K HDR / Poly Haven Studio Small 09 · ACES 输出 · 960 × 540 物理像素</div></div>
+<p id="status" role="status" aria-live="polite" data-state="busy">正在初始化真实渲染器…</p>
+<div class="actions"><button id="draw" disabled type="button">重绘 / 重试</button><a href="./assets/README.md">HDR 来源 / CC0</a></div>
+<dl class="metrics">
+<div><dt>环境状态</dt><dd id="ibl-state">未记录</dd></div><div><dt>本帧新增可选 PSO</dt><dd id="pso-created">未记录</dd></div><div><dt>可选 PSO / 预算</dt><dd id="pso-retained">未记录</dd></div><div><dt>基础 Visible / Direct PSO</dt><dd id="pso-required">未记录</dd></div><div><dt>实际提交帧</dt><dd id="gpu-frames">0</dd></div>
+</dl>
+<p class="note">这些计数来自生产Scene程序Owner；不包含驱动内部缓存、环境卷积等全部管线。相同程序和参数重绘时，可检查本帧新增是否为0。提交帧数不是FPS。</p>
+<details><summary>完整生产诊断 / 含 recorded 与能力限制</summary><pre id="production-diagnostics">等待真实帧…</pre></details>
+<details><summary>设备能力、坐标与单位</summary><pre id="capabilities">等待设备…</pre><p class="note">相机看向[0,0.5,0] m；0°为+Z，90°为+X。太阳照度按原Renderer的10 000 lx标尺归一化。WebGPU可用能力不等同原生wgpu全部特性。</p></details>
+<details><summary>当前参数的JavaScript接入代码</summary><pre id="call-code">等待首次提交…</pre></details>
 </section>
-</div>
-<section class="panel api">
-<h2>公开调用路径</h2>
-<p><code>create_scene(canvas) → BrowserScene.configure(parameters, style) → await render(width, height)</code></p>
-<p class="note">WASM 入口：examples/web_scene/browser.rs。配置、相机与场景共用 examples/minimal_scene/scene.rs；设备与帧提交共用 host.rs。</p>
-<pre>// Rust 宿主使用原生产渲染器；设备和 renderer 只创建一次。
-renderer.set_scene(&amp;snapshot); // CanvasSceneSnapshot 材质与方向灯
-renderer.set_display_style(CanvasDisplayStyle::Shaded);
-renderer.render_frame_async(&amp;mut frame, attachments, &amp;[request]).await?;
-context.submit_frame(frame.finish())?;</pre>
-<p class="note">需 HTTPS 或 localhost 与可用 WebGPU。成功状态表示帧已编码、提交并呈现，不代表 GPU 空闲、FPS 或完整画质验收；原生可选能力是否可用，以实际设备及各功能验收为准。</p>
-</section>
-</main><script type="module" src="./main.mjs"></script></body>
-</html>
+<aside class="shader" aria-label="XSL材质编辑">
+<h2>Python XSL</h2><p class="note">直接编辑同一生产编译器的作者源码。圆球和立方体共用程序，金属度/粗糙度各自保留。</p>
+<label for="xsl-source">studio.xsl</label><textarea id="xsl-source" spellcheck="false" autocomplete="off" aria-describedby="xsl-help" disabled></textarea>
+<button id="apply-xsl" class="primary" disabled type="button">编译并应用 XSL</button>
+<p id="xsl-help" class="note">候选语法/类型失败保留上次程序和画面。IR验证成功与GPU管线创建分别发生，以下收据仅代表前者。</p>
+<details><summary>最近一次 XSL 编译收据</summary><pre id="program-receipt">等待原编译器…</pre></details>
+<h2>本页验收边界</h2><p class="note">本页覆盖真实HDR导入/卷积、PBR参数、Python XSL表面程序、按需PSO和稳定复用。阴影、复杂模型、透明、后处理、全局光照、大场景和持续帧时须各自验收，不能由本页推定完成。</p>
+<a href="./README.md">运行方式与完整接入</a>
+</aside>
+</main><script type="module" src="./main.mjs"></script>
+</body></html>

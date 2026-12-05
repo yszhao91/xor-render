@@ -1,7 +1,10 @@
 use crate::shader::{ShaderModule, ShaderSource};
 use std::collections::HashMap;
 
-/// 中文说明：着色器编译缓存
+/// 历史CPU源码记录表，只按名称保留`ShaderModule`及创建时间。
+///
+/// 本类型不校验WGSL、不调用GPU、不持有PSO，也不属于生产材质编译缓存。
+/// 材质作者应使用`xor-xsl`/`xor-asset`产物，设备程序由`canvas_wgpu`唯一Owner准备。
 #[derive(Debug, Default)]
 pub struct ShaderCache {
     /// 缓存的着色器模块（key: 着色器名称）
@@ -13,7 +16,7 @@ impl ShaderCache {
         Self::default()
     }
 
-    /// 获取或编译着色器（返回编译时间戳）
+    /// 获取或登记源码，返回首次登记时间；历史方法名不表示发生了编译。
     pub fn get_or_compile(&mut self, source: ShaderSource) -> web_time::SystemTime {
         let name = source.name.clone();
         let module = self

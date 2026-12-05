@@ -8,6 +8,12 @@ Shared Rust scene contracts and a wgpu renderer for native and browser applicati
 
 ## Capabilities and ownership
 
+The independent repository is a multi-package rendering engine workspace. RCMG owns shared math/geometry/spatial algorithms; `xor-gpu` owns devices and shared submissions; `xor-xsl` owns the common IR/compiler; `xor-asset` owns import/Cook/Ready materials; `xor-job` owns CPU execution. Production scene pipelines, residency, passes and diagnostics currently live behind `xor-render`. The renderer does not depend on the UI or editor. Further extraction must follow real ownership and lifetime boundaries rather than create forwarding crates.
+
+The production PSO chain is author source → shared IR/artifact → material asset → device/layout contract → demand → budgeted candidate → GPU validation → publication → shared-frame consumption → retirement. Shader artifacts, in-device PSO reuse and driver pipeline caches are distinct. The historical `ShaderCache` only records CPU source entries; it does not compile or retain GPU pipelines. wgpu 29's native `PipelineCache` is implemented only for Vulkan, not browser WebGPU.
+
+The revised studio demo connects the original HDR importer, IBL, Python XSL, PBR and real Scene program diagnostics. Compile receipts, GPU submissions, image correctness and device performance remain separate acceptance steps. An example is evidence of its tested path, not a certification of the whole engine.
+
 | Entry | Responsibility | Scope limit |
 | --- | --- | --- |
 | `canvas` / `canvas_scene` | View requests, cameras, objects, lights, materials and scene contracts | A data field does not prove a GPU effect is implemented |
@@ -18,6 +24,8 @@ Shared Rust scene contracts and a wgpu renderer for native and browser applicati
 | `xor-xsl` / `xor-asset` | Shared material compilation and asset import/Cook ownership | Browser Fetch, workers and storage remain host integrations |
 
 ## Repository and native example
+
+Finite local acceptance on 2026-12-05: 1,852 library tests passed, with 491 existing ignored tests retained; three compiler contracts, six shared-scene contracts and five completion/cancellation contracts passed. Actual Chrome checks covered HDR/IBL readiness, XSL image changes and rejected-source preservation, nine parameter/style groups and 64 consecutive submissions after executing the copied JS. Warm optional Scene PSO creation was zero. Native Vulkan also rendered the shared input. Complex models/textures, shadows, sustained performance and full GPU/quality coverage remain open; independent CI/deployment results belong to their exact commits.
 
 Use Rust 1.94 or later and wgpu 29. The independent repository is a workspace: the renderer is in `crates/xor-render`, with its public infrastructure and controlled upstream patches beside it. RCMG dependencies use one pinned Git revision. Copying only the renderer subdirectory is not a distribution.
 

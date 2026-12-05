@@ -30,3 +30,4 @@ mod ldexp_hlsl;
 mod f16_finiteness;
 
 mod f16_overrides;
+mod wgsl_literals;

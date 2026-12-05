@@ -10,6 +10,14 @@ pub(in crate::canvas_wgpu::scene) struct CoatingPipelines {
     pub(super) visible: Option<SurfacePipelines>,
     pub(super) transparent: Option<TransparentPipelines>,
 }
+// 冷准备时只持有一个有限候选；Web句柄更大，不为此增加堆分配及发布时的解箱。
+#[cfg_attr(
+    target_arch = "wasm32",
+    allow(
+        clippy::large_enum_variant,
+        reason = "固定大小的冷候选，不在热路径数组中存储"
+    )
+)]
 pub(in crate::canvas_wgpu::scene) enum CoatingCandidate {
     Family(CoatingPipelines),
     Blend(TransparentPipelines),

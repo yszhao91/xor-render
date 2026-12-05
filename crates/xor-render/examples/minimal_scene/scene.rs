@@ -65,14 +65,12 @@ pub(super) fn request(width: u32, height: u32) -> RenderCanvasRequest {
 
 /// Web 演示的有限配置。相机绕 [0, 0.5, 0] 米旋转，角度为度；太阳照度为 lx。
 /// 字段只可通过 checked 构造，非法输入不改变上一帧的配置。
-#[cfg(any(target_arch = "wasm32", test))]
 #[derive(Debug, Clone, Copy)]
 pub(super) struct SceneConfig {
     values: [f32; 10],
     pub style: xor_render::canvas_scene::CanvasDisplayStyle,
 }
 
-#[cfg(any(target_arch = "wasm32", test))]
 impl SceneConfig {
     /// 顺序：相机 yaw/pitch/distance，立方体 roughness/metallic，球 roughness/metallic，
     /// 太阳 lux/azimuth/elevation。方位角 0 指向 +Z，90 指向 +X；高程角朝 +Y。

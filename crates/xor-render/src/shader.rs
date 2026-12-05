@@ -42,12 +42,12 @@ impl ShaderSource {
     }
 }
 
-/// 中文说明：着色器模块（编译后的着色器）
+/// 历史CPU源码记录；不是`wgpu::ShaderModule`，不证明语法有效或已经编译。
 #[derive(Debug)]
 pub struct ShaderModule {
     /// 着色器源码
     pub source: ShaderSource,
-    /// 编译时间戳
+    /// 首次创建记录的时间；历史字段名保留，不是编译性能或成功回执。
     pub compiled_at: web_time::SystemTime,
 }
 

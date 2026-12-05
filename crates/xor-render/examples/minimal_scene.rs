@@ -14,7 +14,11 @@ fn main() -> Result<(), String> {
     let output = std::env::args()
         .nth(1)
         .unwrap_or_else(|| "xor-scene.ppm".into());
-    pollster::block_on(native::run(std::path::Path::new(&output)))
+    let mode = std::env::args().nth(2);
+    if mode.as_deref().is_some_and(|value| value != "--studio") || std::env::args().len() > 3 {
+        return Err("用法：minimal_scene <新输出.ppm> [--studio]".into());
+    }
+    pollster::block_on(native::run(std::path::Path::new(&output), mode.is_some()))
 }
 
 // 浏览器入口是 web_scene cdylib；这个原生文件输出例子不访问浏览器虚构文件系统。

@@ -1,0 +1,21 @@
+{
+  "schema": "XOR_NAGA_WGSL_F32_LITERAL_V1",
+  "relation": "local_writer_fix_not_upstream_backport",
+  "normative": "https://www.w3.org/TR/2026/CRD-WGSL-20261126/#floating-point-literal",
+  "failure": "process/reviews/evidence/renderer-ui-capabilities-20261205/render-browser-r1/browser-check.json",
+  "owner": "原Naga WGSL Writer；仅最大有限f32写成精确十六进制，不改变IR位模式或验证准入",
+  "changed_sources": [
+    {
+      "path": "src/back/wgsl/writer.rs",
+      "before_sha256": "163974e929e12d63f575c9f7928239058e2917179d0d21068e58eeab568225b8",
+      "after_sha256": "4cbfcc0193befe249e50ea67901cb9c93d5f7a3bdc64ff41765ca227d95066af"
+    }
+  ],
+  "patch": {
+    "path": "xor-wgsl-f32-finite.patch",
+    "sha256": "6b68fcd9fd8ea73819422f73502c70026228da78c29b841fc2b567adcd3378b6"
+  },
+  "fingerprint": "xor-xsl的原compiler_fingerprint已包含该真实Writer源码，自动失效旧产物身份",
+  "validation": "±MAX写出再解析位模式合同、396项XSL回归通过；同Chrome实际WebGPU HDR/XSL九组参数、修改/保旧及复制接入后64连续提交通过。只证明该有限入口，不代表全域CTS或全部后端。",
+  "original_licenses_vcs_cargo_unchanged": true
+}

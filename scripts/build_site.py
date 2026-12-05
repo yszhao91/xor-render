@@ -12,7 +12,7 @@ from urllib.parse import quote
 from site_templates import index_page, stylesheet
 
 MAX_BYTES = 512 * 1024 * 1024
-STATIC_SUFFIXES = {".html", ".js", ".mjs", ".css", ".json", ".wasm", ".md", ".png", ".svg", ".woff", ".woff2", ".ttf", ".otf", ".txt", ".rs"}
+STATIC_SUFFIXES = {".html", ".js", ".mjs", ".css", ".json", ".wasm", ".md", ".png", ".svg", ".woff", ".woff2", ".ttf", ".otf", ".txt", ".rs", ".hdr", ".xsl", ".ts"}
 
 
 def relative_file(root, value):

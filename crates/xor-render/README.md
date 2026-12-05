@@ -10,6 +10,23 @@ Rust 场景渲染合同与 wgpu 实现。宿主提供作者场景、资产和输
 
 ## 能力目录与职责
 
+`xor-render` 是综合渲染引擎的公开门面与当前生产实现，独立仓库是多包 workspace；不能只用一个基本场景来判断整个系统，也不能把所有模块都当成成熟效果。引擎的专业程度取决于下面各Owner是否在同一真实链上工作。
+
+| 所属包 / 唯一Owner | 管理对象与边界 |
+| --- | --- |
+| RCMG | 共享数学、几何、空间组织与算法；渲染器直接消费原数据合同，不复制BVH/求交内核 |
+| `xor-gpu` | 设备、队列、共同帧、错误作用域、异步执行与失效身份 |
+| `xor-xsl` | Python XSL / 原生WGSL到统一IR、类型/资源反射、编译指纹与Shader产物；Rust/TS前端不因接口预留就算完成 |
+| `xor-asset` | 材质/纹理/模型/HDR导入、Cook、Ready程序与版本身份 |
+| `xor-job` | CPU任务执行，不由每个渲染功能另建线程池 |
+| `xor-render::canvas_wgpu` | 按场景需求准备真实PSO、预算与候选发布、资产驻留、场景Pass与输出 |
+| `xor-render::production` | 宿主配置、设备能力、资源与程序诊断；未知或未记录必须显式保留 |
+| `xor-ui` / 应用宿主 | 提供视口与编辑器交互；引擎不反向依赖UI或App |
+
+生产PSO链为：作者源码 → 统一IR/产物 → 材质资产 → 设备/布局合同 → 需求目录 → 预算内候选 → GPU校验 → 发布 → 共同帧消费 → 安全退役。Shader产物缓存、设备内PSO复用和驱动管线缓存属于不同阶段。历史`ShaderCache`仅是CPU源码记录，不是生产GPU编译缓存；wgpu 29的原生`PipelineCache`只在Vulkan实现，不可据此宣传WebGPU磁盘缓存。
+
+本轮公开演示接通原HDR导入、IBL、Python XSL、PBR与Scene程序诊断；它的目标是让这些Owner的衔接可以操作、观察与复验，而非另写一套演示渲染器。专业子系统后续拆包须基于实际API与寿命边界，不能靠复制代码或增加空壳crate完成。
+
 | 入口 | 责任 | 不能由模块名称推导的结论 |
 | --- | --- | --- |
 | `canvas` / `canvas_scene` | 视口请求、相机、物体、灯光、材质与场景数据合同 | 数据字段存在不证明所有 GPU 效果完成 |
@@ -24,6 +41,8 @@ Rust 场景渲染合同与 wgpu 实现。宿主提供作者场景、资产和输
 2026-12-04显式设备失效回归6项通过（Intel UHD与RTX 3070 Laptop / Vulkan）：Scene四项、Compute一项及[Fullscreen一项](src/canvas_wgpu/compute/gpu_tests/fullscreen/async_loss.rs)，检查候选拒绝、原资源保留、预算退款与错误优先级。这些是受控故障合同，真实新设备恢复、图像质量和性能仍分别验收；默认忽略的GPU测试须显式执行才计结果。
 
 ## 安装、依赖与目录
+
+2026-12-05本地有限验证：库1852项通过、491项原ignored保留；新编译器3合同、同源场景6合同及GPU完成/取消5合同通过。实际Chrome验证HDR/IBL就绪、XSL改图/非法源保旧、九组原参数/模式及复制JS后64连续提交，稳定帧可选PSO新增0。原生Vulkan也有同源出图。它们不是完整GPU测试全集、复杂模型/纹理、阴影、持续帧率或画质认证；独立CI与部署以对应Git提交为准。
 
 需要 Rust 1.94 或以上、wgpu 29。独立仓库是 workspace：Renderer 仍在 `crates/xor-render`，公共基础库和受控依赖集中在同一仓库，RCMG 从固定 Git revision 引用。不要只复制 Renderer 子目录。
 

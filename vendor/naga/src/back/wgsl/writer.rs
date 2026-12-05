@@ -1358,6 +1358,12 @@ impl<W: Write> Writer<W> {
         match expressions[expr] {
             Expression::Literal(literal) => match literal {
                 crate::Literal::F16(value) => write!(self.out, "{value}h")?,
+                // 最大有限f32的最短十进制文本会略超数学范围，Tint会拒绝；
+                // 用精确十六进制保留原位模式，不降低阈值或放松验证。
+                crate::Literal::F32(value) if value.abs() == f32::MAX => {
+                    let sign = if value.is_sign_negative() { "-" } else { "" };
+                    write!(self.out, "{sign}0x1.fffffep+127f")?;
+                }
                 crate::Literal::F32(value) => write!(self.out, "{value}f")?,
                 crate::Literal::U32(value) => write!(self.out, "{value}u")?,
                 crate::Literal::I32(value) => {

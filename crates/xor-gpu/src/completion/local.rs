@@ -7,11 +7,7 @@ pub(super) fn pair(
     impl FnOnce() + Send + 'static,
     impl Future<Output = ()> + 'static,
 ) {
-    let (sender, receiver) = futures_channel::oneshot::channel::<()>();
-    let signal = move || {
-        // 只有原wgpu真正调用完成回调时发送；未提交Drop只关闭通道。
-        let _ = sender.send(());
-    };
+    let (signal, receiver) = notification();
     let completion = async move {
         if receiver.await.is_ok() {
             callback();
@@ -19,4 +15,18 @@ pub(super) fn pair(
         // 取消只析构原closure；其中的上传取消守卫仍执行其原Drop合同。
     };
     (signal, completion)
+}
+
+/// 相同的一次性信号供回调适配与异步等待复用；取消不能伪装成完成。
+pub(super) fn notification() -> (
+    impl FnOnce() + Send + 'static,
+    futures_channel::oneshot::Receiver<()>,
+) {
+    let (sender, receiver) = futures_channel::oneshot::channel();
+    (
+        move || {
+            let _ = sender.send(());
+        },
+        receiver,
+    )
 }

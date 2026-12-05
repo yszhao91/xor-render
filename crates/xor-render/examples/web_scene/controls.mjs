@@ -24,13 +24,26 @@ export function valuesFrom(read) {
   }));
 }
 
-export function callSnippet(values, style) {
+export function callSnippet(values, style, xsl) {
   return `import init, { create_scene } from './pkg/web_scene.js';
 await init();
 const scene = await create_scene(document.querySelector('canvas'));
+// 初始化一次：Fetch只取原字节，HDR解码/IBL与XSL编译仍归原Rust Owner。
+const response = await fetch('./assets/studio_small_09_1k.hdr');
+if (!response.ok) throw new Error('HDR HTTP ' + response.status);
+scene.load_environment(new Uint8Array(await response.arrayBuffer()));
+scene.apply_xsl(${JSON.stringify(xsl)}); // 此次成功提交所用源码，非未应用的编辑文本
 // yaw°, pitch°, distance(m), cube roughness/metallic,
 // sphere roughness/metallic, sun lux/azimuth°/elevation°
 scene.configure(new Float32Array(${JSON.stringify(Array.from(values))}), ${JSON.stringify(style)});
 console.log(scene.capabilities());
-await scene.render(960, 540); // 等待本帧结束再更新、绘制下一帧`;
+for (let warm = 0; warm < 64; warm++) {
+  await scene.render(960, 540); // 串行等待，复用同一设备和Renderer
+  if (JSON.parse(scene.diagnostics()).studio_ready) break;
+  // 提交不等于GPU完成。让出真实动画帧，使完成回调和原上传槽退休得以推进。
+  await new Promise(resolve => requestAnimationFrame(resolve));
+}
+const diagnostics = JSON.parse(scene.diagnostics());
+if (!diagnostics.studio_ready) throw new Error('HDR/IBL尚未就绪');
+console.log(diagnostics); // 读取真实Ready和PSO计数`;
 }

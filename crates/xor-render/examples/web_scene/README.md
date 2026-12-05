@@ -2,7 +2,21 @@
 
 本页把与原生 [minimal_scene](../minimal_scene/README.md)相同的程序立方体、球体、地面和灯光交给原 `WgpuCanvasRenderer`。Renderer 与资源持久保留，重绘不重复创建设备。不是另一套清屏专用 Web renderer，也不回退 WebGL。
 
-这是有限基础场景入口；全库能力、浏览器颜色/画质、连续帧率和设备恢复仍需分别验收。
+本轮实验室接通 **真实HDR → 原IBL卷积、Python XSL → 原材质程序 → Scene PSO → 画面**。页面可编辑XSL，语法错误保留上次程序；查看完整生产诊断、PSO预算/本帧创建数和真实提交帧数。随例HDR来自Poly Haven，保留高动态范围原字节，见[来源、哈希与CC0](assets/README.md)。
+
+这是有限集成入口；全库能力、浏览器颜色/画质、连续帧率和设备恢复仍需分别验收。本轮候选在最终回执之前不视为新的公开版本已部署。
+
+## 如何观察特点
+
+1. 首次进入自动导入HDR并等待原IBL就绪，实际卷积可能跨多个提交帧。操作数与帧数分开显示。
+2. 选择不同粗糙度、金属度与相机角度，观察反射；光源照度用lx，空间长度用m。
+3. 编辑`studio.xsl`中的条纹频率或颜色，编译并应用；编译收据来自原XSL Owner，实际GPU准备另见Scene程序诊断。
+4. 相同输入再次应用/重绘，检查本帧新增PSO为0和累计准备数稳定。该计数不包含全部基础/环境管线，也不是显卡驱动缓存命中率。
+5. 故意写坏XSL，确认候选被拒绝、原画面保留；修正后可继续。合法输入的GPU错误必须修复，不能用候选拒绝掩盖。
+
+`await render()`表示本次编码/提交/呈现流程结束，不表示GPU已完成。持续绘制按真实`requestAnimationFrame`节奏推进；连续离屏提交遇到原8帧上传背压时，本例宿主等待同一`GpuContext`此前提交工作的完成通知，再重试一次。它不保留未提交帧，不扩大额度，不在每帧强制等待，也不吞掉其它错误。低层调用者若保留未提交帧，仍须自行提交或丢弃，不能用等待GPU解决未提交资源占用。
+
+在原生以同一作者输入出图：`cargo run -p xor-render --features wgpu-backend --example minimal_scene -- output.ppm --studio`。文件必须尚不存在；原默认无`--studio`的最小场景仍可独立运行。原生与网页共用`StudioInputs`、HDR导入、XSL、材质与Renderer，不复制渲染内核。
 
 ## 构建和运行
 
@@ -105,6 +119,6 @@ node scripts/oss_release/browser_check.mjs --serve --only renderer --port 8798 -
 
 ## GitHub Pages
 
-计划在线入口为 [yszhao91.github.io/xor-render/](https://yszhao91.github.io/xor-render/)，本场景发布在站点 `demos/`。独立仓库先生成真实 `pkg`，执行 `cargo doc --no-deps -p xor-render --features wgpu-backend`，再运行 `python scripts/build_site.py --output _site` 与 `python -m http.server 8080 --directory _site`。组装不运行 Cargo，要求实际 `target/doc/xor_render/index.html`，输出目录必须尚不存在。
+公开入口为[yszhao91.github.io/xor-render/](https://yszhao91.github.io/xor-render/)，演示位于`demos/`。2026-12-04已完成旧有限场景的部署与浏览器验证；本轮HDR/XSL/PSO升级须另查对应提交的制品和运行回执。独立仓库先生成真实`pkg`，执行`cargo doc --no-deps -p xor-render --features wgpu-backend`，再用`python scripts/build_site.py --output _site`组装。组装不运行Cargo，要求真实Rustdoc，输出目录必须尚不存在。
 
-默认分支 `.github/workflows/pages.yml` 构建成功后部署，PR 只构建；Settings → Pages → Source 选择 GitHub Actions。共用站点工具的 32 项测试已通过，认证与公网部署尚未完成。构建、上传和浏览器实际显示分别核验，不能预先宣称上线或全部 WebGPU 能力通过。
+默认分支`.github/workflows/pages.yml`成功后部署，PR只构建；Pages Source使用GitHub Actions。构建、上传和浏览器实际显示分别核验；历史公开部署不能证明本轮新材质已在WebGPU通过，更不能推定全库能力完成。

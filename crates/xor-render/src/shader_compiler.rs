@@ -1,17 +1,18 @@
-/// Shader 编译器
-///
-/// 提供 WGSL shader 编译、验证和优化功能
+//! 历史源码入口的最小适配；全部WGSL语言验证与产物归xor-xsl唯一Owner。
+//! 本层不创建GPU Shader/PSO，不实现第二个解析器或优化器。
 use crate::shader::{ShaderModule, ShaderSource, ShaderStage};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use xor_base::{XorError, XorResult};
+use xor_xsl::shader_module::{CompiledShaderModule, ShaderModuleStage, compile_shader_module};
 
 /// Shader 编译选项
 #[derive(Debug, Clone)]
 pub struct ShaderCompileOptions {
-    /// 是否启用优化
+    /// 历史意图字段；此入口不控制设备优化，实际产物合同见编译收据/警告。
     pub optimize: bool,
-    /// 是否生成调试信息
+    /// 历史意图字段；此入口不生成设备调试二进制。
     pub debug_info: bool,
     /// 预处理器定义
     pub defines: HashMap<String, String>,
@@ -33,8 +34,10 @@ impl Default for ShaderCompileOptions {
 /// Shader 编译结果
 #[derive(Debug)]
 pub struct ShaderCompileResult {
-    /// 编译后的模块
+    /// 历史CPU源码记录；真正语言产物为`program`。
     pub module: ShaderModule,
+    /// 原XSL Owner验证并反射的不可变IR产物；GPU能力和PSO仍由设备Owner核验。
+    pub program: Arc<CompiledShaderModule>,
     /// 编译警告
     pub warnings: Vec<String>,
     /// 依赖的文件列表
@@ -58,7 +61,7 @@ pub struct CompilerStats {
     pub success_count: usize,
     /// 失败次数
     pub error_count: usize,
-    /// 缓存命中次数
+    /// 本适配不持有第二份产物缓存，因此此项保持0；生产复用由原Owner诊断。
     pub cache_hits: usize,
 }
 
@@ -86,8 +89,14 @@ impl ShaderCompiler {
         // 预处理：处理 defines
         let processed_source = self.preprocess(&source)?;
 
-        // 验证 shader 语法
-        self.validate(&processed_source)?;
+        // 语法/类型/阶段由同一权威核校验；不再使用contains假装编译成功。
+        let program = match self.validate(&processed_source) {
+            Ok(program) => program,
+            Err(error) => {
+                self.stats.error_count += 1;
+                return Err(error);
+            }
+        };
 
         // 创建编译后的模块
         let module = ShaderModule::new(processed_source);
@@ -96,7 +105,10 @@ impl ShaderCompiler {
 
         Ok(ShaderCompileResult {
             module,
-            warnings: Vec::new(),
+            program,
+            warnings: vec![
+                "此入口只准备语言IR；optimize/debug_info不控制GPU驱动，PSO由生产Owner创建".into(),
+            ],
             dependencies: Vec::new(),
         })
     }
@@ -118,13 +130,26 @@ impl ShaderCompiler {
 
     /// 预处理 shader 源码
     fn preprocess(&self, source: &ShaderSource) -> XorResult<ShaderSource> {
-        let mut processed = source.source.clone();
-
-        // 处理 defines
-        for (key, value) in &self.options.defines {
-            let pattern = format!("${{{}}}", key);
-            processed = processed.replace(&pattern, value);
+        let mut processed = String::with_capacity(source.source.len());
+        let mut rest = source.source.as_str();
+        // 单次扫描、字面替换；不让HashMap遍历顺序决定递归宏展开与产物身份。
+        while let Some((prefix, suffix)) = rest.split_once("${") {
+            processed.push_str(prefix);
+            let Some((key, tail)) = suffix.split_once('}') else {
+                processed.push_str("${");
+                rest = suffix;
+                break;
+            };
+            if let Some(value) = self.options.defines.get(key) {
+                processed.push_str(value);
+            } else {
+                processed.push_str("${");
+                processed.push_str(key);
+                processed.push('}');
+            }
+            rest = tail;
         }
+        processed.push_str(rest);
 
         Ok(ShaderSource {
             name: source.name.clone(),
@@ -133,39 +158,29 @@ impl ShaderCompiler {
         })
     }
 
-    /// 验证 shader 语法
-    fn validate(&self, source: &ShaderSource) -> XorResult<()> {
-        // 基础语法检查
-        if source.source.is_empty() {
-            return Err(XorError::message("Shader source is empty"));
+    /// 校验通用Module，不套Surface专用政策；以反射判断真实作者入口阶段。
+    fn validate(&self, source: &ShaderSource) -> XorResult<Arc<CompiledShaderModule>> {
+        if !self.options.include_paths.is_empty() {
+            return Err(XorError::message(
+                "该历史入口不解析include；请使用xor-xsl的ShaderLibrary接口",
+            ));
         }
-
-        // 检查必需的入口点
-        match source.stage {
-            ShaderStage::Vertex => {
-                if !source.source.contains("@vertex") {
-                    return Err(XorError::message(
-                        "Vertex shader missing @vertex entry point",
-                    ));
-                }
-            }
-            ShaderStage::Fragment => {
-                if !source.source.contains("@fragment") {
-                    return Err(XorError::message(
-                        "Fragment shader missing @fragment entry point",
-                    ));
-                }
-            }
-            ShaderStage::Compute => {
-                if !source.source.contains("@compute") {
-                    return Err(XorError::message(
-                        "Compute shader missing @compute entry point",
-                    ));
-                }
-            }
+        let program = compile_shader_module(&source.source, &source.name, &Default::default())
+            .map_err(|error| XorError::message(error.to_string()))?;
+        let stage = match source.stage {
+            ShaderStage::Vertex => ShaderModuleStage::Vertex,
+            ShaderStage::Fragment => ShaderModuleStage::Fragment,
+            ShaderStage::Compute => ShaderModuleStage::Compute,
+        };
+        if !program
+            .reflection()
+            .entries
+            .iter()
+            .any(|entry| entry.stage == stage)
+        {
+            return Err(XorError::message(format!("模块没有真实的{stage:?}入口")));
         }
-
-        Ok(())
+        Ok(program)
     }
 
     /// 获取编译统计

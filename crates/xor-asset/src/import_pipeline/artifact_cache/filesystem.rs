@@ -94,6 +94,7 @@ impl WriterLock {
             }
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
                 // 只处理一次发布竞争，不抢旧锁、不循环；新/旧客户端均经原marker准入。
+                #[cfg(not(target_arch = "wasm32"))]
                 drop(file);
                 check_path(path)?;
                 if !std::fs::symlink_metadata(path).map_err(fail)?.is_file() {
@@ -168,6 +169,7 @@ pub(super) fn replace(path: &Path, bytes: &[u8]) -> XorResult<()> {
         .open(&temp)
         .map_err(fail)?;
     let result = file.write_all(bytes).and_then(|_| file.sync_all());
+    #[cfg(not(target_arch = "wasm32"))]
     drop(file);
     let result = result.and_then(|_| std::fs::rename(&temp, path));
     if let Err(e) = result {

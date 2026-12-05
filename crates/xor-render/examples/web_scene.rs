@@ -9,4 +9,4 @@ mod host;
 #[path = "minimal_scene/scene.rs"]
 mod scene;
 #[cfg(target_arch = "wasm32")]
-pub use browser::{create_scene, BrowserScene};
+pub use browser::{BrowserScene, create_scene};

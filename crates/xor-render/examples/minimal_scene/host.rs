@@ -6,6 +6,10 @@ use xor_render::{
     canvas_wgpu::{WgpuCanvasAttachments, WgpuCanvasRenderer},
     production::ProductionRendererConfig,
 };
+#[path = "../web_scene/studio.rs"]
+mod studio;
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) use studio::DEFAULT_XSL;
 
 pub(super) fn instance() -> GpuInstance {
     GpuInstance::new(wgpu::InstanceDescriptor {
@@ -58,8 +62,10 @@ pub(super) struct Demo {
     pub context: Arc<GpuContext>,
     renderer: WgpuCanvasRenderer,
     format: wgpu::TextureFormat,
-    #[cfg(target_arch = "wasm32")]
     config: Option<super::scene::SceneConfig>,
+    inputs: studio::StudioInputs,
+    #[cfg(target_arch = "wasm32")]
+    queue_waits: u64,
 }
 
 impl Demo {
@@ -81,17 +87,60 @@ impl Demo {
             context,
             renderer,
             format,
-            #[cfg(target_arch = "wasm32")]
             config: None,
+            inputs: Default::default(),
+            #[cfg(target_arch = "wasm32")]
+            queue_waits: 0,
         })
     }
 
     /// Web 参数更新复用已有设备、renderer 和几何缓存；相机改变只写入下一帧请求。
-    #[cfg(target_arch = "wasm32")]
-    pub fn configure(&mut self, config: super::scene::SceneConfig) {
-        self.renderer.set_scene(&config.scene());
-        self.renderer.set_display_style(config.style);
-        self.config = Some(config);
+    pub fn configure(&mut self, config: super::scene::SceneConfig) -> Result<(), String> {
+        self.publish(self.inputs.clone(), Some(config))
+    }
+
+    pub fn apply_xsl(&mut self, source: &str) -> Result<serde_json::Value, String> {
+        let mut candidate = self.inputs.clone();
+        let receipt = candidate.apply_xsl(source)?;
+        self.publish(candidate, self.config)?;
+        Ok(receipt)
+    }
+
+    pub fn load_environment(&mut self, bytes: &[u8]) -> Result<(), String> {
+        let mut candidate = self.inputs.clone();
+        candidate.load_environment(bytes)?;
+        self.publish(candidate, self.config)
+    }
+
+    pub fn studio_ready(&self) -> bool {
+        self.inputs.assets.environments.is_empty() || self.renderer.diagnostics().environment.ready
+    }
+
+    /// 生产诊断保留recorded/Unavailable；不把未知、API墙钟或逻辑容量叫GPU帧时/VRAM。
+    pub fn diagnostics_json(&self) -> Result<String, String> {
+        #[cfg(target_arch = "wasm32")]
+        let queue_waits = self.queue_waits;
+        #[cfg(not(target_arch = "wasm32"))]
+        let queue_waits = 0_u64;
+        serde_json::to_string(&serde_json::json!({"schema":"xor-render-public-demo/1",
+            "studio_ready":self.studio_ready(), "host_queue_waits":queue_waits, "frame":self.renderer.diagnostics()}))
+        .map_err(|error| error.to_string())
+    }
+
+    fn publish(
+        &mut self,
+        mut inputs: studio::StudioInputs,
+        config: Option<super::scene::SceneConfig>,
+    ) -> Result<(), String> {
+        let mut scene = config.map_or_else(super::scene::scene, |config| config.scene());
+        inputs.bind(&mut scene)?;
+        self.renderer.set_assets(&inputs.assets);
+        self.renderer.set_scene(&scene);
+        self.renderer
+            .set_display_style(config.map_or(CanvasDisplayStyle::Shaded, |config| config.style));
+        self.inputs = inputs;
+        self.config = config;
+        Ok(())
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -112,13 +161,43 @@ impl Demo {
         height: u32,
         finish: impl FnOnce(&mut xor_gpu::GpuFrameEncoder) -> Result<T, String>,
     ) -> Result<T, String> {
-        #[cfg(not(target_arch = "wasm32"))]
-        let request = super::scene::request(width, height);
-        #[cfg(target_arch = "wasm32")]
         let request = self.config.map_or_else(
             || super::scene::request(width, height),
             |config| config.request(width, height),
         );
+        let requests = [request];
+        let candidate = self.encode_frame(target, width, height, &requests).await;
+        #[cfg(target_arch = "wasm32")]
+        let candidate = match candidate {
+            Err(xor_render::canvas_wgpu::CanvasRenderError::UploadFrameLimitExceeded {
+                ..
+            }) => {
+                // 本宿主不保留未提交帧：成功必提交，错误/取消整帧Drop。
+                // 只处理真实已提交工作造成的背压；其它错误原样返回，也不扩大8帧额度。
+                self.context
+                    .wait_for_submitted_work()
+                    .await
+                    .map_err(|e| e.to_string())?;
+                self.queue_waits = self.queue_waits.saturating_add(1);
+                self.encode_frame(target, width, height, &requests).await
+            }
+            other => other,
+        };
+        let mut frame = candidate.map_err(|error| error.to_string())?;
+        let output = finish(&mut frame)?;
+        self.context
+            .submit_frame(frame.finish())
+            .map_err(|error| error.to_string())?;
+        Ok(output)
+    }
+
+    async fn encode_frame(
+        &mut self,
+        target: &wgpu::TextureView,
+        width: u32,
+        height: u32,
+        requests: &[xor_render::canvas::RenderCanvasRequest],
+    ) -> Result<xor_gpu::GpuFrameEncoder, xor_render::canvas_wgpu::CanvasRenderError> {
         let mut frame = self
             .context
             .create_frame_encoder(Some("Xor public demo frame"));
@@ -133,15 +212,9 @@ impl Demo {
                     height,
                     sample_count: 1,
                 },
-                &[request],
+                requests,
             )
-            .await
-            .map_err(|error| error.to_string())?;
-        let output = finish(&mut frame)?;
-        // 错误或取消路径整帧自动丢弃，不会提交部分候选。
-        self.context
-            .submit_frame(frame.finish())
-            .map_err(|error| error.to_string())?;
-        Ok(output)
+            .await?;
+        Ok(frame)
     }
 }

@@ -44,6 +44,8 @@ impl ImportMetadataStore {
             .open(&temp)
             .map_err(|e| XorError::message(format!("创建导入元数据临时文件失败: {e}")))?;
         let written = file.write_all(&bytes).and_then(|()| file.sync_all());
+        // 原生必须先关闭句柄再替换；wasm标准库没有可析构的文件句柄。
+        #[cfg(not(target_arch = "wasm32"))]
         drop(file);
         let result = written.and_then(|()| std::fs::rename(&temp, &self.path));
         if let Err(error) = result {

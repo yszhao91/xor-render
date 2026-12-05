@@ -5,8 +5,12 @@
 
 #[cfg(any(target_arch = "wasm32", test))]
 mod local;
+#[cfg(any(target_arch = "wasm32", test))]
+mod submitted_work;
 #[cfg(test)]
 mod tests;
+#[cfg(target_arch = "wasm32")]
+pub use submitted_work::GpuWorkCompletionError;
 
 /// 在当前队列此前提交的工作完成后执行回调；保持wgpu原生轮询/设备丢失语义。
 ///

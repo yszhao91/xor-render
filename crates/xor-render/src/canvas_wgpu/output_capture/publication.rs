@@ -80,6 +80,7 @@ impl CanvasCapturedFrame {
         let mut metadata = new_file(&temp.path.join("frame.json"))?;
         self.write_metadata(&mut metadata)?;
         metadata.sync_all()?;
+        #[cfg(not(target_arch = "wasm32"))]
         drop(metadata);
         // create_dir是跨平台的独占声明；存在的目录（包括竞争创建）绝不替换。
         std::fs::create_dir(&final_path)?;

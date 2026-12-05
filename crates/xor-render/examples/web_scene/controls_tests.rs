@@ -1,5 +1,5 @@
 //! 公开 Web 配置的独立合同；无 GPU，原生 example 测试可直接执行。
-use super::{request, scene, SceneConfig};
+use super::{SceneConfig, request, scene};
 use xor_render::canvas::RenderCanvasProfile;
 use xor_render::canvas_scene::CanvasDisplayStyle;
 

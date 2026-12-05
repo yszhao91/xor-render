@@ -42,7 +42,7 @@ fn test_compile_empty_shader() {
 
     let result = compiler.compile(source);
     assert!(result.is_err());
-    assert_eq!(compiler.stats().error_count, 0); // 验证失败不计入 error_count
+    assert_eq!(compiler.stats().error_count, 1);
 }
 
 #[test]
@@ -69,7 +69,7 @@ fn test_preprocess_defines() {
 
     let source = ShaderSource::new(
         "test",
-        "@vertex fn main() { let count = ${MAX_LIGHTS}; }",
+        "@vertex fn main() -> @builtin(position) vec4<f32> { let count = ${MAX_LIGHTS}; return vec4<f32>(0.0); }",
         ShaderStage::Vertex,
     );
 
@@ -97,6 +97,7 @@ fn test_compiler_stats() {
 
     assert_eq!(compiler.stats().compile_count, 2);
     assert_eq!(compiler.stats().success_count, 1);
+    assert_eq!(compiler.stats().error_count, 1);
 }
 
 #[test]
