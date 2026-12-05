@@ -1,7 +1,7 @@
 {
   "source_state": "committed",
-  "source_commit": "78c841e69f370206b0bb5f469d7ccf613a410e30",
-  "base_commit": "78c841e69f370206b0bb5f469d7ccf613a410e30",
+  "source_commit": "0eff0416dae3c8dd77cb1068da289555bd58f3bd",
+  "base_commit": "0eff0416dae3c8dd77cb1068da289555bd58f3bd",
   "recipe": {
     "inputs": [
       {
@@ -9158,8 +9158,8 @@
     {
       "source": "crates/xor-asset/src/importers/model_importer/scene.rs",
       "path": "crates/xor-asset/src/importers/model_importer/scene.rs",
-      "source_sha256": "2ac3133ebe2e31868618e8102ba641c6d2ca47d4c44afa8bd23f7e22ca571f36",
-      "sha256": "2ac3133ebe2e31868618e8102ba641c6d2ca47d4c44afa8bd23f7e22ca571f36",
+      "source_sha256": "5b3098ee09d39fcb663440171aeca7fa628c6d1a655ebc38e5ea164be0cf8a75",
+      "sha256": "5b3098ee09d39fcb663440171aeca7fa628c6d1a655ebc38e5ea164be0cf8a75",
       "transformed": false
     },
     {

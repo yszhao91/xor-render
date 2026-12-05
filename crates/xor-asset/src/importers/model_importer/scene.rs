@@ -73,8 +73,7 @@ pub(super) fn select(
             return Err(XorError::message("选中场景节点cycle或多父重复"));
         }
         let raw = &json["nodes"][node.index()];
-        if (!settings.dynamic && node.skin().is_some())
-            || (!settings.dynamic && raw.get("weights").is_some())
+        if !settings.dynamic && (node.skin().is_some() || raw.get("weights").is_some())
             || raw["extensions"].as_object().is_some_and(|v| !v.is_empty())
         {
             return Err(XorError::message("StaticUv0不支持选中节点skin/morph/扩展"));
