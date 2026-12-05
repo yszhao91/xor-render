@@ -1,7 +1,7 @@
 {
   "source_state": "committed",
-  "source_commit": "78fe08911088b13a1d4bda9af68a42b519de6f75",
-  "base_commit": "78fe08911088b13a1d4bda9af68a42b519de6f75",
+  "source_commit": "8804aacb665ea1a2d00a27e755a466edf9c004ff",
+  "base_commit": "8804aacb665ea1a2d00a27e755a466edf9c004ff",
   "recipe": {
     "inputs": [
       {
@@ -24383,8 +24383,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/lighting/tests.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/lighting/tests.rs",
-      "source_sha256": "10e93aaa01734d146cc4ad3c1caed5a34ac7da33b9bd49a66cabecb91a68c25e",
-      "sha256": "10e93aaa01734d146cc4ad3c1caed5a34ac7da33b9bd49a66cabecb91a68c25e",
+      "source_sha256": "0cb413d8c2a5d82321864abc34f78abadff554b46ac204a8fa8505860ef8b0df",
+      "sha256": "0cb413d8c2a5d82321864abc34f78abadff554b46ac204a8fa8505860ef8b0df",
       "transformed": false
     },
     {

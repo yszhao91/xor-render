@@ -75,8 +75,8 @@ fn default_directional_shadow_covers_offset_scene_without_an_explicit_light() {
     };
     let lighting = SceneLighting::from_snapshot(&CanvasSceneSnapshot::default(), Some(bounds));
     for point in bounds.corners() {
-        let clip =
-            lighting.light_view_projection * rcmg_game::Vec4::new(point[0], point[1], point[2], 1.0);
+        let clip = lighting.light_view_projection
+            * rcmg_game::Vec4::new(point[0], point[1], point[2], 1.0);
         assert!(clip.x.abs() <= clip.w && clip.y.abs() <= clip.w);
         assert!(clip.z >= 0.0 && clip.z <= clip.w);
     }
