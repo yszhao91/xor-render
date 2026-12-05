@@ -1,7 +1,7 @@
 //! GPU 顶点与属性实例布局：层与投影整数行保持144B与14属性。
 
 use bytemuck::{Pod, Zeroable};
-use xor_math::Mat4;
+use rcmg_core::Mat4;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]

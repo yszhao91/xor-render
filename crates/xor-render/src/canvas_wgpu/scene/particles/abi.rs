@@ -60,7 +60,7 @@ pub(super) fn view(
     fog: super::super::fog::FogUniform,
 ) -> [u8; 320] {
     let c = v.raster_camera();
-    let matrix = |m: xor_math::Mat4| {
+    let matrix = |m: rcmg_core::Mat4| {
         [
             m.x_axis.to_array(),
             m.y_axis.to_array(),
@@ -69,7 +69,7 @@ pub(super) fn view(
         ]
     };
     let (_, forward, _) = c.light_depth_camera();
-    let f = xor_math::Vec3::new(forward[0], forward[1], forward[2]);
+    let f = rcmg_game::Vec3::new(forward[0], forward[1], forward[2]);
     let r = f.cross(c.up()).normalize_or_zero();
     let u = r.cross(f).normalize_or_zero();
     let model = crate::canvas_scene::transform::instance_transform(

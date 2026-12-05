@@ -6,7 +6,7 @@ use crate::canvas_wgpu::scene::mesh::edges::{
 };
 use crate::canvas_wgpu::scene::mesh::geometry::{append_imported_mesh, vec3};
 use crate::production::{RenderMaterialSurface, ResolvedRenderMaterial};
-use xor_math::Mat4;
+use rcmg_core::Mat4;
 pub(super) mod owner_edges;
 pub(super) fn geometry_key(
     shape: CanvasSceneShape,

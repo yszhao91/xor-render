@@ -1,7 +1,8 @@
 //! 相机专用有限Reverse-Z投影；不复用数学库的OpenGL透视或阴影投影。
 use super::finite_matrix;
 use crate::canvas_scene::CanvasProjection;
-use xor_math::{Mat4, Vec4};
+use rcmg_core::Mat4;
+use rcmg_game::Vec4;
 
 #[cfg(test)]
 mod clip_tests;

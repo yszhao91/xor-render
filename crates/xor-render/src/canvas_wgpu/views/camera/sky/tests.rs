@@ -4,7 +4,7 @@ use crate::{
     canvas::PhysicalCanvasRect,
     canvas_scene::{CanvasProjection, CanvasSceneCamera},
 };
-use xor_math::Vec4;
+use rcmg_game::Vec4;
 
 fn direction(camera: ViewCamera, ndc: [f32; 2]) -> Vec3 {
     let inverse = camera.sky_inverse_ray_projection();

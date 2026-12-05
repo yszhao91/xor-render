@@ -1,6 +1,6 @@
 //! 局部几何边界及仿射世界变换。包围体不依赖对象原点位于网格内部。
 use super::*;
-use xor_math::Mat4;
+use rcmg_core::Mat4;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(in crate::canvas_wgpu::scene) struct Aabb {

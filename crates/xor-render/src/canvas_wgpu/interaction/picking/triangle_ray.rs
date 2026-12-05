@@ -1,9 +1,7 @@
 //! 实例局部射线投影与三角窄相唯一适配；作者三角和真实网格共享数值内核。
 use super::*;
-use xor_math::{
-    geometry::{ray_triangle, Ray3},
-    DVec3,
-};
+use rcmg_game::DVec3;
+use rcmg_geometry::ray_query::{ray_triangle, Ray3};
 
 pub(super) fn surface_geometry(
     ray: &Ray,

@@ -24,10 +24,8 @@ pub(in crate::canvas_wgpu) fn project_workplane(
 }
 
 pub(super) fn intersect_object(ray: &Ray, object: &CanvasSceneObject) -> Option<f32> {
-    use xor_math::{
-        geometry::{ray_aabb, ray_plane, ray_sphere, Ray3},
-        DVec3,
-    };
+    use rcmg_game::DVec3;
+    use rcmg_geometry::ray_query::{ray_aabb, ray_plane, ray_sphere, Ray3};
     if object.mesh_asset.is_some() {
         // 资源身份的shape只是兼容占位；真实命中来自pick几何或同版GPU对象ID。
         return None;

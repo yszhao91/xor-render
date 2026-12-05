@@ -1,7 +1,7 @@
 //! 真实像素aperture到保守局部/世界AABB，唯一数学Owner仍在原Renderer。
 use super::*;
 use crate::canvas_scene::CanvasPixelQueryContext;
-use xor_math::Mat4;
+use rcmg_core::Mat4;
 impl WgpuCanvasRenderer {
     /// 同一view的6px圆被其外接矩形覆盖，近远z仍为WebGPU`[0,1]`，不夹屏幕边缘。
     /// model_to_world提供时直接求VP*M逆投影，避免领域自行复制透视/逆变换算法。

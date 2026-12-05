@@ -1,5 +1,6 @@
 //! 同次作者解析的内部数学值；P只用于后端内部，不进入作者wire。
-use xor_math::{Mat4, Vec3};
+use rcmg_core::Mat4;
+use rcmg_game::Vec3;
 
 pub(crate) struct ResolvedAuthorCamera {
     pub(crate) eye: Vec3,

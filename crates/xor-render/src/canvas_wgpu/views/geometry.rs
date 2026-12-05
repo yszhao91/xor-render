@@ -1,10 +1,12 @@
 //! 已解析相机的Shader及输入数学；所有消费者共享同一个逆投影。
-use super::{ViewCamera, camera::vector, invalid};
+use super::{camera::vector, invalid, ViewCamera};
 use crate::{
     canvas_scene::{CanvasProjection, CanvasSceneCamera},
     canvas_wgpu::CanvasRenderError,
 };
-use xor_math::{Mat4, Ray, Vec3, Vec4};
+use rcmg_core::Mat4;
+use rcmg_game::{Vec3, Vec4};
+use rcmg_geometry::Ray;
 
 impl ViewCamera {
     /// 实际已裁剪投影；历史资格只比较P，不把连续相机TRS误当投影修订。

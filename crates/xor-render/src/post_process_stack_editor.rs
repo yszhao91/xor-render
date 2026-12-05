@@ -1,4 +1,4 @@
-use xor_math::Vec3;
+use rcmg_game::Vec3;
 
 /// 后处理效果类型
 #[derive(Debug, Clone)]

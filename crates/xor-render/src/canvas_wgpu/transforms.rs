@@ -1,7 +1,8 @@
 //! 实例、拾取与 Delta 共用的空间变换语义。
 
 use crate::canvas_scene::CanvasSceneObject;
-use xor_math::{Mat4, Vec3, Vec4};
+use rcmg_core::Mat4;
+use rcmg_game::{Vec3, Vec4};
 
 pub(crate) fn object_transform(object: &CanvasSceneObject) -> Mat4 {
     instance_transform(object.position, object.rotation_degrees, object.scale)

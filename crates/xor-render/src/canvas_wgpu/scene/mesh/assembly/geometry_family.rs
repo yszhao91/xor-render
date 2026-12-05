@@ -1,11 +1,11 @@
 //! 物理网格按key/revision共享；链引用只选择已获准实际范围，不生成新来源实例。
 pub(super) use super::geometry_capacity::{check_gizmo, overflow};
 use super::*;
-use crate::canvas_wgpu::CanvasRenderError;
 use crate::canvas_wgpu::scene::mesh::lod::LodGeometryPlan;
 use crate::canvas_wgpu::scene::visibility::lod::LodError;
+use crate::canvas_wgpu::CanvasRenderError;
 use crate::production::ResolvedMeshLodChain;
-use xor_math::Mat4;
+use rcmg_core::Mat4;
 
 pub(super) struct GeometryFamily {
     pub(super) terrain: Option<(crate::production::RenderTerrainGridAsset, Vec<u32>)>,

@@ -1,7 +1,8 @@
 //! 区间端点法独立对照旧八角点算法，保留实际浮点运算与有限边界合同。
 use super::*;
 use crate::canvas_wgpu::transforms::transform_point;
-use xor_math::{Mat4, Vec4};
+use rcmg_core::Mat4;
+use rcmg_game::Vec4;
 
 // 测试输入按 GPU 的列序构造，保持与八角点参考算法独立。
 fn matrix_from_columns(columns: [[f32; 4]; 4]) -> Mat4 {
@@ -78,11 +79,9 @@ fn affine_interval_rejects_nonfinite_inputs_and_keeps_extreme_finite_ranges() {
     local.minimum[1] = -1.0;
     local.maximum[2] = f32::INFINITY;
     assert!(world_bounds_prepared(Some(local), matrix, &object).is_err());
-    assert!(
-        world_bounds_prepared(None, matrix, &object)
-            .unwrap()
-            .is_none()
-    );
+    assert!(world_bounds_prepared(None, matrix, &object)
+        .unwrap()
+        .is_none());
 }
 
 // 冻结E30 bounds.rs SHA256 0673e6de82100c755cff4302f2e9e0c3a6c644ceadeb8bc16ffbb6026e5b76c9。
@@ -121,7 +120,7 @@ impl SceneBounds {
                     transforms.get(prepared).filter(|entry| entry.0 == index)
                 {
                     let [x, y, z, w] = matrix.map(|column| {
-                        xor_math::Vec4::new(column[0], column[1], column[2], column[3])
+                        rcmg_game::Vec4::new(column[0], column[1], column[2], column[3])
                     });
                     world_bounds_prepared(record.local, Mat4::from_cols(x, y, z, w), object)?
                 } else {

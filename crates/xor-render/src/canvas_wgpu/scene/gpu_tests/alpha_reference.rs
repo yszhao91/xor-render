@@ -1,7 +1,7 @@
 //! 独立f64屏幕三角插值与两纹素Repeat线性采样，不调用生产Alpha Shader。
 use super::*;
 use crate::production::RenderAssetSnapshot;
-use xor_math::Mat4;
+use rcmg_core::Mat4;
 
 pub(super) fn fixture(mirrored_back: bool) -> (CanvasSceneSnapshot, RenderAssetSnapshot) {
     let (mut scene, mut assets) = super::hdr_numerics::fixture();

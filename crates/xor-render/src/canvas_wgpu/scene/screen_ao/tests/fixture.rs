@@ -18,7 +18,7 @@ pub(super) fn request(id: &str, profile: RenderCanvasProfile, rect: Rect) -> Ren
         clear_color: [0.; 4],
     }
 }
-pub(super) fn matrix(m: xor_math::Mat4) -> [f32; 16] {
+pub(super) fn matrix(m: rcmg_core::Mat4) -> [f32; 16] {
     let columns = [m.x_axis, m.y_axis, m.z_axis, m.w_axis];
     std::array::from_fn(|i| columns[i / 4].to_array()[i % 4])
 }

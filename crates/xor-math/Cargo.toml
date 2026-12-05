@@ -1,4 +1,0 @@
-# 由 Xor 单一源码导出；请在源仓库修改。
-"package" = { "name" = "xor-math", "version" = "0.1.0", "edition" = "2024", "license" = "MIT OR Apache-2.0", "rust-version" = "1.94", "description" = "Xor Engine math adapter layer (RCMG wrapper)" }
-"dependencies" = { "rcmg-core" = { "features" = ["serde"], "git" = "https://github.com/yszhao91/rcmg", "rev" = "2751ed2f30b23aae651167790493d77f23ea74c7" }, "rcmg-curve" = { "git" = "https://github.com/yszhao91/rcmg", "rev" = "2751ed2f30b23aae651167790493d77f23ea74c7" }, "rcmg-geometry" = { "features" = ["serde"], "git" = "https://github.com/yszhao91/rcmg", "rev" = "2751ed2f30b23aae651167790493d77f23ea74c7" }, "rcmg-mesh" = { "git" = "https://github.com/yszhao91/rcmg", "rev" = "2751ed2f30b23aae651167790493d77f23ea74c7" }, "serde" = { "version" = "1.0", "features" = ["derive"] }, "rcmg-game" = { "git" = "https://github.com/yszhao91/rcmg", "rev" = "2751ed2f30b23aae651167790493d77f23ea74c7" } }
-"features" = { "default" = [] }

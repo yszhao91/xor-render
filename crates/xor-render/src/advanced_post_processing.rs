@@ -1,7 +1,7 @@
 /// 高级后处理系统
 ///
 /// 提供HDR、Bloom、SSAO、TAA、色调映射等高级后处理效果
-use xor_math::{Vec2, Vec3};
+use rcmg_game::{Vec2, Vec3};
 
 /// 纹理句柄
 pub type TextureHandle = u64;

@@ -167,7 +167,7 @@ fn shared_source_build_is_unique_bounded_cancellable_and_keeps_original_arcs() {
     ));
     assert!(Arc::ptr_eq(&mesh.source.indices, &sources["mesh"].indices));
     let candidates = mesh
-        .candidates(xor_math::Vec3::new(4096., 0., 10.), xor_math::Vec3::NEG_Z)
+        .candidates(rcmg_game::Vec3::new(4096., 0., 10.), rcmg_game::Vec3::NEG_Z)
         .unwrap();
     assert!(candidates.contains(&2048));
     assert!(
@@ -182,10 +182,8 @@ fn shared_source_build_is_unique_bounded_cancellable_and_keeps_original_arcs() {
 
 #[test]
 fn bvh_candidates_preserve_independent_full_triangle_oracle() {
-    use xor_math::{
-        geometry::{ray_triangle, Ray3},
-        DVec3, Vec3,
-    };
+    use rcmg_game::{DVec3, Vec3};
+    use rcmg_geometry::ray_query::{ray_triangle, Ray3};
     let sources = sources(1024);
     let scene = CanvasSceneSnapshot {
         objects: vec![object("tile")],

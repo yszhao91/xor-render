@@ -1,6 +1,7 @@
 //! 严格相机只在源变化时装入导航器，射线始终走CPU ViewCamera。
 use super::*;
-use xor_math::{Ray, Vec3};
+use rcmg_game::Vec3;
+use rcmg_geometry::Ray;
 #[derive(Clone, Copy)]
 pub(super) struct ViewNavigation {
     pub(super) view: ViewCamera,

@@ -1,6 +1,7 @@
 //! 工具作者轴到当前渲染坐标的刚体基底；显示、命中与编辑量共享此合同。
 use super::CanvasGizmoAxis;
-use xor_math::{Mat4, Quat, Vec3};
+use rcmg_core::{Mat4, Quat};
+use rcmg_game::Vec3;
 
 /// 只旋转工具轴，不跟随对象自身缩放；单位比例只作用于移动编辑量。
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]

@@ -1,4 +1,4 @@
-use xor_math::Vec3;
+use rcmg_game::Vec3;
 
 /// 全局光照系统
 pub struct GlobalIllumination {

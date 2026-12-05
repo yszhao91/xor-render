@@ -1,5 +1,5 @@
+use rcmg_game::{IVec2, Vec3};
 use std::collections::{HashMap, VecDeque};
-use xor_math::{IVec2, Vec3};
 
 #[cfg(test)]
 mod tests;

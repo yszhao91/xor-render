@@ -6,7 +6,8 @@ mod tests;
 
 pub(super) use box_selection::pick_objects_in_rect;
 
-use xor_math::{Ray, Vec3, Vec4};
+use rcmg_game::{Vec3, Vec4};
+use rcmg_geometry::Ray;
 
 use crate::canvas_scene::{
     CanvasGizmoAxis, CanvasGizmoMode, CanvasSceneObject, CanvasSceneShape, CanvasSceneSnapshot,

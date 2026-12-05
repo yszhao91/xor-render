@@ -1,7 +1,7 @@
 use super::{bounds, ImportedTileset};
 use crate::hierarchy::{TileHierarchy, TileNode};
+use rcmg_core::Mat4;
 use serde::Deserialize;
-use xor_math::Mat4;
 
 #[derive(Deserialize)]
 struct Asset {

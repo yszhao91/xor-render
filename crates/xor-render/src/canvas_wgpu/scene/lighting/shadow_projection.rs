@@ -1,5 +1,6 @@
 //! 已提交场景边界的正交阴影投影；与视图目录和资源分配解耦。
-use xor_math::{Mat4, Vec3};
+use rcmg_core::Mat4;
+use rcmg_game::Vec3;
 pub(super) fn shadow_matrix(
     bounds: Option<super::super::bounds::SceneAabb>,
     direction: [f32; 3],

@@ -3,7 +3,7 @@
 use super::{object_transform, transform_point, OrbitCamera};
 use crate::canvas_scene::{CanvasSceneObject, CanvasSceneSnapshot};
 use crate::production::RenderAssetSnapshot;
-use xor_math::Vec3;
+use rcmg_game::Vec3;
 mod mesh_bounds;
 use mesh_bounds::MeshBounds;
 

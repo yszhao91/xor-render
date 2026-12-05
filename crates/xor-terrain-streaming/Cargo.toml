@@ -1,3 +1,3 @@
 # 由 Xor 单一源码导出；请在源仓库修改。
 "package" = { "name" = "xor-terrain-streaming", "version" = "0.1.0", "edition" = "2021" }
-"dependencies" = { "xor-math" = { "path" = "../xor-math" }, "serde" = { "version" = "1.0", "features" = ["derive"] }, "serde_json" = { "version" = "1.0" } }
+"dependencies" = { "rcmg-core" = { "features" = ["serde"], "git" = "https://github.com/yszhao91/rcmg", "rev" = "53f5c9d0007ee7d7c8c1b0cf71c99109bc6427c4" }, "rcmg-game" = { "git" = "https://github.com/yszhao91/rcmg", "rev" = "53f5c9d0007ee7d7c8c1b0cf71c99109bc6427c4" }, "serde" = { "version" = "1.0", "features" = ["derive"] }, "serde_json" = { "version" = "1.0" } }

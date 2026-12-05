@@ -1,8 +1,8 @@
-use serde::{Deserialize, Serialize};
 /// 光照探针系统
 ///
 /// 用于存储和查询预计算的环境光照信息
-use xor_math::Vec3;
+use rcmg_game::Vec3;
+use serde::{Deserialize, Serialize};
 
 /// 球谐函数系数（3阶，9个系数）
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]

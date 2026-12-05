@@ -1,4 +1,4 @@
-use xor_math::UVec2;
+use rcmg_game::UVec2;
 
 /// Tile渲染器（移动端优化）
 pub struct TileRenderer {

@@ -1,9 +1,7 @@
-pub mod math;
 pub mod memory_optimization;
 pub mod startup_optimization;
 pub mod time;
 
-pub use math::{Quat, Vec3};
 pub use time::Time;
 
 /// 中文说明：基础模块承载最稳定、最通用的类型和常量。

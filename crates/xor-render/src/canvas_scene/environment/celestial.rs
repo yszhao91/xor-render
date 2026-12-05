@@ -3,7 +3,8 @@ use super::{CanvasWeather, CanvasWeatherSun};
 use crate::canvas_scene::{
     evaluate_lunar_direction, evaluate_solar_direction, CanvasSolarParameters,
 };
-use xor_math::{Quat, Vec3};
+use rcmg_core::Quat;
+use rcmg_game::Vec3;
 fn vec(v: [f32; 3]) -> Vec3 {
     Vec3::new(v[0], v[1], v[2])
 }

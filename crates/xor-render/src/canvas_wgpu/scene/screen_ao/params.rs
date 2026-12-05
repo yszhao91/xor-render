@@ -12,7 +12,7 @@ pub(super) struct ScreenAoParams {
 impl ScreenAoParams {
     pub(super) fn new(view: &FrameView, settings: ScreenAoSettings) -> Self {
         let camera = view.raster_camera();
-        let matrix = |m: xor_math::Mat4| {
+        let matrix = |m: rcmg_core::Mat4| {
             [
                 m.x_axis.to_array(),
                 m.y_axis.to_array(),

@@ -1,11 +1,12 @@
 //! Transform Gizmo 的辅助网格装配。
 
-use xor_math::{Mat4, Vec3};
+use rcmg_core::Mat4;
+use rcmg_game::Vec3;
 
 use crate::canvas_scene::{CanvasGizmoAxis, CanvasGizmoMode, CanvasSceneShape};
 
 use super::super::interaction::GIZMO_LENGTH;
-use super::mesh::{PrimitiveMeshes, SceneVertex, append_mesh};
+use super::mesh::{append_mesh, PrimitiveMeshes, SceneVertex};
 
 pub(super) fn append_gizmo(
     vertices: &mut Vec<SceneVertex>,

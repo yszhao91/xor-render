@@ -1,13 +1,13 @@
 {
   "source_state": "committed",
-  "source_commit": "2d1aef4e42ea6a9cb8c37ae048429487a27cf4b4",
-  "base_commit": "2d1aef4e42ea6a9cb8c37ae048429487a27cf4b4",
+  "source_commit": "5dbf62a31da992e2fc3cc465a4663d77b72a1674",
+  "base_commit": "5dbf62a31da992e2fc3cc465a4663d77b72a1674",
   "recipe": {
     "inputs": [
       {
         "path": "Cargo.toml",
         "kind": "workspace",
-        "sha256": "5163de50daa82bd17f4dc2898ec8b611fb2c2bcef15ce94d66b77abb8123d0e0"
+        "sha256": "6a3bfe64efd0f62908fa42305732ce5802e0376127dab3d10d452f360d2e616d"
       },
       {
         "path": "crates/xor-asset/Cargo.toml",
@@ -17,7 +17,7 @@
       {
         "path": "crates/xor-base/Cargo.toml",
         "kind": "manifest",
-        "sha256": "2a7e4810852b2535f12f590fd7094b01016dba7df2b8df80eed391200db92ea6"
+        "sha256": "a7bb19ccd343c3c582534013b9c30b1d34675a78a318002295cd547ca46df182"
       },
       {
         "path": "crates/xor-document/Cargo.toml",
@@ -35,19 +35,14 @@
         "sha256": "7cca809f7200bb6591a2bfe6786f49684c97de9cca7f96617a0baf9015767dbf"
       },
       {
-        "path": "crates/xor-math/Cargo.toml",
-        "kind": "manifest",
-        "sha256": "733739113d2e52737f9f97d3bed0b1a0d7a2ed0b5adbb770468cbc2c956c0f1d"
-      },
-      {
         "path": "crates/xor-render/Cargo.toml",
         "kind": "manifest",
-        "sha256": "16198d16f2caf1732291df5b9dfa2503e1986f7b772149e220f93d4972756589"
+        "sha256": "76a0ce9d7a710256b4a81e5867111918cf4c1071f9881f01dc484638b9911185"
       },
       {
         "path": "crates/xor-terrain-streaming/Cargo.toml",
         "kind": "manifest",
-        "sha256": "191c0b654dcb324ff6f8f4746d6d80f9f2f45e1b5416c88cae40e21e668d54c4"
+        "sha256": "26098ba9340b3fb765598b91aeee3b6c16253ea8c760d796a42ce5ed6049d3bd"
       },
       {
         "path": "crates/xor-xsl/Cargo.toml",
@@ -77,12 +72,12 @@
       {
         "path": "rcmg/crates/rcmg-curve/Cargo.toml",
         "kind": "manifest",
-        "sha256": "c6d1ffb93aba5f3cdc7bb86721323f58bbdf180ae26b2bc02743502db132a76d"
+        "sha256": "2d8ef4027b1d557d2ac522e43c4ec1172b0abbe19ad66fa684114179a0f30957"
       },
       {
         "path": "rcmg/crates/rcmg-game/Cargo.toml",
         "kind": "manifest",
-        "sha256": "71e1fd5acd5b1204ca2c46e548f2483d1080c76f749c800c2f9b68a57f71294d"
+        "sha256": "135c22fa12fd938db71983aeb2d321308a1aab6bd1ce1211cb089e85b07a4d69"
       },
       {
         "path": "rcmg/crates/rcmg-geometry/Cargo.toml",
@@ -289,11 +284,11 @@
       "repository": "xor-render",
       "local_dependencies": false,
       "dependency_revisions": {
-        "rcmg": "2751ed2f30b23aae651167790493d77f23ea74c7"
+        "rcmg": "53f5c9d0007ee7d7c8c1b0cf71c99109bc6427c4"
       },
       "distribution": "git"
     },
-    "sha256": "110cde6cd362c7f397537188ea37c3f7007fa3c1acb078e86589c7fee57ada09"
+    "sha256": "e410a29f652bda66443f51cf253287cf83e164e065398b91ee0bd4564eeb1604"
   },
   "repository": "xor-render",
   "mode": "release",
@@ -307,12 +302,11 @@
     "xor-document",
     "xor-gpu",
     "xor-job",
-    "xor-math",
     "xor-render",
     "xor-terrain-streaming",
     "xor-xsl"
   ],
-  "files": 5276,
+  "files": 5240,
   "resources": [
     {
       "source": "crates/xor-asset/build.rs",
@@ -2072,21 +2066,6 @@
       "source": "crates/xor-gpu/src/dxc_deployment.rs",
       "kind": "file",
       "target": "crates/xor-gpu/build_support/dxc_component.rs"
-    },
-    {
-      "source": "crates/xor-math/src/geometry/mod.rs",
-      "kind": "file",
-      "target": "crates/xor-math/src/geometry/mesh_tests.rs"
-    },
-    {
-      "source": "crates/xor-math/src/mesh/simplification.rs",
-      "kind": "file",
-      "target": "crates/xor-math/src/mesh/simplification/tests.rs"
-    },
-    {
-      "source": "crates/xor-math/src/mesh/subdivision.rs",
-      "kind": "file",
-      "target": "crates/xor-math/src/mesh/subdivision/tests.rs"
     },
     {
       "source": "crates/xor-render/examples/minimal_scene/host.rs",
@@ -7176,7 +7155,7 @@
   ],
   "errors": [],
   "dependency_revisions": {
-    "rcmg": "2751ed2f30b23aae651167790493d77f23ea74c7"
+    "rcmg": "53f5c9d0007ee7d7c8c1b0cf71c99109bc6427c4"
   },
   "consumer_patches": [
     "naga",
@@ -7213,7 +7192,7 @@
       "source": "crates/xor-asset/Cargo.toml",
       "path": "crates/xor-asset/Cargo.toml",
       "source_sha256": "645ae940f971395a8e2f4ab6f215f0e32c6c1ab036b9191aec6fd0ac9e37925c",
-      "sha256": "76dce3100743d312fc00e5208de530aa2e82e795210a8ab4edbc121d8cea4ed5",
+      "sha256": "d56216bb0abc363544a9604f3f71f7aab58600383b05937cb7153d1b2a80d36b",
       "transformed": true
     },
     {
@@ -11258,22 +11237,15 @@
     {
       "source": "crates/xor-base/Cargo.toml",
       "path": "crates/xor-base/Cargo.toml",
-      "source_sha256": "2a7e4810852b2535f12f590fd7094b01016dba7df2b8df80eed391200db92ea6",
-      "sha256": "5b7158c39685bef6c0b0e928214ffb9672e81e4574c1edb9355c1a4d733ece41",
+      "source_sha256": "a7bb19ccd343c3c582534013b9c30b1d34675a78a318002295cd547ca46df182",
+      "sha256": "26c4bc882af055aa0e382cba4025280e2b7bf459d874a26177520e00d0cde544",
       "transformed": true
     },
     {
       "source": "crates/xor-base/src/lib.rs",
       "path": "crates/xor-base/src/lib.rs",
-      "source_sha256": "4a47e12eeaf90b350fe5f758548e0786abf5c37be31a82a0aa2473a07d4ca2a0",
-      "sha256": "4a47e12eeaf90b350fe5f758548e0786abf5c37be31a82a0aa2473a07d4ca2a0",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-base/src/math.rs",
-      "path": "crates/xor-base/src/math.rs",
-      "source_sha256": "32eb4931885b5a90418260bdb60fd55af37876fedbaab8b20766440e22c4ee83",
-      "sha256": "32eb4931885b5a90418260bdb60fd55af37876fedbaab8b20766440e22c4ee83",
+      "source_sha256": "904868b2aff070f69d7c226fd5c3387a753569db0712cf8c21cda0c808f6a202",
+      "sha256": "904868b2aff070f69d7c226fd5c3387a753569db0712cf8c21cda0c808f6a202",
       "transformed": false
     },
     {
@@ -12096,251 +12068,6 @@
       "transformed": false
     },
     {
-      "source": "crates/xor-math/Cargo.toml",
-      "path": "crates/xor-math/Cargo.toml",
-      "source_sha256": "733739113d2e52737f9f97d3bed0b1a0d7a2ed0b5adbb770468cbc2c956c0f1d",
-      "sha256": "520ff840a6ca49bca0ba79176b8282206828fae8e9acdc3c9b63adb383efe85c",
-      "transformed": true
-    },
-    {
-      "source": "crates/xor-math/src/curves/mod.rs",
-      "path": "crates/xor-math/src/curves/mod.rs",
-      "source_sha256": "9e66737830d6dec7daca8e702029364f51e97cf7fbf2ca995d51bed3e586821b",
-      "sha256": "9e66737830d6dec7daca8e702029364f51e97cf7fbf2ca995d51bed3e586821b",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/curves/segment.rs",
-      "path": "crates/xor-math/src/curves/segment.rs",
-      "source_sha256": "4d509d7e6bbebd1c3cc739b5fe7ccdf7747a5003852588e886ddd35a7f5cf42e",
-      "sha256": "4d509d7e6bbebd1c3cc739b5fe7ccdf7747a5003852588e886ddd35a7f5cf42e",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/curves/tests.rs",
-      "path": "crates/xor-math/src/curves/tests.rs",
-      "source_sha256": "9bd97e24ff341e2b636ef2da8cd8865c7636f715f79fd44cd5aad6c69ba96c41",
-      "sha256": "9bd97e24ff341e2b636ef2da8cd8865c7636f715f79fd44cd5aad6c69ba96c41",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/geometry/batch.rs",
-      "path": "crates/xor-math/src/geometry/batch.rs",
-      "source_sha256": "4042c14970ae6ef7d5decfe7c9033676611df1330216bc3816038709a0a8d6b9",
-      "sha256": "4042c14970ae6ef7d5decfe7c9033676611df1330216bc3816038709a0a8d6b9",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/geometry/mesh.rs",
-      "path": "crates/xor-math/src/geometry/mesh.rs",
-      "source_sha256": "77cedc003fcc63d6bc5b28acc940a40b07ad49ccdafeed38449ad098ad280e0d",
-      "sha256": "77cedc003fcc63d6bc5b28acc940a40b07ad49ccdafeed38449ad098ad280e0d",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/geometry/mesh_tests.rs",
-      "path": "crates/xor-math/src/geometry/mesh_tests.rs",
-      "source_sha256": "449f8674e8ab78a92e333d783136ac623dc15a4bc530dd6f433dbf61c2594cf5",
-      "sha256": "449f8674e8ab78a92e333d783136ac623dc15a4bc530dd6f433dbf61c2594cf5",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/geometry/mod.rs",
-      "path": "crates/xor-math/src/geometry/mod.rs",
-      "source_sha256": "39444db3659e19fbfe2cf8fc170b46419d50c2371de3bb54740b6f78e1e930a9",
-      "sha256": "39444db3659e19fbfe2cf8fc170b46419d50c2371de3bb54740b6f78e1e930a9",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/geometry/tests.rs",
-      "path": "crates/xor-math/src/geometry/tests.rs",
-      "source_sha256": "1007882885125eccb9f2edcae0ef15d678bbe4f9973034e22a21318e78851dce",
-      "sha256": "1007882885125eccb9f2edcae0ef15d678bbe4f9973034e22a21318e78851dce",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/graph/mod.rs",
-      "path": "crates/xor-math/src/graph/mod.rs",
-      "source_sha256": "54ec6f9fe9a6d11348c6f727eef0ee01af7f01d363ddaaf72e2377949edf9d5c",
-      "sha256": "54ec6f9fe9a6d11348c6f727eef0ee01af7f01d363ddaaf72e2377949edf9d5c",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/graph/model.rs",
-      "path": "crates/xor-math/src/graph/model.rs",
-      "source_sha256": "d4f4d40006a3f3370f4d60372f6138837881a438fff1ed2c9ade0056a61551a2",
-      "sha256": "d4f4d40006a3f3370f4d60372f6138837881a438fff1ed2c9ade0056a61551a2",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/graph/search.rs",
-      "path": "crates/xor-math/src/graph/search.rs",
-      "source_sha256": "1ef7e8d24b30e5a817a5c77cd7440f643abc9d6ee7a6acb18112bfaee65faad1",
-      "sha256": "1ef7e8d24b30e5a817a5c77cd7440f643abc9d6ee7a6acb18112bfaee65faad1",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/graph/tests.rs",
-      "path": "crates/xor-math/src/graph/tests.rs",
-      "source_sha256": "8065581887944c8e483025fff5cf2dd7aef27af0d3849a02aedf315e49346695",
-      "sha256": "8065581887944c8e483025fff5cf2dd7aef27af0d3849a02aedf315e49346695",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/lib.rs",
-      "path": "crates/xor-math/src/lib.rs",
-      "source_sha256": "bc8339720da8cdf81325782ceb5a87d342f88de8a4d4fc04c7aaea85baf1f5fd",
-      "sha256": "bc8339720da8cdf81325782ceb5a87d342f88de8a4d4fc04c7aaea85baf1f5fd",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/mesh/catmull_attributes.rs",
-      "path": "crates/xor-math/src/mesh/catmull_attributes.rs",
-      "source_sha256": "d4a704969ee72381a0f8f680623d36e3f38a17630dbc38fd964eebf8d3dab901",
-      "sha256": "d4a704969ee72381a0f8f680623d36e3f38a17630dbc38fd964eebf8d3dab901",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/mesh/catmull_clark.rs",
-      "path": "crates/xor-math/src/mesh/catmull_clark.rs",
-      "source_sha256": "6a30cda627f92cfd454c9213a3e4b89902a3996198502ec4c29b5919194a119b",
-      "sha256": "6a30cda627f92cfd454c9213a3e4b89902a3996198502ec4c29b5919194a119b",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/mesh/mod.rs",
-      "path": "crates/xor-math/src/mesh/mod.rs",
-      "source_sha256": "122c198c665f8f3047f926db4dff6ebac4531c3aae70075faad66a659e1c1a2f",
-      "sha256": "122c198c665f8f3047f926db4dff6ebac4531c3aae70075faad66a659e1c1a2f",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/mesh/primitives.rs",
-      "path": "crates/xor-math/src/mesh/primitives.rs",
-      "source_sha256": "a10b4e113e7b0a0c9fce48ef468075d26a9bcc75ca59e71198be3e4132254d2d",
-      "sha256": "a10b4e113e7b0a0c9fce48ef468075d26a9bcc75ca59e71198be3e4132254d2d",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/mesh/railway/generate.rs",
-      "path": "crates/xor-math/src/mesh/railway/generate.rs",
-      "source_sha256": "f34f7998bf4201c0cd4f610b12fe93c485d0dde9d3078a2b9cf6a187d4a1a018",
-      "sha256": "f34f7998bf4201c0cd4f610b12fe93c485d0dde9d3078a2b9cf6a187d4a1a018",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/mesh/railway/geometry.rs",
-      "path": "crates/xor-math/src/mesh/railway/geometry.rs",
-      "source_sha256": "d3e57959389d517a4f18903f8ffbd665011f2dfc3a8b2ec704ee41ed42ae7037",
-      "sha256": "d3e57959389d517a4f18903f8ffbd665011f2dfc3a8b2ec704ee41ed42ae7037",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/mesh/railway/tests.rs",
-      "path": "crates/xor-math/src/mesh/railway/tests.rs",
-      "source_sha256": "ca714a6fb7428dd7c59584a42ae8f0fad14da5af5833f507038f653d7bb01c2a",
-      "sha256": "ca714a6fb7428dd7c59584a42ae8f0fad14da5af5833f507038f653d7bb01c2a",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/mesh/railway/types.rs",
-      "path": "crates/xor-math/src/mesh/railway/types.rs",
-      "source_sha256": "ad49f96b5420a243f53d287751b0f542000b634274774a086e59520261819bdc",
-      "sha256": "ad49f96b5420a243f53d287751b0f542000b634274774a086e59520261819bdc",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/mesh/railway.rs",
-      "path": "crates/xor-math/src/mesh/railway.rs",
-      "source_sha256": "a5e3a314ca08c8649736c88e65d98e0688233767b29c15dccf2adf267ea80c88",
-      "sha256": "a5e3a314ca08c8649736c88e65d98e0688233767b29c15dccf2adf267ea80c88",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/mesh/simplification/tests.rs",
-      "path": "crates/xor-math/src/mesh/simplification/tests.rs",
-      "source_sha256": "0a601f7eec6c8fe99f5b5409d982a82a9dd5f9e02a249772b222b3cab5305b8d",
-      "sha256": "0a601f7eec6c8fe99f5b5409d982a82a9dd5f9e02a249772b222b3cab5305b8d",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/mesh/simplification.rs",
-      "path": "crates/xor-math/src/mesh/simplification.rs",
-      "source_sha256": "7867395fc1f3de9318a8a67acdf8455fdf47cc707ff91ccf703d39e119209050",
-      "sha256": "7867395fc1f3de9318a8a67acdf8455fdf47cc707ff91ccf703d39e119209050",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/mesh/subdivision/tests.rs",
-      "path": "crates/xor-math/src/mesh/subdivision/tests.rs",
-      "source_sha256": "8865aee72401e634a142503a6cf13c6f123efdaa77e2b745c02213243ea6d267",
-      "sha256": "8865aee72401e634a142503a6cf13c6f123efdaa77e2b745c02213243ea6d267",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/mesh/subdivision.rs",
-      "path": "crates/xor-math/src/mesh/subdivision.rs",
-      "source_sha256": "3b7e5be673cab80483095c3d69e1da229d5aebf296393485c551aea4e2fa4fbc",
-      "sha256": "3b7e5be673cab80483095c3d69e1da229d5aebf296393485c551aea4e2fa4fbc",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/noise/mod.rs",
-      "path": "crates/xor-math/src/noise/mod.rs",
-      "source_sha256": "b33d7ae5438b8c3ca8438f8a0e9c6759778f91d432f6022aa6b6ecd1781837cb",
-      "sha256": "b33d7ae5438b8c3ca8438f8a0e9c6759778f91d432f6022aa6b6ecd1781837cb",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/noise/texture/mod.rs",
-      "path": "crates/xor-math/src/noise/texture/mod.rs",
-      "source_sha256": "0ee43d182b6a05a740ac4ee920c7250a578dedc1488cb17b725e73de0b6c60b3",
-      "sha256": "0ee43d182b6a05a740ac4ee920c7250a578dedc1488cb17b725e73de0b6c60b3",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/noise/texture/tests.rs",
-      "path": "crates/xor-math/src/noise/texture/tests.rs",
-      "source_sha256": "e06e7e0f5e67f1cda5da00abc5989065c63c7276a4e9f687cece263e066a5da9",
-      "sha256": "e06e7e0f5e67f1cda5da00abc5989065c63c7276a4e9f687cece263e066a5da9",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/tests.rs",
-      "path": "crates/xor-math/src/tests.rs",
-      "source_sha256": "99e734835609568563892ebd09aacbacc1bb5322f07c05ff86603fa3fba5aa3c",
-      "sha256": "99e734835609568563892ebd09aacbacc1bb5322f07c05ff86603fa3fba5aa3c",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/src/types.rs",
-      "path": "crates/xor-math/src/types.rs",
-      "source_sha256": "fb70164f2c88308b912cf33787a18d5359c03818401d01058d20ee317280577a",
-      "sha256": "fb70164f2c88308b912cf33787a18d5359c03818401d01058d20ee317280577a",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/tests/capacity_flow.rs",
-      "path": "crates/xor-math/tests/capacity_flow.rs",
-      "source_sha256": "d2af8ed206f43e14936fc50c42baabf8447e9d00b59133fd7f4db233083344eb",
-      "sha256": "d2af8ed206f43e14936fc50c42baabf8447e9d00b59133fd7f4db233083344eb",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/tests/priority_flows.rs",
-      "path": "crates/xor-math/tests/priority_flows.rs",
-      "source_sha256": "13ec072ff2642c8a6ef1b5e5d9dc9e6bd5239d8a93c8ed88474f790f748df255",
-      "sha256": "13ec072ff2642c8a6ef1b5e5d9dc9e6bd5239d8a93c8ed88474f790f748df255",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-math/tests/rcmg_contract_compat.rs",
-      "path": "crates/xor-math/tests/rcmg_contract_compat.rs",
-      "source_sha256": "15b66897099b7828c192f1619097d5428321b33eab5ecde751d64c8a9777a8b1",
-      "sha256": "15b66897099b7828c192f1619097d5428321b33eab5ecde751d64c8a9777a8b1",
-      "transformed": false
-    },
-    {
       "source": "crates/xor-render/benches/render_benchmark.rs",
       "path": "crates/xor-render/benches/render_benchmark.rs",
       "source_sha256": "c06f22d7427365300dea466e0f5a6bd9d6248f6bc4d0168d2c7a8eb6ed11896c",
@@ -12350,8 +12077,8 @@
     {
       "source": "crates/xor-render/Cargo.toml",
       "path": "crates/xor-render/Cargo.toml",
-      "source_sha256": "16198d16f2caf1732291df5b9dfa2503e1986f7b772149e220f93d4972756589",
-      "sha256": "361d0104610166bcefa4bb76f1ed54f76132ebec57349a23ca99b20fb9d81849",
+      "source_sha256": "76a0ce9d7a710256b4a81e5867111918cf4c1071f9881f01dc484638b9911185",
+      "sha256": "422e94fdeefb67477dc3480741b4ecbf537b74ac8d891bbcdad8d40f01726ede",
       "transformed": true
     },
     {
@@ -12903,8 +12630,8 @@
     {
       "source": "crates/xor-render/src/advanced_lighting.rs",
       "path": "crates/xor-render/src/advanced_lighting.rs",
-      "source_sha256": "8315311d7dff1b633a99c043edb8d632855aca8604d8355cb5edea30f56dc2ac",
-      "sha256": "8315311d7dff1b633a99c043edb8d632855aca8604d8355cb5edea30f56dc2ac",
+      "source_sha256": "26bb32439f59d0b02e037b687c905cf623de60e9c8feaa807bac46a6eb5bc9d5",
+      "sha256": "26bb32439f59d0b02e037b687c905cf623de60e9c8feaa807bac46a6eb5bc9d5",
       "transformed": false
     },
     {
@@ -12938,8 +12665,8 @@
     {
       "source": "crates/xor-render/src/advanced_post_processing.rs",
       "path": "crates/xor-render/src/advanced_post_processing.rs",
-      "source_sha256": "ceb477cc2d0841609d4bef3dfc7c0bb08b68a3340ddf65141cdac09f417a3fff",
-      "sha256": "ceb477cc2d0841609d4bef3dfc7c0bb08b68a3340ddf65141cdac09f417a3fff",
+      "source_sha256": "b8ae78ac4552f7e7b2d13954c1c920b57c24d73f5a51a90ebd959729646dd5c0",
+      "sha256": "b8ae78ac4552f7e7b2d13954c1c920b57c24d73f5a51a90ebd959729646dd5c0",
       "transformed": false
     },
     {
@@ -13057,15 +12784,15 @@
     {
       "source": "crates/xor-render/src/canvas/author_camera/parts.rs",
       "path": "crates/xor-render/src/canvas/author_camera/parts.rs",
-      "source_sha256": "b497bcbbcd65375d04400ac9dc58fc51b5f4479434ac214078f4141c75249708",
-      "sha256": "b497bcbbcd65375d04400ac9dc58fc51b5f4479434ac214078f4141c75249708",
+      "source_sha256": "4c632b8b5e9268440cb0bd59033e1ab6056aef1fa04da91bfdf1159fcc60f4b6",
+      "sha256": "4c632b8b5e9268440cb0bd59033e1ab6056aef1fa04da91bfdf1159fcc60f4b6",
       "transformed": false
     },
     {
       "source": "crates/xor-render/src/canvas/author_camera/projection/clip_tests.rs",
       "path": "crates/xor-render/src/canvas/author_camera/projection/clip_tests.rs",
-      "source_sha256": "8567d7a814492dc06b303ca7ca1d216630c5fb41e5febebfc13ecc76bd6d0b79",
-      "sha256": "8567d7a814492dc06b303ca7ca1d216630c5fb41e5febebfc13ecc76bd6d0b79",
+      "source_sha256": "2d4ab80578d0a35fa17730f501507482e40f35747b30bbb9e60cf69488895255",
+      "sha256": "2d4ab80578d0a35fa17730f501507482e40f35747b30bbb9e60cf69488895255",
       "transformed": false
     },
     {
@@ -13078,15 +12805,15 @@
     {
       "source": "crates/xor-render/src/canvas/author_camera/projection.rs",
       "path": "crates/xor-render/src/canvas/author_camera/projection.rs",
-      "source_sha256": "1d681863ada77f2f67de278aa9a35d8601e4a98795dc7ac3cded2094fb5461dc",
-      "sha256": "1d681863ada77f2f67de278aa9a35d8601e4a98795dc7ac3cded2094fb5461dc",
+      "source_sha256": "3fbb3a68ecd147eb27c879e246b615a12fba1732dab75846d66e5afecb0edfe8",
+      "sha256": "3fbb3a68ecd147eb27c879e246b615a12fba1732dab75846d66e5afecb0edfe8",
       "transformed": false
     },
     {
       "source": "crates/xor-render/src/canvas/author_camera.rs",
       "path": "crates/xor-render/src/canvas/author_camera.rs",
-      "source_sha256": "41297a14e5d7b16827fc383e8c6570807bcaa807e30b349f9cb8253ba25ca077",
-      "sha256": "41297a14e5d7b16827fc383e8c6570807bcaa807e30b349f9cb8253ba25ca077",
+      "source_sha256": "9d9c59b7b8433e11c1b12b9503f4dda546aeeaa596202fa4bfd294f49cd178d4",
+      "sha256": "9d9c59b7b8433e11c1b12b9503f4dda546aeeaa596202fa4bfd294f49cd178d4",
       "transformed": false
     },
     {
@@ -13176,8 +12903,8 @@
     {
       "source": "crates/xor-render/src/canvas_scene/environment/celestial.rs",
       "path": "crates/xor-render/src/canvas_scene/environment/celestial.rs",
-      "source_sha256": "87a59defb0bab16fe2a3047bd1d6ba60a1c55a382bb8c8f329d632a1b74649a9",
-      "sha256": "87a59defb0bab16fe2a3047bd1d6ba60a1c55a382bb8c8f329d632a1b74649a9",
+      "source_sha256": "206e0b232e06dcfce29319f5af8cf0f3bf8d7f94ba7822cc83493ebb5b577cbf",
+      "sha256": "206e0b232e06dcfce29319f5af8cf0f3bf8d7f94ba7822cc83493ebb5b577cbf",
       "transformed": false
     },
     {
@@ -13281,8 +13008,8 @@
     {
       "source": "crates/xor-render/src/canvas_scene/environment/shelter/shape.rs",
       "path": "crates/xor-render/src/canvas_scene/environment/shelter/shape.rs",
-      "source_sha256": "04f2c5c060182173775195e24c6ba7d1f7e562be46ab1427ccfdf8d5baf0e9b7",
-      "sha256": "04f2c5c060182173775195e24c6ba7d1f7e562be46ab1427ccfdf8d5baf0e9b7",
+      "source_sha256": "0ae6dd2fd764c34343aebc6e8d66904779d89eea4954cbd480af7920b243f8a6",
+      "sha256": "0ae6dd2fd764c34343aebc6e8d66904779d89eea4954cbd480af7920b243f8a6",
       "transformed": false
     },
     {
@@ -13372,8 +13099,8 @@
     {
       "source": "crates/xor-render/src/canvas_scene/gizmo_basis.rs",
       "path": "crates/xor-render/src/canvas_scene/gizmo_basis.rs",
-      "source_sha256": "f692b2e891637f11b5c43e942acf5e603f061741acbc344085553e629b54e337",
-      "sha256": "f692b2e891637f11b5c43e942acf5e603f061741acbc344085553e629b54e337",
+      "source_sha256": "a84f4202fdacd483eef812c5f7a74d676604223a7ea9a570b0859b0fe2ece6f1",
+      "sha256": "a84f4202fdacd483eef812c5f7a74d676604223a7ea9a570b0859b0fe2ece6f1",
       "transformed": false
     },
     {
@@ -13722,8 +13449,8 @@
     {
       "source": "crates/xor-render/src/canvas_scene/transform.rs",
       "path": "crates/xor-render/src/canvas_scene/transform.rs",
-      "source_sha256": "bd8cfe66571db43b6da9909a5c8e202aee19abf1a78a44288670866f8915365d",
-      "sha256": "bd8cfe66571db43b6da9909a5c8e202aee19abf1a78a44288670866f8915365d",
+      "source_sha256": "0d8c741b35bb052607694b78373ad59351c0191aac2b06f8d7978ec0f88fbda7",
+      "sha256": "0d8c741b35bb052607694b78373ad59351c0191aac2b06f8d7978ec0f88fbda7",
       "transformed": false
     },
     {
@@ -13778,15 +13505,15 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/camera/adaptation.rs",
       "path": "crates/xor-render/src/canvas_wgpu/camera/adaptation.rs",
-      "source_sha256": "9a5aac24220f0001182d33bff1ba0ade0ee274bad8b403af8d7e93626c62475f",
-      "sha256": "9a5aac24220f0001182d33bff1ba0ade0ee274bad8b403af8d7e93626c62475f",
+      "source_sha256": "d17693d4709015c3490cd0a51afa0ff23052547ebe19c8fd150dc8777f6d0f6d",
+      "sha256": "d17693d4709015c3490cd0a51afa0ff23052547ebe19c8fd150dc8777f6d0f6d",
       "transformed": false
     },
     {
       "source": "crates/xor-render/src/canvas_wgpu/camera/geometry.rs",
       "path": "crates/xor-render/src/canvas_wgpu/camera/geometry.rs",
-      "source_sha256": "3f145abcd6b64f318d94b8821b620d25eb4f26d7939e8e7890a10fc277d47ef2",
-      "sha256": "3f145abcd6b64f318d94b8821b620d25eb4f26d7939e8e7890a10fc277d47ef2",
+      "source_sha256": "84d7fb0d5ed64c338ab922b124ca3b17f2db6acfe8006b3a96a2275687e3a1e4",
+      "sha256": "84d7fb0d5ed64c338ab922b124ca3b17f2db6acfe8006b3a96a2275687e3a1e4",
       "transformed": false
     },
     {
@@ -13813,8 +13540,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/camera/navigation_basis.rs",
       "path": "crates/xor-render/src/canvas_wgpu/camera/navigation_basis.rs",
-      "source_sha256": "a0144d431bf3c64e02b35c5cdfa93f342fe87174d92534f236b3c37f2dad5ab1",
-      "sha256": "a0144d431bf3c64e02b35c5cdfa93f342fe87174d92534f236b3c37f2dad5ab1",
+      "source_sha256": "02eb6d24768e65575f71e1a6c88c9ca130424121aebd318aae236d0f37ea859f",
+      "sha256": "02eb6d24768e65575f71e1a6c88c9ca130424121aebd318aae236d0f37ea859f",
       "transformed": false
     },
     {
@@ -13862,8 +13589,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/camera.rs",
       "path": "crates/xor-render/src/canvas_wgpu/camera.rs",
-      "source_sha256": "fb28de7e7f14dc3eda187c9627abd2a223081f73abf63ac9685ade7be557976c",
-      "sha256": "fb28de7e7f14dc3eda187c9627abd2a223081f73abf63ac9685ade7be557976c",
+      "source_sha256": "a22196d1b3716ee5cfba793c8db2a125fdf4f417aa3e4146c81db9c509d231c1",
+      "sha256": "a22196d1b3716ee5cfba793c8db2a125fdf4f417aa3e4146c81db9c509d231c1",
       "transformed": false
     },
     {
@@ -14660,8 +14387,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/facade/world/tests.rs",
       "path": "crates/xor-render/src/canvas_wgpu/facade/world/tests.rs",
-      "source_sha256": "512e1d20c972580b76c34fe666d23d795ed28df9ed7afea68c70bcc0b7421802",
-      "sha256": "512e1d20c972580b76c34fe666d23d795ed28df9ed7afea68c70bcc0b7421802",
+      "source_sha256": "869b5991d29666747c32376d1842fe2311dd97ac4b375522cd598751187c93b9",
+      "sha256": "869b5991d29666747c32376d1842fe2311dd97ac4b375522cd598751187c93b9",
       "transformed": false
     },
     {
@@ -14870,8 +14597,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/framing.rs",
       "path": "crates/xor-render/src/canvas_wgpu/framing.rs",
-      "source_sha256": "24763e0596956c6b4ddad7e81e46c7f049a7b8bf1e090717dde80dd21210793f",
-      "sha256": "24763e0596956c6b4ddad7e81e46c7f049a7b8bf1e090717dde80dd21210793f",
+      "source_sha256": "75be4e5d4ca8052b7ce2c5e2890b966d2bf88f3e072ea9d0a923d68792d9a52d",
+      "sha256": "75be4e5d4ca8052b7ce2c5e2890b966d2bf88f3e072ea9d0a923d68792d9a52d",
       "transformed": false
     },
     {
@@ -14912,8 +14639,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/interaction/camera_math.rs",
       "path": "crates/xor-render/src/canvas_wgpu/interaction/camera_math.rs",
-      "source_sha256": "4b1cd8739b901989502fdd2dc23024850e78bca44f25ee8cb335adf167864f12",
-      "sha256": "4b1cd8739b901989502fdd2dc23024850e78bca44f25ee8cb335adf167864f12",
+      "source_sha256": "bffd893288005149c8ef7668ec6d33c3145d7ad10964bf5db6aed3051566774e",
+      "sha256": "bffd893288005149c8ef7668ec6d33c3145d7ad10964bf5db6aed3051566774e",
       "transformed": false
     },
     {
@@ -14961,8 +14688,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/interaction/layer_tests.rs",
       "path": "crates/xor-render/src/canvas_wgpu/interaction/layer_tests.rs",
-      "source_sha256": "919ab681137e6643ffe39383459876a2cc7e6bd52776053286c3759180910105",
-      "sha256": "919ab681137e6643ffe39383459876a2cc7e6bd52776053286c3759180910105",
+      "source_sha256": "f00a153fa58153ded5a42ff9915d5e007d8ef08a822ac48bc6c44d3f9dd9ea4b",
+      "sha256": "f00a153fa58153ded5a42ff9915d5e007d8ef08a822ac48bc6c44d3f9dd9ea4b",
       "transformed": false
     },
     {
@@ -15024,8 +14751,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/interaction/picking/ray.rs",
       "path": "crates/xor-render/src/canvas_wgpu/interaction/picking/ray.rs",
-      "source_sha256": "9b4d46abec22345595a5e94151c15096b8d4859cd3f6f5cd785af3bdaefdb215",
-      "sha256": "9b4d46abec22345595a5e94151c15096b8d4859cd3f6f5cd785af3bdaefdb215",
+      "source_sha256": "b72642ce4b53ce66ab89ad84009c07f7cdc70ecbea3f51adcbd7d2e837d85fab",
+      "sha256": "b72642ce4b53ce66ab89ad84009c07f7cdc70ecbea3f51adcbd7d2e837d85fab",
       "transformed": false
     },
     {
@@ -15087,8 +14814,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/interaction/picking/triangle_ray.rs",
       "path": "crates/xor-render/src/canvas_wgpu/interaction/picking/triangle_ray.rs",
-      "source_sha256": "23b398114b8d5032a47451c86556e62e982af1c7b07863ecc07aaca926791bd2",
-      "sha256": "23b398114b8d5032a47451c86556e62e982af1c7b07863ecc07aaca926791bd2",
+      "source_sha256": "73fa3e9243affb8e1d16cac98617931b13a6cdbc7828c69079647cabc490db0f",
+      "sha256": "73fa3e9243affb8e1d16cac98617931b13a6cdbc7828c69079647cabc490db0f",
       "transformed": false
     },
     {
@@ -15101,8 +14828,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/interaction/picking.rs",
       "path": "crates/xor-render/src/canvas_wgpu/interaction/picking.rs",
-      "source_sha256": "d852f1c9f6a20108db0837e7a16784ad8bcbe0caff920b8f0ccbed046a0ee84c",
-      "sha256": "d852f1c9f6a20108db0837e7a16784ad8bcbe0caff920b8f0ccbed046a0ee84c",
+      "source_sha256": "b786b4bbbdf4f43a03dca7801630aea1ce7dad0abb75bc34617af61000641166",
+      "sha256": "b786b4bbbdf4f43a03dca7801630aea1ce7dad0abb75bc34617af61000641166",
       "transformed": false
     },
     {
@@ -15164,8 +14891,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/interaction/pointer_query/tests.rs",
       "path": "crates/xor-render/src/canvas_wgpu/interaction/pointer_query/tests.rs",
-      "source_sha256": "3121c1ccd6aa30ab091184ea90c9069b2ffc8a9324f1da8638d993d8efe6f5f6",
-      "sha256": "3121c1ccd6aa30ab091184ea90c9069b2ffc8a9324f1da8638d993d8efe6f5f6",
+      "source_sha256": "3f169d11c99ddb9bb5164e70dfd77066b4a0aa99a0c96a86dde3e2525f2e7ec1",
+      "sha256": "3f169d11c99ddb9bb5164e70dfd77066b4a0aa99a0c96a86dde3e2525f2e7ec1",
       "transformed": false
     },
     {
@@ -15199,8 +14926,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/interaction/tests.rs",
       "path": "crates/xor-render/src/canvas_wgpu/interaction/tests.rs",
-      "source_sha256": "d78975d4039c3090e4381c9456fba02873e3b86f669669b6dd84bdbcfbfda4ff",
-      "sha256": "d78975d4039c3090e4381c9456fba02873e3b86f669669b6dd84bdbcfbfda4ff",
+      "source_sha256": "bda1bf00e294708569c5518a4fb449f87532ec28484c14eec2da7ab169d86ca4",
+      "sha256": "bda1bf00e294708569c5518a4fb449f87532ec28484c14eec2da7ab169d86ca4",
       "transformed": false
     },
     {
@@ -15416,8 +15143,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/output_consumer/reconstruction/tests.rs",
       "path": "crates/xor-render/src/canvas_wgpu/output_consumer/reconstruction/tests.rs",
-      "source_sha256": "77384fe64bbeceaaccd969d365c5f98c0de07db1c5df8109844347cba3004359",
-      "sha256": "77384fe64bbeceaaccd969d365c5f98c0de07db1c5df8109844347cba3004359",
+      "source_sha256": "44c63ed8748dae989b10a9e9893aff5a6f572b1b85ff8b179e127307efdbbc9d",
+      "sha256": "44c63ed8748dae989b10a9e9893aff5a6f572b1b85ff8b179e127307efdbbc9d",
       "transformed": false
     },
     {
@@ -15577,8 +15304,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/bounds/affine_tests.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/bounds/affine_tests.rs",
-      "source_sha256": "c48c3fe8ec1bc4b3653d9ee221cfc8d426002acddee38ca4e8746ee4621caa90",
-      "sha256": "c48c3fe8ec1bc4b3653d9ee221cfc8d426002acddee38ca4e8746ee4621caa90",
+      "source_sha256": "11b858995c7298b7543ed2e8996a8571a4b54c8efd8c6ed1757417e2a0a67298",
+      "sha256": "11b858995c7298b7543ed2e8996a8571a4b54c8efd8c6ed1757417e2a0a67298",
       "transformed": false
     },
     {
@@ -15605,8 +15332,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/bounds/geometry.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/bounds/geometry.rs",
-      "source_sha256": "3d06dad63964a8996019c32732b9ca45f6edb69c291ea8412b89630496210f67",
-      "sha256": "3d06dad63964a8996019c32732b9ca45f6edb69c291ea8412b89630496210f67",
+      "source_sha256": "f785ba4dc6cb02652db95e772e28878321b7a9a95e9e6056ae3b6cf38026283a",
+      "sha256": "f785ba4dc6cb02652db95e772e28878321b7a9a95e9e6056ae3b6cf38026283a",
       "transformed": false
     },
     {
@@ -15647,8 +15374,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/bounds/occlusion_certificate.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/bounds/occlusion_certificate.rs",
-      "source_sha256": "4d7ebbaf8be0c7cefbeda938a2e1f8e04496a5ef8e78257de8a567c7fabe4cf2",
-      "sha256": "4d7ebbaf8be0c7cefbeda938a2e1f8e04496a5ef8e78257de8a567c7fabe4cf2",
+      "source_sha256": "34db5a37cef402348729269b5c30db93564a3bf150554827948a9a51e10e517e",
+      "sha256": "34db5a37cef402348729269b5c30db93564a3bf150554827948a9a51e10e517e",
       "transformed": false
     },
     {
@@ -17159,8 +16886,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/gizmo_mesh.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/gizmo_mesh.rs",
-      "source_sha256": "bc69802f0815d47341447ab0e76df555501a8ebaac329d5135757ede8707d3ee",
-      "sha256": "bc69802f0815d47341447ab0e76df555501a8ebaac329d5135757ede8707d3ee",
+      "source_sha256": "89fff3c4eca6b2c6e12095feb5ffaeac52b432be59fe913315c60525ccd72c9e",
+      "sha256": "89fff3c4eca6b2c6e12095feb5ffaeac52b432be59fe913315c60525ccd72c9e",
       "transformed": false
     },
     {
@@ -17579,8 +17306,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/gpu_tests/alpha_reference.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/gpu_tests/alpha_reference.rs",
-      "source_sha256": "be67c035a62b9e206c0f07315698cda456d2165ae3503c422d8ca1b0b3d86d6e",
-      "sha256": "be67c035a62b9e206c0f07315698cda456d2165ae3503c422d8ca1b0b3d86d6e",
+      "source_sha256": "e4c1061ac82e9e309b2b1328a9d4720403347eb46bb8f365a90e46bcf419065e",
+      "sha256": "e4c1061ac82e9e309b2b1328a9d4720403347eb46bb8f365a90e46bcf419065e",
       "transformed": false
     },
     {
@@ -24278,8 +24005,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/instances/frame_contracts.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/instances/frame_contracts.rs",
-      "source_sha256": "553124c87a104c27c130008907bbb22aeb6627c8258e4bde8ca08c238f7762a4",
-      "sha256": "553124c87a104c27c130008907bbb22aeb6627c8258e4bde8ca08c238f7762a4",
+      "source_sha256": "9e2a7bfc7d0c27b885b1863198c34195f72178da46cfee1618dbbf24dd25cf45",
+      "sha256": "9e2a7bfc7d0c27b885b1863198c34195f72178da46cfee1618dbbf24dd25cf45",
       "transformed": false
     },
     {
@@ -24327,8 +24054,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/instances/phase_reference.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/instances/phase_reference.rs",
-      "source_sha256": "89983dd8537dda1a19b5544960fd50a464443f65da1e54dd45688e7f5d8b7f15",
-      "sha256": "89983dd8537dda1a19b5544960fd50a464443f65da1e54dd45688e7f5d8b7f15",
+      "source_sha256": "cb2536dd8a84955a4851a3ac4901a6313258686732a7d9b6acdf62f1e1324cc7",
+      "sha256": "cb2536dd8a84955a4851a3ac4901a6313258686732a7d9b6acdf62f1e1324cc7",
       "transformed": false
     },
     {
@@ -24439,15 +24166,15 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/light_clusters/depth_gpu_edges.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/light_clusters/depth_gpu_edges.rs",
-      "source_sha256": "0daac7c3c925bc32172e98cff3500cad4eb770a715776ce90f9d2519887da9cb",
-      "sha256": "0daac7c3c925bc32172e98cff3500cad4eb770a715776ce90f9d2519887da9cb",
+      "source_sha256": "cd21cb05e27dc1b11bfec6616deba4e0bd0588edd1e6c16a05948e27de6a57d4",
+      "sha256": "cd21cb05e27dc1b11bfec6616deba4e0bd0588edd1e6c16a05948e27de6a57d4",
       "transformed": false
     },
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/light_clusters/depth_gpu_support.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/light_clusters/depth_gpu_support.rs",
-      "source_sha256": "56fb529ceca8600b46f6f822c54107cb01b0587548d311433af69fe1cb1686f8",
-      "sha256": "56fb529ceca8600b46f6f822c54107cb01b0587548d311433af69fe1cb1686f8",
+      "source_sha256": "7f3527fe510f6d081289d4e426c3cd2f0ee1259523384872bf63ae0b6ea85fef",
+      "sha256": "7f3527fe510f6d081289d4e426c3cd2f0ee1259523384872bf63ae0b6ea85fef",
       "transformed": false
     },
     {
@@ -24544,15 +24271,15 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/light_clusters/gpu_tests/reverse.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/light_clusters/gpu_tests/reverse.rs",
-      "source_sha256": "5e9e3fe491a5268f419739b2d9be0dcc600094c074aa8a3262df9a61532ec6dc",
-      "sha256": "5e9e3fe491a5268f419739b2d9be0dcc600094c074aa8a3262df9a61532ec6dc",
+      "source_sha256": "e1ff5d00eeb5185286c632a649152f9b4f7e1b610fb7d39f18e4c910d625630a",
+      "sha256": "e1ff5d00eeb5185286c632a649152f9b4f7e1b610fb7d39f18e4c910d625630a",
       "transformed": false
     },
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/light_clusters/gpu_tests.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/light_clusters/gpu_tests.rs",
-      "source_sha256": "551395157c0eaf205efdb1b02cbaa361e37a31254a93e007540bc8fb98ee7d7b",
-      "sha256": "551395157c0eaf205efdb1b02cbaa361e37a31254a93e007540bc8fb98ee7d7b",
+      "source_sha256": "df2a50215ea227e8f4e47fdd5a0a08a39e31d42488d7ed43ca5ec22b432d8fe2",
+      "sha256": "df2a50215ea227e8f4e47fdd5a0a08a39e31d42488d7ed43ca5ec22b432d8fe2",
       "transformed": false
     },
     {
@@ -24642,8 +24369,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/lighting/shadow_projection.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/lighting/shadow_projection.rs",
-      "source_sha256": "ebbb85905de23dbd29babef192f9daa386b976bee2dbaeebf471e32ba603e0ad",
-      "sha256": "ebbb85905de23dbd29babef192f9daa386b976bee2dbaeebf471e32ba603e0ad",
+      "source_sha256": "9e43a21eb716fb8e58bf82162f6b60a471d00fa120efddf629e7f196909684ae",
+      "sha256": "9e43a21eb716fb8e58bf82162f6b60a471d00fa120efddf629e7f196909684ae",
       "transformed": false
     },
     {
@@ -24663,8 +24390,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/lighting.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/lighting.rs",
-      "source_sha256": "c7da2d5c7b48ecff07ac42b18f2d83b38f9bc838de2a3bc4e6cc7c848c190e2f",
-      "sha256": "c7da2d5c7b48ecff07ac42b18f2d83b38f9bc838de2a3bc4e6cc7c848c190e2f",
+      "source_sha256": "06696e57af71f966f24bf1c01748765f15b26aa32abfb0c0060738ad0775153b",
+      "sha256": "06696e57af71f966f24bf1c01748765f15b26aa32abfb0c0060738ad0775153b",
       "transformed": false
     },
     {
@@ -25958,8 +25685,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/mesh/assembly/geometry_family.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/mesh/assembly/geometry_family.rs",
-      "source_sha256": "696ea81d528f38a47deab6edef8cc70ae3462196a347f40d13a37e285533a6d2",
-      "sha256": "696ea81d528f38a47deab6edef8cc70ae3462196a347f40d13a37e285533a6d2",
+      "source_sha256": "073a97e82298d1742e42dded7ad02c021bffc66cb9442802706cae2019354488",
+      "sha256": "073a97e82298d1742e42dded7ad02c021bffc66cb9442802706cae2019354488",
       "transformed": false
     },
     {
@@ -26000,8 +25727,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/mesh/assembly/helpers.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/mesh/assembly/helpers.rs",
-      "source_sha256": "92a0d1f6f9e05274e323805f73f2e154430dedcd1d77a152f46c3d048c6b0811",
-      "sha256": "92a0d1f6f9e05274e323805f73f2e154430dedcd1d77a152f46c3d048c6b0811",
+      "source_sha256": "df99afa8865697ec888716527ac9bd1376909334023fdd3891f9e26161ef0fe5",
+      "sha256": "df99afa8865697ec888716527ac9bd1376909334023fdd3891f9e26161ef0fe5",
       "transformed": false
     },
     {
@@ -26189,8 +25916,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/mesh/geometry.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/mesh/geometry.rs",
-      "source_sha256": "c66504cc7e6818fbfa61c4aebfac217ab73991777858f1b14475aba8282cee33",
-      "sha256": "c66504cc7e6818fbfa61c4aebfac217ab73991777858f1b14475aba8282cee33",
+      "source_sha256": "eaa747bc93a6928cfd249215e4eddafac3856b187ebc41cb413eb4738f9b731c",
+      "sha256": "eaa747bc93a6928cfd249215e4eddafac3856b187ebc41cb413eb4738f9b731c",
       "transformed": false
     },
     {
@@ -26238,8 +25965,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/mesh/indirect_runs/tests/patch_clip.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/mesh/indirect_runs/tests/patch_clip.rs",
-      "source_sha256": "b81788c6afab36d8bcf8ecf72e09461549f74021c0544a2f9e4cd87dacb453f2",
-      "sha256": "b81788c6afab36d8bcf8ecf72e09461549f74021c0544a2f9e4cd87dacb453f2",
+      "source_sha256": "31d14804adbba8b9f5d3d7e6559ce234a00c0f33fe80994ddcf0d6239c3e8f53",
+      "sha256": "31d14804adbba8b9f5d3d7e6559ce234a00c0f33fe80994ddcf0d6239c3e8f53",
       "transformed": false
     },
     {
@@ -26497,8 +26224,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/mesh/patch_bounds/tests.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/mesh/patch_bounds/tests.rs",
-      "source_sha256": "57f03b8763e1806844c461efd8039c0344d3fcbb88e1d20c3da356fedba2d00e",
-      "sha256": "57f03b8763e1806844c461efd8039c0344d3fcbb88e1d20c3da356fedba2d00e",
+      "source_sha256": "2195ae411723dd4a0044f28edb2debb34ad19869e2a5be4a9e2216f4a48bd9b1",
+      "sha256": "2195ae411723dd4a0044f28edb2debb34ad19869e2a5be4a9e2216f4a48bd9b1",
       "transformed": false
     },
     {
@@ -26546,8 +26273,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/mesh/types.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/mesh/types.rs",
-      "source_sha256": "6e1b0e60d3c9c63dc1f7a3821a571a8286dea2cd58ffb9a418b34682e23496b3",
-      "sha256": "6e1b0e60d3c9c63dc1f7a3821a571a8286dea2cd58ffb9a418b34682e23496b3",
+      "source_sha256": "a20ced2a35a18fee43d0ed72dff742792df877bbce42f0a199c9fd0269a1f580",
+      "sha256": "a20ced2a35a18fee43d0ed72dff742792df877bbce42f0a199c9fd0269a1f580",
       "transformed": false
     },
     {
@@ -26910,8 +26637,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/particles/abi.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/particles/abi.rs",
-      "source_sha256": "ad956acfde9527bc23e8dc1e4286cc0d9e575afccbc84c2a02a8772f7085d761",
-      "sha256": "ad956acfde9527bc23e8dc1e4286cc0d9e575afccbc84c2a02a8772f7085d761",
+      "source_sha256": "36b036c409b6f011b5addf5c239d0632c67836c5bf5fdf6a976c62d35c63da73",
+      "sha256": "36b036c409b6f011b5addf5c239d0632c67836c5bf5fdf6a976c62d35c63da73",
       "transformed": false
     },
     {
@@ -28037,8 +27764,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/reference_meshes/tests.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/reference_meshes/tests.rs",
-      "source_sha256": "5e4c9569494d04a89b7660fc8d9d68ddf70aa7c711c1dda563065254d440d91b",
-      "sha256": "5e4c9569494d04a89b7660fc8d9d68ddf70aa7c711c1dda563065254d440d91b",
+      "source_sha256": "759cc0aac2c2812db4bcbad01e6454da308507fdee81e16de08cb7607ca2bed0",
+      "sha256": "759cc0aac2c2812db4bcbad01e6454da308507fdee81e16de08cb7607ca2bed0",
       "transformed": false
     },
     {
@@ -28492,8 +28219,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/screen_ao/params.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/screen_ao/params.rs",
-      "source_sha256": "bd16ed67f6375a2ff1c477d37f16bbe7ce710c374c2105501f68519685687835",
-      "sha256": "bd16ed67f6375a2ff1c477d37f16bbe7ce710c374c2105501f68519685687835",
+      "source_sha256": "94d7b60d91d399552032cf860f7bb46f13d6f7de5c2eba52e22f669e7970ec47",
+      "sha256": "94d7b60d91d399552032cf860f7bb46f13d6f7de5c2eba52e22f669e7970ec47",
       "transformed": false
     },
     {
@@ -28513,8 +28240,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/screen_ao/tests/fixture.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/screen_ao/tests/fixture.rs",
-      "source_sha256": "db94c124e790719541290cdc5f7dce82ade1a6122a7400dcc74ea2ec2120dd1a",
-      "sha256": "db94c124e790719541290cdc5f7dce82ade1a6122a7400dcc74ea2ec2120dd1a",
+      "source_sha256": "271670406b0810a4e7553360b4ded9cf58c9187734c94526748d4d038bfc092a",
+      "sha256": "271670406b0810a4e7553360b4ded9cf58c9187734c94526748d4d038bfc092a",
       "transformed": false
     },
     {
@@ -29241,8 +28968,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/shadow_cascades/fit.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/shadow_cascades/fit.rs",
-      "source_sha256": "2b9b8190fd36ddd994d54b57d5c90797783cdc7ad4f9f03327798191e7cf5381",
-      "sha256": "2b9b8190fd36ddd994d54b57d5c90797783cdc7ad4f9f03327798191e7cf5381",
+      "source_sha256": "0b46ea7a4310365689e20360260a5053abcd4b3bcfecccee025466c14234f010",
+      "sha256": "0b46ea7a4310365689e20360260a5053abcd4b3bcfecccee025466c14234f010",
       "transformed": false
     },
     {
@@ -29773,8 +29500,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/surface_output_borrow.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/surface_output_borrow.rs",
-      "source_sha256": "0e309dff7fc347244410a1cac2b3ad5a9079b840afb402a6d42e09f7cebf73ea",
-      "sha256": "0e309dff7fc347244410a1cac2b3ad5a9079b840afb402a6d42e09f7cebf73ea",
+      "source_sha256": "2ca7cdca80af3e4936fb8a788e8e936773c8bbb87a2db3ca4ddf137833f9d710",
+      "sha256": "2ca7cdca80af3e4936fb8a788e8e936773c8bbb87a2db3ca4ddf137833f9d710",
       "transformed": false
     },
     {
@@ -31173,8 +30900,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/textures/streaming/demand/projection.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/textures/streaming/demand/projection.rs",
-      "source_sha256": "e31fc1cbc6f9b10e8d7304a39213801f7ea479acef5f9a9fae67743e9e174777",
-      "sha256": "e31fc1cbc6f9b10e8d7304a39213801f7ea479acef5f9a9fae67743e9e174777",
+      "source_sha256": "4dcc2b0f35c7e6a018f2259b5b8fb5c7153e29e893dc9242d7eedcef3b36b734",
+      "sha256": "4dcc2b0f35c7e6a018f2259b5b8fb5c7153e29e893dc9242d7eedcef3b36b734",
       "transformed": false
     },
     {
@@ -31306,8 +31033,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/view_params.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/view_params.rs",
-      "source_sha256": "f0f4cce45ff8b4f1ef87f7daf1cb5c273f1cb18ed4bbd888edd1807a1d0cd163",
-      "sha256": "f0f4cce45ff8b4f1ef87f7daf1cb5c273f1cb18ed4bbd888edd1807a1d0cd163",
+      "source_sha256": "59fa1df626467b3ee49c181ca9b912f65a1f4585b9f708b85412ad729d86a3a2",
+      "sha256": "59fa1df626467b3ee49c181ca9b912f65a1f4585b9f708b85412ad729d86a3a2",
       "transformed": false
     },
     {
@@ -31810,8 +31537,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/visibility/lod/tests/reverse_near.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/visibility/lod/tests/reverse_near.rs",
-      "source_sha256": "24b7871b42ceb792c041dfbe882c0facc0254017c3cb5d876fc0ae5f19a8aab3",
-      "sha256": "24b7871b42ceb792c041dfbe882c0facc0254017c3cb5d876fc0ae5f19a8aab3",
+      "source_sha256": "b39f75689f9adad78f58bc9f53b9b71011a8fd2b5c116ea27566bc6303e91f40",
+      "sha256": "b39f75689f9adad78f58bc9f53b9b71011a8fd2b5c116ea27566bc6303e91f40",
       "transformed": false
     },
     {
@@ -32146,8 +31873,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/transforms.rs",
       "path": "crates/xor-render/src/canvas_wgpu/transforms.rs",
-      "source_sha256": "18570ad8bf38d88802e77e4e479a35dc75fae5221caddfc1410410ef9d7e75a7",
-      "sha256": "18570ad8bf38d88802e77e4e479a35dc75fae5221caddfc1410410ef9d7e75a7",
+      "source_sha256": "9af8705067803535df980e023fd10eac5716164cd450b9851e4c44da3c17f132",
+      "sha256": "9af8705067803535df980e023fd10eac5716164cd450b9851e4c44da3c17f132",
       "transformed": false
     },
     {
@@ -32573,8 +32300,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/view_interaction/navigation.rs",
       "path": "crates/xor-render/src/canvas_wgpu/view_interaction/navigation.rs",
-      "source_sha256": "816d472368a9c8da70d533350a734bd9a395f1cd46baef398b519345dd253589",
-      "sha256": "816d472368a9c8da70d533350a734bd9a395f1cd46baef398b519345dd253589",
+      "source_sha256": "2a52dc74fa7bf3dd1f9f6d0d6f2dcacfc3e0bc528e14a17a97e15f033b7a03f8",
+      "sha256": "2a52dc74fa7bf3dd1f9f6d0d6f2dcacfc3e0bc528e14a17a97e15f033b7a03f8",
       "transformed": false
     },
     {
@@ -32594,8 +32321,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/view_interaction/spatial_queries.rs",
       "path": "crates/xor-render/src/canvas_wgpu/view_interaction/spatial_queries.rs",
-      "source_sha256": "f7ce8fbaf2ab560e7648d99c56acb445288961ca8b72406a84485a738ef543b9",
-      "sha256": "f7ce8fbaf2ab560e7648d99c56acb445288961ca8b72406a84485a738ef543b9",
+      "source_sha256": "817e12d931c5017e5852610f5bf7fd9feb3475f50167361422d215fe3971f260",
+      "sha256": "817e12d931c5017e5852610f5bf7fd9feb3475f50167361422d215fe3971f260",
       "transformed": false
     },
     {
@@ -32629,22 +32356,22 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/views/camera/sky/tests.rs",
       "path": "crates/xor-render/src/canvas_wgpu/views/camera/sky/tests.rs",
-      "source_sha256": "ca92f02233067f0b6c52e090375fa722662f0be4644345f09b635bbd071fbb5b",
-      "sha256": "ca92f02233067f0b6c52e090375fa722662f0be4644345f09b635bbd071fbb5b",
+      "source_sha256": "db42df569c5b0f72662b4afbe876860ff58ca210e21f0faee044221eebd699c1",
+      "sha256": "db42df569c5b0f72662b4afbe876860ff58ca210e21f0faee044221eebd699c1",
       "transformed": false
     },
     {
       "source": "crates/xor-render/src/canvas_wgpu/views/camera/sky.rs",
       "path": "crates/xor-render/src/canvas_wgpu/views/camera/sky.rs",
-      "source_sha256": "25338feb6127d7a9aaae4ec029da8d7a9ea44f854e3f2d5b4da926b61da718f0",
-      "sha256": "25338feb6127d7a9aaae4ec029da8d7a9ea44f854e3f2d5b4da926b61da718f0",
+      "source_sha256": "e97148890a6b0c1488cbcd014e93b8e430320e389a42b0b3b5b1c7bbfdcc2e04",
+      "sha256": "e97148890a6b0c1488cbcd014e93b8e430320e389a42b0b3b5b1c7bbfdcc2e04",
       "transformed": false
     },
     {
       "source": "crates/xor-render/src/canvas_wgpu/views/camera.rs",
       "path": "crates/xor-render/src/canvas_wgpu/views/camera.rs",
-      "source_sha256": "f4963c14372df463ca2b7e34618f02a7d0cc5d1c3f0b1baf7405362afa6b1afb",
-      "sha256": "f4963c14372df463ca2b7e34618f02a7d0cc5d1c3f0b1baf7405362afa6b1afb",
+      "source_sha256": "7e62addd6386a60e6ee3db1b121c4c532500922a5b0c5c1168d55c57cd158a83",
+      "sha256": "7e62addd6386a60e6ee3db1b121c4c532500922a5b0c5c1168d55c57cd158a83",
       "transformed": false
     },
     {
@@ -32657,22 +32384,22 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/views/clip_bounds/depth_tests.rs",
       "path": "crates/xor-render/src/canvas_wgpu/views/clip_bounds/depth_tests.rs",
-      "source_sha256": "27a110e10d67b81b436a37ed9072c91fe427b47655a3dfe142c797803daeb377",
-      "sha256": "27a110e10d67b81b436a37ed9072c91fe427b47655a3dfe142c797803daeb377",
+      "source_sha256": "b422c5f0ee6ffaf0bd472166842bdb230f42bde2d41f203e85335d3785efe34b",
+      "sha256": "b422c5f0ee6ffaf0bd472166842bdb230f42bde2d41f203e85335d3785efe34b",
       "transformed": false
     },
     {
       "source": "crates/xor-render/src/canvas_wgpu/views/clip_bounds/tests.rs",
       "path": "crates/xor-render/src/canvas_wgpu/views/clip_bounds/tests.rs",
-      "source_sha256": "e3cefd874b5d7d9bcaa1a0bca32b62d9f8d0074b9dcdab41d730d302c53f09f1",
-      "sha256": "e3cefd874b5d7d9bcaa1a0bca32b62d9f8d0074b9dcdab41d730d302c53f09f1",
+      "source_sha256": "bc26f894e7e831f93772ab7a33cc51c36ea5bd4d902ed4347080948526e864fd",
+      "sha256": "bc26f894e7e831f93772ab7a33cc51c36ea5bd4d902ed4347080948526e864fd",
       "transformed": false
     },
     {
       "source": "crates/xor-render/src/canvas_wgpu/views/clip_bounds.rs",
       "path": "crates/xor-render/src/canvas_wgpu/views/clip_bounds.rs",
-      "source_sha256": "2c85cfcddd8eaf451b1787b47d6f99b90ec5078c5656b0db51a55017f7a82ee7",
-      "sha256": "2c85cfcddd8eaf451b1787b47d6f99b90ec5078c5656b0db51a55017f7a82ee7",
+      "source_sha256": "715f9ba15310cf777fd2c0d4eae9a6fca1223daa097c30a30aea465b316ab8d0",
+      "sha256": "715f9ba15310cf777fd2c0d4eae9a6fca1223daa097c30a30aea465b316ab8d0",
       "transformed": false
     },
     {
@@ -32685,8 +32412,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/views/frustum.rs",
       "path": "crates/xor-render/src/canvas_wgpu/views/frustum.rs",
-      "source_sha256": "0966ddfde5bc0337b19f95bb0510bee2cc9baf10473be94479231edadbadb123",
-      "sha256": "0966ddfde5bc0337b19f95bb0510bee2cc9baf10473be94479231edadbadb123",
+      "source_sha256": "e15bfd50d1393e7144a8884e9a88555055720818cde4239c00de91d96f88dc55",
+      "sha256": "e15bfd50d1393e7144a8884e9a88555055720818cde4239c00de91d96f88dc55",
       "transformed": false
     },
     {
@@ -32706,8 +32433,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/views/geometry.rs",
       "path": "crates/xor-render/src/canvas_wgpu/views/geometry.rs",
-      "source_sha256": "cca7be975f0d99faca222b33ff1efe2784413d4c0d4031eacfb854ae573d304f",
-      "sha256": "cca7be975f0d99faca222b33ff1efe2784413d4c0d4031eacfb854ae573d304f",
+      "source_sha256": "94719e28289a70d0f31a68bf7a375b05dc7ddbde5cb792be599d93df35fc1ab1",
+      "sha256": "94719e28289a70d0f31a68bf7a375b05dc7ddbde5cb792be599d93df35fc1ab1",
       "transformed": false
     },
     {
@@ -32755,8 +32482,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/views/reverse_tests.rs",
       "path": "crates/xor-render/src/canvas_wgpu/views/reverse_tests.rs",
-      "source_sha256": "47e2d9612efecbb3ff35a4d7f320dd9d96e5fa3682dce4a8e5314e3cae284730",
-      "sha256": "47e2d9612efecbb3ff35a4d7f320dd9d96e5fa3682dce4a8e5314e3cae284730",
+      "source_sha256": "7dc4325c359ef9a43a2d601bb21f59647da5029a8796a5b99ed29585c4dbcef3",
+      "sha256": "7dc4325c359ef9a43a2d601bb21f59647da5029a8796a5b99ed29585c4dbcef3",
       "transformed": false
     },
     {
@@ -32776,22 +32503,22 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/views/temporal.rs",
       "path": "crates/xor-render/src/canvas_wgpu/views/temporal.rs",
-      "source_sha256": "d88b1c7b0342f0614ff4c6a839f198eaa1636227df8556a5c5ebef7ad5d5e30e",
-      "sha256": "d88b1c7b0342f0614ff4c6a839f198eaa1636227df8556a5c5ebef7ad5d5e30e",
+      "source_sha256": "f1747a8befa4530fa2a32236a4a5ac719c7feb52daf5496452385c2d0ae59042",
+      "sha256": "f1747a8befa4530fa2a32236a4a5ac719c7feb52daf5496452385c2d0ae59042",
       "transformed": false
     },
     {
       "source": "crates/xor-render/src/canvas_wgpu/views/temporal_tests.rs",
       "path": "crates/xor-render/src/canvas_wgpu/views/temporal_tests.rs",
-      "source_sha256": "f3a966eb0434a2aaacc88195db7f531676351146aa5d496428c2e53df8aaafb1",
-      "sha256": "f3a966eb0434a2aaacc88195db7f531676351146aa5d496428c2e53df8aaafb1",
+      "source_sha256": "af91963c273f3c9ae142007e12c052236d1da44f52d75e09e9f559852ce324f3",
+      "sha256": "af91963c273f3c9ae142007e12c052236d1da44f52d75e09e9f559852ce324f3",
       "transformed": false
     },
     {
       "source": "crates/xor-render/src/canvas_wgpu/views/tests.rs",
       "path": "crates/xor-render/src/canvas_wgpu/views/tests.rs",
-      "source_sha256": "a3f07a7e6999037048d74d82e887d210837c97ef2730c0fe8a8487b2d27e14dc",
-      "sha256": "a3f07a7e6999037048d74d82e887d210837c97ef2730c0fe8a8487b2d27e14dc",
+      "source_sha256": "14b0e76ab44789501b9e3d6dd5e075515c7a13f6d63e9abc6cdbdd2e0cbbf715",
+      "sha256": "14b0e76ab44789501b9e3d6dd5e075515c7a13f6d63e9abc6cdbdd2e0cbbf715",
       "transformed": false
     },
     {
@@ -32860,8 +32587,8 @@
     {
       "source": "crates/xor-render/src/depth_of_field.rs",
       "path": "crates/xor-render/src/depth_of_field.rs",
-      "source_sha256": "4d65721e73a8c6f12bc7d6d38941cc46bd881b624e30ccdc5ee640f2ac25d0ab",
-      "sha256": "4d65721e73a8c6f12bc7d6d38941cc46bd881b624e30ccdc5ee640f2ac25d0ab",
+      "source_sha256": "fbf413b0618baf6387c44c450b8f48029ff24504333d539a508198d52eaa55a9",
+      "sha256": "fbf413b0618baf6387c44c450b8f48029ff24504333d539a508198d52eaa55a9",
       "transformed": false
     },
     {
@@ -32874,8 +32601,8 @@
     {
       "source": "crates/xor-render/src/global_illumination.rs",
       "path": "crates/xor-render/src/global_illumination.rs",
-      "source_sha256": "be00e1c95f891837a0f4c97b4565d4e47b6e130993a6379c835d8431b384f255",
-      "sha256": "be00e1c95f891837a0f4c97b4565d4e47b6e130993a6379c835d8431b384f255",
+      "source_sha256": "94561dd4617a5d8b7e77632302e7de4c637b846f1d6413607e673511b624eb88",
+      "sha256": "94561dd4617a5d8b7e77632302e7de4c637b846f1d6413607e673511b624eb88",
       "transformed": false
     },
     {
@@ -32916,8 +32643,8 @@
     {
       "source": "crates/xor-render/src/gpu_particle_system.rs",
       "path": "crates/xor-render/src/gpu_particle_system.rs",
-      "source_sha256": "881b60d061e19bc1580a3258f2ae6fb52002e0cb9b32a24670c68445c9d0c31e",
-      "sha256": "881b60d061e19bc1580a3258f2ae6fb52002e0cb9b32a24670c68445c9d0c31e",
+      "source_sha256": "a2710209f86c84be6ebdd4edde0b8d0da87026ceb1507213f221036d26f09852",
+      "sha256": "a2710209f86c84be6ebdd4edde0b8d0da87026ceb1507213f221036d26f09852",
       "transformed": false
     },
     {
@@ -32986,8 +32713,8 @@
     {
       "source": "crates/xor-render/src/light_attenuation.rs",
       "path": "crates/xor-render/src/light_attenuation.rs",
-      "source_sha256": "2237d1d7af8c811655567ccbf4fd0ebfa7cd758cc23204ef320105b820885be5",
-      "sha256": "2237d1d7af8c811655567ccbf4fd0ebfa7cd758cc23204ef320105b820885be5",
+      "source_sha256": "1b0e41dc79fda0a1f09a3979f587ba79675eb01ad897d3e7e4fd8d9a490fdb6e",
+      "sha256": "1b0e41dc79fda0a1f09a3979f587ba79675eb01ad897d3e7e4fd8d9a490fdb6e",
       "transformed": false
     },
     {
@@ -33000,15 +32727,15 @@
     {
       "source": "crates/xor-render/src/light_probe.rs",
       "path": "crates/xor-render/src/light_probe.rs",
-      "source_sha256": "71088ba8a6e0d4a02d12dac6ae9cdb91de035d01e4fea232a2d7f5300effca50",
-      "sha256": "71088ba8a6e0d4a02d12dac6ae9cdb91de035d01e4fea232a2d7f5300effca50",
+      "source_sha256": "7f615e6a170e5d8c4eeeb52fc98d6e997aca3d2abcbeca1e42571037ea18b6ef",
+      "sha256": "7f615e6a170e5d8c4eeeb52fc98d6e997aca3d2abcbeca1e42571037ea18b6ef",
       "transformed": false
     },
     {
       "source": "crates/xor-render/src/light_volume.rs",
       "path": "crates/xor-render/src/light_volume.rs",
-      "source_sha256": "f0857bc7d23900812e77f0aaeac597bb45b5b5140c36e094afbb99a0c7327173",
-      "sha256": "f0857bc7d23900812e77f0aaeac597bb45b5b5140c36e094afbb99a0c7327173",
+      "source_sha256": "fd929d6693420ac8ad0c38fd6df9faf98ea285726c96e792bc59c4bc3cb91c5c",
+      "sha256": "fd929d6693420ac8ad0c38fd6df9faf98ea285726c96e792bc59c4bc3cb91c5c",
       "transformed": false
     },
     {
@@ -33154,8 +32881,8 @@
     {
       "source": "crates/xor-render/src/particle_editor.rs",
       "path": "crates/xor-render/src/particle_editor.rs",
-      "source_sha256": "2fb6f7af84288d4a7832a5d509f124cd2477c0b6547f5a7463a4664125d4f722",
-      "sha256": "2fb6f7af84288d4a7832a5d509f124cd2477c0b6547f5a7463a4664125d4f722",
+      "source_sha256": "10b015a9c13be23b8917142679c77d58595ec7a3a070894a0cac05ed19b1feb2",
+      "sha256": "10b015a9c13be23b8917142679c77d58595ec7a3a070894a0cac05ed19b1feb2",
       "transformed": false
     },
     {
@@ -33175,8 +32902,8 @@
     {
       "source": "crates/xor-render/src/particle_system.rs",
       "path": "crates/xor-render/src/particle_system.rs",
-      "source_sha256": "cdd909a9fa54f72ead82777b3169da889be2434e81e992e8552775ba58a75024",
-      "sha256": "cdd909a9fa54f72ead82777b3169da889be2434e81e992e8552775ba58a75024",
+      "source_sha256": "c7ff0fa0429419240f56b3bc6cc60e403375675f1a02222c2c06488a838ee03d",
+      "sha256": "c7ff0fa0429419240f56b3bc6cc60e403375675f1a02222c2c06488a838ee03d",
       "transformed": false
     },
     {
@@ -33231,8 +32958,8 @@
     {
       "source": "crates/xor-render/src/post_process_stack_editor.rs",
       "path": "crates/xor-render/src/post_process_stack_editor.rs",
-      "source_sha256": "e89608814ea7b4461794f8710435e4fe0001a0485361c24fbabecd49ef5334ee",
-      "sha256": "e89608814ea7b4461794f8710435e4fe0001a0485361c24fbabecd49ef5334ee",
+      "source_sha256": "1c6ac760c408e71ac0ed6ea0ae3e434ec0bcaf7e4d726d8b317ac398cdf24426",
+      "sha256": "1c6ac760c408e71ac0ed6ea0ae3e434ec0bcaf7e4d726d8b317ac398cdf24426",
       "transformed": false
     },
     {
@@ -37060,8 +36787,8 @@
     {
       "source": "crates/xor-render/src/reflection_probe.rs",
       "path": "crates/xor-render/src/reflection_probe.rs",
-      "source_sha256": "d0790423550c816435f75d8b2cf759af1f7986ab1e13225e433a91597911865d",
-      "sha256": "d0790423550c816435f75d8b2cf759af1f7986ab1e13225e433a91597911865d",
+      "source_sha256": "9a36a6e5b0d8b0a78f48d8e07f93f92ab7d02e852f18a63787e1fe171b0732b5",
+      "sha256": "9a36a6e5b0d8b0a78f48d8e07f93f92ab7d02e852f18a63787e1fe171b0732b5",
       "transformed": false
     },
     {
@@ -37102,8 +36829,8 @@
     {
       "source": "crates/xor-render/src/render_graph.rs",
       "path": "crates/xor-render/src/render_graph.rs",
-      "source_sha256": "b286c63eccf10617f421685194827a7f619682a9d681c864e1605741772ccedb",
-      "sha256": "b286c63eccf10617f421685194827a7f619682a9d681c864e1605741772ccedb",
+      "source_sha256": "6ada16c1b96d3b9fe96ad33c0276c28dafbb0147f9d922ea7d70c007094150b6",
+      "sha256": "6ada16c1b96d3b9fe96ad33c0276c28dafbb0147f9d922ea7d70c007094150b6",
       "transformed": false
     },
     {
@@ -37165,8 +36892,8 @@
     {
       "source": "crates/xor-render/src/shadow_map.rs",
       "path": "crates/xor-render/src/shadow_map.rs",
-      "source_sha256": "1248301b8d9c7c0b1f7ff1b04b4fe1e4b7b8ff8a201535dce3e9b0c6b08ec929",
-      "sha256": "1248301b8d9c7c0b1f7ff1b04b4fe1e4b7b8ff8a201535dce3e9b0c6b08ec929",
+      "source_sha256": "7306ac59d63afa1500801bb21f7606f6b52471db0864838a04a66a1b972d4a8b",
+      "sha256": "7306ac59d63afa1500801bb21f7606f6b52471db0864838a04a66a1b972d4a8b",
       "transformed": false
     },
     {
@@ -37186,8 +36913,8 @@
     {
       "source": "crates/xor-render/src/ssr.rs",
       "path": "crates/xor-render/src/ssr.rs",
-      "source_sha256": "168c3113b7ee6a3ca1851d6cf497c2987798da314d23679d0f8b9c0bd982b9df",
-      "sha256": "168c3113b7ee6a3ca1851d6cf497c2987798da314d23679d0f8b9c0bd982b9df",
+      "source_sha256": "bd88a3421578e34d8df0d0862715088bacb146168e77abbda5e991b127daceb8",
+      "sha256": "bd88a3421578e34d8df0d0862715088bacb146168e77abbda5e991b127daceb8",
       "transformed": false
     },
     {
@@ -37228,8 +36955,8 @@
     {
       "source": "crates/xor-render/src/tile_renderer.rs",
       "path": "crates/xor-render/src/tile_renderer.rs",
-      "source_sha256": "98d06145a21bda6074d8ff7aff087a7f43876c512428a6de6602671b3c414f6a",
-      "sha256": "98d06145a21bda6074d8ff7aff087a7f43876c512428a6de6602671b3c414f6a",
+      "source_sha256": "0ace9fbe8a4162e1505d8e207a64791816b8c66ec839b96c256213a4165bf5e5",
+      "sha256": "0ace9fbe8a4162e1505d8e207a64791816b8c66ec839b96c256213a4165bf5e5",
       "transformed": false
     },
     {
@@ -37256,8 +36983,8 @@
     {
       "source": "crates/xor-render/src/volumetric_fog_atmosphere.rs",
       "path": "crates/xor-render/src/volumetric_fog_atmosphere.rs",
-      "source_sha256": "903e27f91b5af6bc3825528a05ea3c12dcdf925e2af9a534c435ffa5e9178a36",
-      "sha256": "903e27f91b5af6bc3825528a05ea3c12dcdf925e2af9a534c435ffa5e9178a36",
+      "source_sha256": "5a8d8185e7de2e308488340e7e0fc0769cc3a981ea9ecd5e39b31727fe774bb8",
+      "sha256": "5a8d8185e7de2e308488340e7e0fc0769cc3a981ea9ecd5e39b31727fe774bb8",
       "transformed": false
     },
     {
@@ -37312,8 +37039,8 @@
     {
       "source": "crates/xor-render/src/volumetric_lighting.rs",
       "path": "crates/xor-render/src/volumetric_lighting.rs",
-      "source_sha256": "4f5eaaf1c9843afc6878639407fa100b4fdfdb2718219e3c44c93dd82fec7c7c",
-      "sha256": "4f5eaaf1c9843afc6878639407fa100b4fdfdb2718219e3c44c93dd82fec7c7c",
+      "source_sha256": "a432c3682e224bc7b726db0b2f2bb19a3f375eb0997f17401e00f654e5ae30c5",
+      "sha256": "a432c3682e224bc7b726db0b2f2bb19a3f375eb0997f17401e00f654e5ae30c5",
       "transformed": false
     },
     {
@@ -37354,8 +37081,8 @@
     {
       "source": "crates/xor-terrain-streaming/Cargo.toml",
       "path": "crates/xor-terrain-streaming/Cargo.toml",
-      "source_sha256": "191c0b654dcb324ff6f8f4746d6d80f9f2f45e1b5416c88cae40e21e668d54c4",
-      "sha256": "c2d65339c6d93f02b4f8584f30fb976184bd2b437dfff3015f7b8e7f8ba489c1",
+      "source_sha256": "26098ba9340b3fb765598b91aeee3b6c16253ea8c760d796a42ce5ed6049d3bd",
+      "sha256": "e301276fcb5bce59490c0e3966df715ed084ae31dfaa57040e706b7d1b17f8bd",
       "transformed": true
     },
     {
@@ -37403,8 +37130,8 @@
     {
       "source": "crates/xor-terrain-streaming/src/lib.rs",
       "path": "crates/xor-terrain-streaming/src/lib.rs",
-      "source_sha256": "013a6f9cc004ee72be7d7b1cb11a979b3da5fdd0b5a5f505f6058eab9bce7073",
-      "sha256": "013a6f9cc004ee72be7d7b1cb11a979b3da5fdd0b5a5f505f6058eab9bce7073",
+      "source_sha256": "992a92e7b5e500499127e62cc3c3205e22f2d5168cd1cfa8e01c68c5411c9fa1",
+      "sha256": "992a92e7b5e500499127e62cc3c3205e22f2d5168cd1cfa8e01c68c5411c9fa1",
       "transformed": false
     },
     {
@@ -37431,15 +37158,15 @@
     {
       "source": "crates/xor-terrain-streaming/src/tileset/bounds.rs",
       "path": "crates/xor-terrain-streaming/src/tileset/bounds.rs",
-      "source_sha256": "17d2b134cbafacc7272e9d6eeda10265995e99814101401d2c69c1760f9ffcf9",
-      "sha256": "17d2b134cbafacc7272e9d6eeda10265995e99814101401d2c69c1760f9ffcf9",
+      "source_sha256": "178bf64006f467c528c099d45a2830273f7f718505da917c212e9cf58d075381",
+      "sha256": "178bf64006f467c528c099d45a2830273f7f718505da917c212e9cf58d075381",
       "transformed": false
     },
     {
       "source": "crates/xor-terrain-streaming/src/tileset/decode.rs",
       "path": "crates/xor-terrain-streaming/src/tileset/decode.rs",
-      "source_sha256": "dcc3220f153085655396830aa6623fba3503887cd0528efe24640575b777f0dd",
-      "sha256": "dcc3220f153085655396830aa6623fba3503887cd0528efe24640575b777f0dd",
+      "source_sha256": "46aee1eb18857cae16e3607a9fffebd25795ebae4e070723d58b0a2a51da1983",
+      "sha256": "46aee1eb18857cae16e3607a9fffebd25795ebae4e070723d58b0a2a51da1983",
       "transformed": false
     },
     {
@@ -37459,8 +37186,8 @@
     {
       "source": "crates/xor-terrain-streaming/src/tileset.rs",
       "path": "crates/xor-terrain-streaming/src/tileset.rs",
-      "source_sha256": "e01554197c3b715731d1f586b783e94c86bbcf91c4b2b36a0b6f6abe2fc41b69",
-      "sha256": "e01554197c3b715731d1f586b783e94c86bbcf91c4b2b36a0b6f6abe2fc41b69",
+      "source_sha256": "31147e36efb4dd2a25a236dc56ab35d363636564c0936b1cfd4d7bd0f36ea9d5",
+      "sha256": "31147e36efb4dd2a25a236dc56ab35d363636564c0936b1cfd4d7bd0f36ea9d5",
       "transformed": false
     },
     {
@@ -44123,7 +43850,7 @@
     {
       "source": null,
       "path": "Cargo.toml",
-      "sha256": "4f6c359ba2f62220094efd4b6473ab8ae06a84cc7be6d526a107f7f7e2484f31",
+      "sha256": "5a9e0098378b17fa85dc3379f6bc9bbaf7076968e9849772635cb03212c2d8a2",
       "transformed": true
     },
     {

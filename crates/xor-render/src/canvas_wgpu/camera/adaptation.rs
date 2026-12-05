@@ -1,7 +1,7 @@
 //! 导航控制器只在换作者相机时适配；保持完整投影值，不用于渲染解析。
 use super::OrbitCamera;
 use crate::{canvas_scene::CanvasProjection, canvas_wgpu::views::ViewCamera};
-use xor_math::Vec3;
+use rcmg_game::Vec3;
 
 impl OrbitCamera {
     pub(in crate::canvas_wgpu) fn apply_validated_view_camera(&mut self, view: ViewCamera) {

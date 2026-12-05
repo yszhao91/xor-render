@@ -1,6 +1,6 @@
 //! 相机手势遵守已验证的观察上方向；行星/倾斜作者不能被写死为全局 Y 轴。
 use super::*;
-use xor_math::Quat;
+use rcmg_core::Quat;
 
 impl OrbitCamera {
     pub(super) fn rotate_navigation(&mut self, yaw_delta: f32, pitch_delta: f32) {

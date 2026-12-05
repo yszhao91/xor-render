@@ -1,8 +1,8 @@
-use xor_math::Quat;
+use rcmg_core::Quat;
 /// 光照体积系统
 ///
 /// 用于优化光照计算和剔除
-use xor_math::Vec3;
+use rcmg_game::Vec3;
 
 /// 光照体积形状
 #[derive(Debug, Clone, Copy, PartialEq)]

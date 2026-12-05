@@ -9,7 +9,8 @@ use crate::{
     canvas_wgpu::camera::OrbitCamera,
     production::TemporalAaMode,
 };
-use xor_math::{Mat4, Vec4};
+use rcmg_core::Mat4;
+use rcmg_game::Vec4;
 
 fn source(projection: CanvasProjection) -> CanvasSceneCamera {
     CanvasSceneCamera {

@@ -1,7 +1,8 @@
 //! 交互算法借统一相机数学；兼容Orbit和严格ViewCamera不复制拾取实现。
 use super::*;
 use crate::canvas_scene::CanvasLayerMask;
-use xor_math::{Ray, Vec3};
+use rcmg_game::Vec3;
+use rcmg_geometry::Ray;
 
 pub(in crate::canvas_wgpu) trait InteractionCamera: Copy {
     fn ray(self, pointer: [f32; 2], aspect: f32) -> Ray;

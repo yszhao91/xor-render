@@ -1,7 +1,7 @@
 /// GPU粒子系统
 ///
 /// 提供GPU驱动的粒子模拟和渲染，支持百万级粒子
-use xor_math::{Vec3, Vec4};
+use rcmg_game::{Vec3, Vec4};
 
 /// GPU缓冲句柄
 pub type GpuBufferHandle = u64;

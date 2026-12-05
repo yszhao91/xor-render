@@ -137,7 +137,7 @@ impl RenderGraph {
         // 领域只提供原依赖邻接，保留升序根和邻接插入顺序。
         let mut roots: Vec<_> = self.nodes.keys().map(|id| id.0).collect();
         roots.sort_unstable();
-        let result = xor_math::graph::depth_first_finish(roots, |id| {
+        let result = rcmg_core::directed_graph::depth_first_finish(roots, |id| {
             self.nodes
                 .get(&PassId::new(*id))
                 .into_iter()

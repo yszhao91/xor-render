@@ -1,5 +1,5 @@
+use rcmg_game::{Vec3, Vec4};
 use std::collections::HashMap;
-use xor_math::{Vec3, Vec4};
 
 /// 粒子系统预设
 #[derive(Debug, Clone)]

@@ -1,7 +1,8 @@
 //! Canvas 场景灯光快照到紧凑 GPU 参数的转换。
 
 use crate::canvas_scene::{CanvasLightKind, CanvasSceneSnapshot};
-use xor_math::{Mat4, Vec3};
+use rcmg_core::Mat4;
+use rcmg_game::Vec3;
 mod directional_presence;
 mod shadow_projection;
 use shadow_projection::shadow_matrix;

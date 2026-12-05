@@ -2,12 +2,13 @@
 use super::*;
 mod support;
 use crate::canvas_wgpu::scene::mesh::{
-    PrimitiveMeshes, SceneMeshAssetView, build_scene_with_assets,
+    build_scene_with_assets, PrimitiveMeshes, SceneMeshAssetView,
 };
 use crate::canvas_wgpu::scene::view_params::columns;
 use crate::{canvas_scene::*, production::*};
+use rcmg_core::{Mat4, Quat};
+use rcmg_game::{Vec3, Vec4};
 use std::{collections::HashMap, sync::Arc};
-use xor_math::{Mat4, Quat, Vec3, Vec4};
 
 pub(crate) fn input() -> (CanvasSceneSnapshot, RenderAssetSnapshot) {
     let source = Arc::new(

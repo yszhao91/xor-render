@@ -1,7 +1,7 @@
 //! 独立物理距离半空间与真实作者投影；GPU选择行为仍由公开LOD近面合同验收。
 use crate::canvas::author_camera::projection::projection;
 use crate::canvas_scene::CanvasProjection;
-use xor_math::Vec4;
+use rcmg_game::Vec4;
 
 #[test]
 fn reverse_lod_near_half_space_keeps_touching_and_crossing_bounds_at_base() {

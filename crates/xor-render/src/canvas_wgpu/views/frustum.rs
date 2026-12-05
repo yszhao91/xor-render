@@ -1,7 +1,7 @@
 //! CSM借同次P/VP的眼深度切片；pose-free角点只决定尺寸，世界角点决定位置。
 use super::{invalid, ViewCamera};
 use crate::canvas_wgpu::CanvasRenderError;
-use xor_math::Mat4;
+use rcmg_core::Mat4;
 
 #[derive(Clone, Copy, Debug)]
 pub(in crate::canvas_wgpu) struct FrustumSlice {

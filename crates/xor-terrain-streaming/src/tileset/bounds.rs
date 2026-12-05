@@ -1,5 +1,6 @@
+use rcmg_core::Mat4;
+use rcmg_game::DVec4;
 use serde::Deserialize;
-use xor_math::{DVec4, Mat4};
 
 #[derive(Deserialize)]
 pub(super) struct Bounds {

@@ -91,7 +91,8 @@ fn world_surface_reconstruction_matches_original_pixels_after_real_right_bottom_
             views::{FrameViewsPlan, ViewCamera},
         },
     };
-    use xor_math::{DVec4, Mat4, Vec3};
+    use rcmg_core::Mat4;
+    use rcmg_game::{DVec4, Vec3};
     for projection in [
         CanvasProjection::Perspective {
             vertical_fov_degrees: 50.0,
@@ -185,8 +186,10 @@ fn world_surface_reconstruction_matches_original_pixels_after_real_right_bottom_
                 for axis in 0..3 {
                     // 条件误差必须仍在既有世界预算内，不能用大容差掩盖错误crop/逆矩阵。
                     assert!(bound[axis] <= output.world_frame.maximum_local_error());
-                    assert!((actual[axis]-expected[axis]).abs() <= bound[axis],
-                        "{projection:?} pixel={pixel:?} depth={depth} axis={axis} actual={actual:?} expected={expected:?} bound={bound:?}");
+                    assert!(
+                        (actual[axis] - expected[axis]).abs() <= bound[axis],
+                        "{projection:?} pixel={pixel:?} depth={depth} axis={axis} actual={actual:?} expected={expected:?} bound={bound:?}"
+                    );
                 }
                 // 反事实沿用original extent再次映NDC，重现历史双crop错误；须明确越界。
                 let wrong_h = actual_inverse * clip;
@@ -201,9 +204,9 @@ fn world_surface_reconstruction_matches_original_pixels_after_real_right_bottom_
     }
 }
 
-fn double_matrix(matrix: xor_math::Mat4) -> xor_math::Mat4<f64> {
-    use xor_math::DVec4;
-    let convert = |value: xor_math::Vec4| {
+fn double_matrix(matrix: rcmg_core::Mat4) -> rcmg_core::Mat4<f64> {
+    use rcmg_game::DVec4;
+    let convert = |value: rcmg_game::Vec4| {
         DVec4::new(
             f64::from(value.x),
             f64::from(value.y),
@@ -211,7 +214,7 @@ fn double_matrix(matrix: xor_math::Mat4) -> xor_math::Mat4<f64> {
             f64::from(value.w),
         )
     };
-    xor_math::Mat4::from_cols(
+    rcmg_core::Mat4::from_cols(
         convert(matrix.x_axis),
         convert(matrix.y_axis),
         convert(matrix.z_axis),
@@ -223,14 +226,14 @@ fn double_matrix(matrix: xor_math::Mat4) -> xor_math::Mat4<f64> {
 /// |delta_h_i|<=sum|E_ij*clip_j|；齐次相除界=(e_i+|p_i|e_w)/(|w|-e_w)。
 /// 另计f64运算、最终f32量化和世界原点相加，far小w自然放大条件误差。
 fn error_bound(
-    original: xor_math::Mat4<f64>,
-    actual: xor_math::Mat4<f64>,
-    crop: xor_math::Mat4<f64>,
-    clip: xor_math::DVec4,
+    original: rcmg_core::Mat4<f64>,
+    actual: rcmg_core::Mat4<f64>,
+    crop: rcmg_core::Mat4<f64>,
+    clip: rcmg_game::DVec4,
     frame: CanvasWorldFrame,
 ) -> [f64; 3] {
     let composed = actual * crop;
-    let values = |matrix: xor_math::Mat4<f64>| {
+    let values = |matrix: rcmg_core::Mat4<f64>| {
         [
             matrix.x_axis.to_array(),
             matrix.y_axis.to_array(),

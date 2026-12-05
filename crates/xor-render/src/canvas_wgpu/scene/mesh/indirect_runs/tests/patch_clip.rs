@@ -4,11 +4,11 @@ use crate::canvas_wgpu::scene::view_params::columns;
 use crate::canvas_wgpu::scene::{
     bounds::SceneAabb,
     draw_count::DrawCountRoute,
-    draw_routes::{SceneDrawRoutes, clip_runs},
+    draw_routes::{clip_runs, SceneDrawRoutes},
     mesh::SceneInstance,
     shadow_draw_routes::ShadowDrawRoutes,
 };
-use xor_math::Mat4;
+use rcmg_core::Mat4;
 
 #[test]
 fn terrain_patch_clip_mdi_split_preserves_fixed_args_pages_and_discards_partial_count_cache() {
@@ -100,7 +100,7 @@ fn terrain_patch_clip_uses_current_instance_transform_and_keeps_unknown_or_wind_
         &input, 0, p
     ));
     input.instances[0] =
-        SceneInstance::new(Mat4::from_translation(xor_math::Vec3::X * 4.), [1.; 4]);
+        SceneInstance::new(Mat4::from_translation(rcmg_game::Vec3::X * 4.), [1.; 4]);
     assert!(
         !crate::canvas_wgpu::scene::mesh::patch_bounds::visible(&input, 0, p),
         "当前TRS变化必须立即生效"

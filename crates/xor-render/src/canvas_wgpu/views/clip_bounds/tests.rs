@@ -2,7 +2,7 @@
 use super::*;
 use crate::canvas_scene::{CanvasProjection, CanvasSceneCamera};
 use crate::canvas_wgpu::views::ViewCamera;
-use xor_math::Vec4;
+use rcmg_game::Vec4;
 fn camera(perspective: bool) -> ViewCamera {
     ViewCamera::from_scene(
         CanvasSceneCamera {

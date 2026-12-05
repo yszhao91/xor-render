@@ -1,4 +1,4 @@
-use xor_math::Vec3;
+use rcmg_game::Vec3;
 
 /// 散景形状
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

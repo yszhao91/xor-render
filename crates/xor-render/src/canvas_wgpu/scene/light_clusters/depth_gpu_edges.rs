@@ -1,13 +1,14 @@
 //! 非默认相机与数值退化域的实际GPU目录；只验证保守性，不代表生产图像验收。
 use super::depth_gpu_support::{assert_samples, encode};
-use super::gpu_tests::reverse::{NearBandSample, assert_near_band_sample};
+use super::gpu_tests::reverse::{assert_near_band_sample, NearBandSample};
 use super::gpu_tests::{light, lights_buffer, words};
 use super::{ClusterPlan, DepthParams, LightClusters};
 use crate::canvas::author_camera::projection::{orthographic_reverse_rh, perspective_reverse_rh};
 use crate::canvas_wgpu::{
     scene::gpu_tests::runtime_support::device_with_limits, uploads::FrameUploadPool,
 };
-use xor_math::{Mat4, Vec3};
+use rcmg_core::Mat4;
+use rcmg_game::Vec3;
 
 #[test]
 #[ignore = "真实GPU：旋转/顶视相机的真实线性视深度、透视log/正交linear及候选稀疏性"]

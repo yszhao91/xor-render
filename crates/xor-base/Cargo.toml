@@ -1,4 +1,4 @@
 # 由 Xor 单一源码导出；请在源仓库修改。
 "package" = { "name" = "xor-base", "edition" = "2024", "version" = "0.1.0", "license" = "MIT OR Apache-2.0", "authors" = ["赵耀圣(无尽星域（贵州）科技有限公司)"], "rust-version" = "1.94" }
-"dependencies" = { "xor-math" = { "path" = "../xor-math" } }
+"dependencies" = {  }
 "lib" = { "path" = "src/lib.rs" }

@@ -1,7 +1,8 @@
 //! 作者相机保持稳定；只有实际光栅VP抖动，剔除包含完整亚像素包络。
 use super::{FrameView, FrameViewsPlan, ViewCamera};
 use crate::{canvas::RenderCanvasProfile, production::TemporalAaMode};
-use xor_math::{Mat4, Vec4};
+use rcmg_core::Mat4;
+use rcmg_game::Vec4;
 
 impl FrameView {
     pub(in crate::canvas_wgpu) fn raster_camera(self) -> ViewCamera {

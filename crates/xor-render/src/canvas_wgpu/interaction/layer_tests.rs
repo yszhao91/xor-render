@@ -1,7 +1,7 @@
 //! 掩码影响真实交互生产入口；不将这些CPU合同冒充GPU验收。
 use super::*;
 use crate::canvas_scene::{CanvasLayerMask, CanvasSceneObject, CanvasSceneShape};
-use xor_math::Vec3;
+use rcmg_game::Vec3;
 
 fn input(phase: CanvasPointerPhase, pointer: [f32; 2]) -> CanvasPointerInput {
     CanvasPointerInput {

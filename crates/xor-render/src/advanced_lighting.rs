@@ -1,7 +1,8 @@
 /// 高级光照系统
 ///
 /// 提供级联阴影贴图、全局光照、光探针、光体积等高级光照特性
-use xor_math::{Mat4, Vec3};
+use rcmg_core::Mat4;
+use rcmg_game::Vec3;
 
 /// 纹理句柄
 pub type TextureHandle = u64;

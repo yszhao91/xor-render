@@ -1,5 +1,6 @@
 //! 对象位姿的纯数学权威；GPU、拾取与冷包预检保持同一乘法顺序。
-use xor_math::{Mat4, Vec3};
+use rcmg_core::Mat4;
+use rcmg_game::Vec3;
 
 /// 原对象TRS数值权威；冷材质frame与GPU使用同一乘法顺序，不复制另一套姿态算法。
 pub fn instance_transform(position: [f32; 3], rotation: [f32; 3], scale: [f32; 3]) -> Mat4 {

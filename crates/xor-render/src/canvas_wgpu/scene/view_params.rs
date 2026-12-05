@@ -5,7 +5,7 @@ use crate::canvas::RenderCanvasProfile;
 use crate::canvas::RenderCanvasRequest;
 use crate::canvas_wgpu::uploads::FrameUploads;
 use crate::canvas_wgpu::views::FrameViewsPlan;
-use xor_math::Mat4;
+use rcmg_core::Mat4;
 
 impl SceneRenderer {
     /// 保守的场景/Compute暂存余量加本批精确Post写入；最终prepare先于全部Copy。

@@ -1,4 +1,4 @@
-use xor_math::Vec3;
+use rcmg_game::Vec3;
 
 /// 体积光源
 #[derive(Debug, Clone)]

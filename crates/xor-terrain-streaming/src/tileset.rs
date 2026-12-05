@@ -7,7 +7,7 @@ pub use reference::TilesetReference;
 #[cfg(test)]
 mod tests;
 use crate::hierarchy::TileHierarchy;
-use xor_math::Mat4;
+use rcmg_core::Mat4;
 
 /// 元数据与相同索引的内容世界变换；没有网络、文件或 GPU 副作用。
 pub struct ImportedTileset {

@@ -1,10 +1,10 @@
 //! 指定作者近端球内点的独立f64贡献oracle；不允许通用样本过滤静默跳过。
 use super::{ClusterView, TestLight};
 use crate::canvas_wgpu::scene::{
-    light_clusters::{DepthParams, depth_gpu_support::reference_slice},
+    light_clusters::{depth_gpu_support::reference_slice, DepthParams},
     view_params::columns,
 };
-use xor_math::Mat4;
+use rcmg_core::Mat4;
 
 pub(in crate::canvas_wgpu::scene::light_clusters) struct NearBandSample {
     pub(in crate::canvas_wgpu::scene::light_clusters) index: usize,

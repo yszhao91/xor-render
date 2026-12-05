@@ -1,6 +1,6 @@
 //! 正交/透视/裁剪统一用实际VP的有理Jacobian上界；不读模拟可见性结果。
 use crate::canvas_wgpu::views::FrameView;
-use xor_math::Mat4;
+use rcmg_core::Mat4;
 fn columns(m: Mat4) -> [[f64; 4]; 4] {
     [
         m.x_axis.to_array(),

@@ -1,7 +1,7 @@
 /// 光照衰减系统
 ///
 /// 实现物理正确的光照衰减函数
-use xor_math::Vec3;
+use rcmg_game::Vec3;
 
 /// 光照衰减模型
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -1,8 +1,9 @@
 //! 场景网格的空间变换与顶点追加热路径。
 
-use xor_math::{Mat4, Vec3, Vec4};
+use rcmg_core::Mat4;
+use rcmg_game::{Vec3, Vec4};
 
-use crate::{Vertex, production::RenderMeshAsset};
+use crate::{production::RenderMeshAsset, Vertex};
 
 pub(super) use crate::canvas_wgpu::object_transform;
 

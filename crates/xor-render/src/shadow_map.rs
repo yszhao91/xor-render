@@ -1,7 +1,6 @@
-/// 阴影贴图系统
-///
-/// 支持方向光、点光源和聚光灯的阴影渲染
-use xor_math::{Mat4, Vec3};
+//! 阴影贴图系统：方向光、点光源和聚光灯。
+use rcmg_core::Mat4;
+use rcmg_game::Vec3;
 
 /// 阴影贴图类型
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

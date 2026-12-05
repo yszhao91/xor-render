@@ -1,6 +1,7 @@
 //! 作者相机的纯数学权威；冷打包与真实GPU视图复用同一计算。
 use crate::canvas_scene::CanvasSceneCamera;
-use xor_math::{Mat4, Vec3, Vec4};
+use rcmg_core::Mat4;
+use rcmg_game::{Vec3, Vec4};
 mod parts;
 pub(crate) mod projection;
 pub(crate) use parts::ResolvedAuthorCamera;

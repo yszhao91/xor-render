@@ -5,7 +5,8 @@ use crate::{
     canvas_scene::{CanvasLayerMask, CanvasProjection, CanvasSceneCamera},
     canvas_wgpu::camera::OrbitCamera,
 };
-use xor_math::{Mat4, Vec3};
+use rcmg_core::Mat4;
+use rcmg_game::Vec3;
 
 fn source() -> CanvasSceneCamera {
     CanvasSceneCamera {

@@ -1,5 +1,5 @@
 //! 共享原coarse的f64逆VP边界；屏幕子矩形与全视锥使用同一数值政策。
-use xor_math::Mat4;
+use rcmg_core::Mat4;
 /// 任一非有限/病态/过眼平面的域均拒绝；不得以空盒替代未知。
 pub(in crate::canvas_wgpu) fn bounds(vp: Mat4, clip_xy: [[f64; 2]; 2]) -> Option<[[f64; 3]; 2]> {
     bounds_with_depth(vp, clip_xy, [0., 1.])

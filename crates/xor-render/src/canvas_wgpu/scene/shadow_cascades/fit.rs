@@ -1,8 +1,9 @@
 //! 固定投影sphere/square与texel snapping；未来root只扩深度，不扫描所有对象。
 use super::split::invalid;
-use crate::canvas_wgpu::{CanvasRenderError, scene::bounds::SceneAabb, views::FrustumSlice};
+use crate::canvas_wgpu::{scene::bounds::SceneAabb, views::FrustumSlice, CanvasRenderError};
 use crate::production::ShadowCascadeSettings;
-use xor_math::{Mat4, Vec4};
+use rcmg_core::Mat4;
+use rcmg_game::Vec4;
 
 /// 已发布级联的世界格点与切线；只随成功帧移交，不进 GPU ABI。
 #[derive(Clone, Copy, Debug)]

@@ -2,7 +2,7 @@
 use super::gpu_tests::TestLight;
 use super::{ClusterView, DepthParams, LightClusters};
 use crate::canvas_wgpu::{scene::view_params::columns, uploads::FrameUploadPool};
-use xor_math::Mat4;
+use rcmg_core::Mat4;
 
 pub(super) fn encode(
     device: &wgpu::Device,

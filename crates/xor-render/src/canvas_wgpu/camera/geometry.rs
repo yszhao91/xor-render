@@ -1,7 +1,9 @@
 //! 相机投影/拾取几何；共享轨道相机状态，避免入口混入更多Shader合同。
 use super::OrbitCamera;
 use crate::canvas::author_camera::projection::{orthographic_reverse_rh, perspective_reverse_rh};
-use xor_math::{Mat4, Ray, Vec3, Vec4};
+use rcmg_core::Mat4;
+use rcmg_game::{Vec3, Vec4};
+use rcmg_geometry::Ray;
 
 impl OrbitCamera {
     /// 深度灯目录与投影使用同一look_at视图的负Z行，不能用Fragment.w代替正交深度。

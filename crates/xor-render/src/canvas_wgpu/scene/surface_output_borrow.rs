@@ -76,7 +76,7 @@ impl SceneRenderer {
             .collect()
     }
 }
-fn columns(matrix: xor_math::Mat4) -> [f32; 16] {
+fn columns(matrix: rcmg_core::Mat4) -> [f32; 16] {
     let columns = [
         matrix.x_axis.to_array(),
         matrix.y_axis.to_array(),

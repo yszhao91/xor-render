@@ -1,6 +1,6 @@
 //! 规范给定的齐次裁剪边界；独立常量，不从待测矩阵反推期望。
 use super::clip_to_viewport;
-use xor_math::Vec4;
+use rcmg_game::Vec4;
 
 #[test]
 fn viewport_projection_respects_finite_homogeneous_depth_and_positive_w() {

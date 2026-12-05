@@ -1,7 +1,7 @@
 /// 体积雾和大气散射系统
 ///
 /// 提供真实的大气渲染和雾效
-use xor_math::Vec3;
+use rcmg_game::Vec3;
 
 /// 雾类型
 #[derive(Debug, Clone, Copy, PartialEq)]

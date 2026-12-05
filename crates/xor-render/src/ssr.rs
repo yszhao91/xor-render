@@ -1,4 +1,4 @@
-use xor_math::{Vec2, Vec3, Vec4};
+use rcmg_game::{Vec2, Vec3, Vec4};
 
 /// SSR质量级别
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

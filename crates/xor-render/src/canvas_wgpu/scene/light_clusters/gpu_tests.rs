@@ -7,10 +7,11 @@ use crate::canvas_wgpu::{
     uploads::FrameUploadPool,
 };
 use bytemuck::{Pod, Zeroable};
+use rcmg_core::Mat4;
+use rcmg_game::Vec3;
 use wgpu::util::DeviceExt;
-use xor_math::{Mat4, Vec3};
 pub(super) mod reverse;
-use reverse::{NearBandSample, assert_near_band_sample};
+use reverse::{assert_near_band_sample, NearBandSample};
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]

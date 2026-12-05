@@ -1,6 +1,6 @@
 //! 只给实际静态来源的world乘法误差出具保守上界；不更改旧视锥min/max。
 use super::geometry::Aabb;
-use xor_math::Mat4;
+use rcmg_core::Mat4;
 
 pub(super) fn padding(local: Aabb, matrix: Mat4, world: Aabb) -> Option<f32> {
     let inherited = f64::from(local.occlusion_padding?);

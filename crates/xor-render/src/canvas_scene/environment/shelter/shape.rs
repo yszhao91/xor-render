@@ -1,6 +1,7 @@
 //! 尺寸和过渡带在作者局部坐标使用米；世界中心为f64，先相减再旋转和缩放。
+use rcmg_core::Quat;
+use rcmg_game::Vec3;
 use serde::{Deserialize, Serialize};
-use xor_math::{Quat, Vec3};
 type Bounds = ([f64; 3], [f64; 3]);
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -97,16 +98,16 @@ impl CanvasShelterVolume {
         let distance = match self.shape {
             CanvasShelterShape::Box {
                 half_extents_m: [x, y, z],
-            } => xor_math::geometry::box_sdf(p, Vec3::ZERO, Vec3::new(x, y, z) * 2.),
+            } => rcmg_game::volume::sdf::box_sdf(p, Vec3::ZERO, Vec3::new(x, y, z) * 2.),
             CanvasShelterShape::Sphere { radius_m } => {
-                xor_math::geometry::sphere_sdf(p, Vec3::ZERO, radius_m)
+                rcmg_game::volume::sdf::sphere(p, Vec3::ZERO, radius_m)
             }
             CanvasShelterShape::Capsule {
                 radius_m,
                 half_height_m,
             } => {
                 let line = half_height_m - radius_m;
-                xor_math::geometry::sphere_sdf(
+                rcmg_game::volume::sdf::sphere(
                     p,
                     Vec3::new(0., p.y.clamp(-line, line), 0.),
                     radius_m,

@@ -1,6 +1,7 @@
 //! Canvas 三维视口的轨道相机数学。
 
-use xor_math::{Mat4, Vec3, Vec4};
+use rcmg_core::Mat4;
+use rcmg_game::{Vec3, Vec4};
 mod adaptation;
 mod input;
 #[cfg(test)]

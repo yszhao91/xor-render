@@ -1,7 +1,7 @@
 //! 同一个只读查询和普通选择消费者验证遮挡/mask/裁剪，不冒充GPU验收。
 use super::*;
 use crate::canvas_scene::{CanvasLayerMask, CanvasProjection, CanvasSceneObject, CanvasSceneShape};
-use xor_math::Vec3;
+use rcmg_game::Vec3;
 
 fn camera(far: f32) -> OrbitCamera {
     let mut camera = OrbitCamera::default();
@@ -119,16 +119,12 @@ fn far_clip_and_scaled_ellipsoid_distance_use_world_ray_not_normalized_local_dis
         objects: vec![mesh(0.)],
         ..Default::default()
     };
-    assert!(
-        pointer_target(camera, &scene, [0.5, 0.5], 1.)
-            .picked_object_id
-            .is_none()
-    );
-    assert!(
-        ordinary(camera, &scene, [0.5, 0.5])
-            .picked_object_id
-            .is_none()
-    );
+    assert!(pointer_target(camera, &scene, [0.5, 0.5], 1.)
+        .picked_object_id
+        .is_none());
+    assert!(ordinary(camera, &scene, [0.5, 0.5])
+        .picked_object_id
+        .is_none());
 }
 #[test]
 fn rotated_mirrored_plane_is_bounded_and_two_sided_and_cube_does_not_use_a_sphere() {
@@ -174,11 +170,9 @@ fn rotated_mirrored_plane_is_bounded_and_two_sided_and_cube_does_not_use_a_spher
         objects: vec![cube],
         ..Default::default()
     };
-    assert!(
-        pointer_target(view, &scene, pointer, 1.)
-            .picked_object_id
-            .is_none()
-    );
+    assert!(pointer_target(view, &scene, pointer, 1.)
+        .picked_object_id
+        .is_none());
     assert!(ordinary(view, &scene, pointer).picked_object_id.is_none());
 }
 

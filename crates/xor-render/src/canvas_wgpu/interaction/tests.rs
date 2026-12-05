@@ -1,6 +1,6 @@
 use super::*;
 use crate::canvas_scene::{CanvasSceneObject, CanvasSceneShape};
-use xor_math::Vec3;
+use rcmg_game::Vec3;
 
 fn pointer(phase: CanvasPointerPhase, normalized_x: f32, normalized_y: f32) -> CanvasPointerInput {
     CanvasPointerInput {

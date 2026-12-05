@@ -6,13 +6,14 @@
 //! 上述SHA只标记历史底稿，当前参考不再是该原件的逐字副本。
 use super::super::bounds::SceneBounds;
 use super::super::materials::MaterialParameters;
-use super::super::mesh::{PrimitiveMeshes, SceneMesh, build_scene, geometry::business_tint};
+use super::super::mesh::{build_scene, geometry::business_tint, PrimitiveMeshes, SceneMesh};
 use super::*;
 use crate::canvas_wgpu::object_transform;
 use crate::production::{
     CompiledMaterialLibrary, RenderMeshAsset, RenderMeshVertex, RenderSubmesh,
 };
-use xor_math::{Mat4, Vec3};
+use rcmg_core::Mat4;
+use rcmg_game::Vec3;
 
 pub(super) struct FrozenChanges {
     source_records: Option<Vec<usize>>,
@@ -30,12 +31,11 @@ impl FrozenChanges {
         assert_eq!(self.surfaces, current.surfaces);
         assert_eq!(self.writes, current.writes);
         assert_eq!(self.materials, current.materials);
-        assert!(
-            self.transforms
-                .iter()
-                .copied()
-                .eq(current.prepared_transforms())
-        );
+        assert!(self
+            .transforms
+            .iter()
+            .copied()
+            .eq(current.prepared_transforms()));
     }
 
     pub(super) fn assert_reference(&self, other: &Self) {

@@ -15,7 +15,7 @@ use crate::{
         view_interaction::ViewInteractions,
     },
 };
-use xor_math::Vec3;
+use rcmg_game::Vec3;
 
 fn frame() -> CanvasWorldFrame {
     CanvasWorldFrame::new([100_000.0; 3], 0.001).unwrap()

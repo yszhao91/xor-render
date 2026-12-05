@@ -1,8 +1,9 @@
 //! 镜像分类与材质标志在只读计划/原子提交间保持一致。
-use super::super::mesh::{PrimitiveMeshes, build_scene};
+use super::super::mesh::{build_scene, PrimitiveMeshes};
 use super::*;
 use crate::production::CompiledMaterialLibrary;
-use xor_math::{Mat4, Vec3};
+use rcmg_core::Mat4;
+use rcmg_game::Vec3;
 
 #[test]
 fn mask_threshold_delta_keeps_k_plan_and_mode_change_requires_rebatch() {
@@ -21,11 +22,9 @@ fn mask_threshold_delta_keeps_k_plan_and_mode_change_requires_rebatch() {
     assert_eq!(changes.materials[0].1.flags[3], 0.75);
     scene.objects[0].material.inline_surface.alpha_mode =
         crate::production::RenderAlphaMode::Opaque;
-    assert!(
-        cache
-            .plan_delta(&scene, &[0], CanvasGizmoMode::Hidden, true)
-            .is_none()
-    );
+    assert!(cache
+        .plan_delta(&scene, &[0], CanvasGizmoMode::Hidden, true)
+        .is_none());
 }
 
 fn capture(scene: &CanvasSceneSnapshot) -> PersistentInstances {
@@ -82,11 +81,9 @@ fn parity_crossing_requires_rebuild_without_mutating_pending_cache() {
     let mut cache = capture(&scene);
     scene.objects[0].scale = [-1.0, 2.0, 0.5];
     for _ in 0..2 {
-        assert!(
-            cache
-                .plan_delta(&scene, &[0], CanvasGizmoMode::Hidden, true)
-                .is_none()
-        );
+        assert!(cache
+            .plan_delta(&scene, &[0], CanvasGizmoMode::Hidden, true)
+            .is_none());
         assert_eq!(cache.records[0].state.scale, [1.0; 3]);
     }
     cache = capture(&scene);
@@ -97,25 +94,21 @@ fn parity_crossing_requires_rebuild_without_mutating_pending_cache() {
     assert_eq!(plan.writes.len(), 1);
     assert!(plan.writes[0].1.mirrored());
     cache.commit(plan);
-    assert!(
-        cache
-            .plan_delta(&scene, &[0], CanvasGizmoMode::Hidden, true)
-            .unwrap()
-            .writes
-            .is_empty()
-    );
+    assert!(cache
+        .plan_delta(&scene, &[0], CanvasGizmoMode::Hidden, true)
+        .unwrap()
+        .writes
+        .is_empty());
     scene.objects[0].scale = [-2.0, -3.0, 0.7];
     assert!(cache.plan(&scene, CanvasGizmoMode::Hidden).is_none());
     scene.objects[0].visible = false;
     let hidden = capture(&scene);
     scene.objects[0].scale = [-2.0, 3.0, 0.7];
-    assert!(
-        hidden
-            .plan_delta(&scene, &[0], CanvasGizmoMode::Hidden, true)
-            .unwrap()
-            .writes
-            .is_empty()
-    );
+    assert!(hidden
+        .plan_delta(&scene, &[0], CanvasGizmoMode::Hidden, true)
+        .unwrap()
+        .writes
+        .is_empty());
 }
 
 #[test]
@@ -136,11 +129,9 @@ fn numeric_material_delta_keeps_normal_texture_and_double_sided_flags() {
     assert_eq!(plan.materials[0].1.flags, [0.0, 1.0, 1.0, -1.0]);
     assert_eq!(plan.materials[0].1.pbr[3], 0.25);
     cache.commit(plan);
-    assert!(
-        cache
-            .plan_delta(&scene, &[0], CanvasGizmoMode::Hidden, true)
-            .unwrap()
-            .materials
-            .is_empty()
-    );
+    assert!(cache
+        .plan_delta(&scene, &[0], CanvasGizmoMode::Hidden, true)
+        .unwrap()
+        .materials
+        .is_empty());
 }
