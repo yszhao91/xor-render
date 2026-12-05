@@ -1,7 +1,7 @@
 //! 原SceneMesh的静态资产参考索引；不拥有作者、任务、缓存银行或选择权限。
 use crate::production::{RenderMeshAsset, RenderMeshVertex};
+use rcmg_spatial::BVH;
 use std::collections::HashMap;
-use xor_math::spatial::BoundsIndex3;
 
 mod build;
 #[cfg(test)]
@@ -20,7 +20,7 @@ pub(in crate::canvas_wgpu) struct ReferenceMeshes {
 pub(in crate::canvas_wgpu) struct ReferenceMesh {
     // 只增加原载荷Arc引用；metadata用于完整身份比较，不复制顶点/索引载荷。
     source: RenderMeshAsset,
-    bounds: BoundsIndex3,
+    bounds: BVH,
     triangle_count: usize,
 }
 
@@ -57,10 +57,10 @@ impl ReferenceMesh {
 
     pub(in crate::canvas_wgpu) fn candidates(
         &self,
-        origin: xor_math::Vec3,
-        direction: xor_math::Vec3,
+        origin: rcmg_core::XYZ<f32>,
+        direction: rcmg_core::XYZ<f32>,
     ) -> Option<Vec<usize>> {
-        let groups = self.bounds.query_ray_candidates(origin, direction).ok()?;
+        let groups = self.bounds.traverse_ray_checked(origin, direction).ok()?;
         let mut triangles = Vec::with_capacity(groups.len().saturating_mul(TRIANGLES_PER_BOUNDS));
         for group in groups {
             let start = group.checked_mul(TRIANGLES_PER_BOUNDS)?;
@@ -98,6 +98,6 @@ impl super::SceneRenderer {
     }
 }
 
-fn position(vertex: &RenderMeshVertex) -> xor_math::Vec3 {
-    xor_math::Vec3::new(vertex.position[0], vertex.position[1], vertex.position[2])
+fn position(vertex: &RenderMeshVertex) -> rcmg_core::XYZ<f32> {
+    rcmg_core::XYZ::new(vertex.position[0], vertex.position[1], vertex.position[2])
 }

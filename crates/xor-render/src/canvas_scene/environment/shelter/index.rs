@@ -1,11 +1,10 @@
 //! 使用已有RCMG BVH的中位数构建；无栈前序遍历，精确世界包围盒不经f32往返。
 use super::{CanvasShelterVolume, CanvasWeatherPortal};
-use xor_math::{
-    spatial::{
-        BVHNode, Bounds3, BoundsIndex3, BvhBuildOptions, BvhBuildStrategy, SpatialIndexLimits,
-    },
-    Vec3,
-};
+use rcmg_core::XYZ;
+use rcmg_geometry::AABB;
+use rcmg_spatial::{BVH, BVHNode, BvhBuildOptions, BvhBuildStrategy};
+// 保留原天气宿主请求额度；通用BVH不持有此产品策略。
+const MAX_WEATHER_REGIONS: usize = 65_536;
 type Bounds = ([f64; 3], [f64; 3]);
 #[derive(Clone, Debug)]
 pub(crate) struct RegionNode {
@@ -24,8 +23,7 @@ impl ShelterIndex {
         volumes: &[CanvasShelterVolume],
         portals: &[CanvasWeatherPortal],
     ) -> Result<Self, &'static str> {
-        let limits = SpatialIndexLimits::default();
-        if volumes.len().saturating_add(portals.len()) > limits.max_bounds {
+        if volumes.len().saturating_add(portals.len()) > MAX_WEATHER_REGIONS {
             return Err("天气空间对象超过公共BVH条目预算");
         }
         let exact: Vec<Bounds> = volumes
@@ -42,7 +40,7 @@ impl ShelterIndex {
         }
         let anchor = exact[0].0;
         let bound = |p: [f64; 3]| {
-            Vec3::new(
+            XYZ::new(
                 (p[0] - anchor[0]) as f32,
                 (p[1] - anchor[1]) as f32,
                 (p[2] - anchor[2]) as f32,
@@ -51,16 +49,16 @@ impl ShelterIndex {
         let coarse = exact
             .iter()
             .map(|(a, b)| {
-                Bounds3::new(bound(*a), bound(*b)).map_err(|_| "天气索引区域跨度无法表示")
+                AABB::try_from_min_max(bound(*a), bound(*b)).map_err(|_| "天气索引区域跨度无法表示")
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let tree = BoundsIndex3::build_with_options(
+        let tree = BVH::try_build_with_options(
             &coarse,
             BvhBuildOptions {
                 max_leaf_size: 1,
                 strategy: BvhBuildStrategy::Median,
             },
-            limits,
+            MAX_WEATHER_REGIONS,
         )
         .map_err(|_| "无法建立天气空间索引")?;
         let mut nodes = Vec::with_capacity(tree.nodes().len());

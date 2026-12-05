@@ -8,7 +8,6 @@ pub mod geometry;
 pub mod graph;
 pub mod mesh;
 pub mod noise;
-pub mod spatial;
 mod types;
 
 pub use types::*;

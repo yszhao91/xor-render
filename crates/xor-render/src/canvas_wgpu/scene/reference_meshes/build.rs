@@ -2,7 +2,8 @@
 use super::super::mesh::SceneMeshAssetView;
 use super::*;
 use crate::{canvas_scene::CanvasSceneSnapshot, canvas_wgpu::CanvasRenderError};
-use xor_math::spatial::{Bounds3, BvhBuildOptions, BvhBuildStrategy, SpatialIndexLimits};
+use rcmg_geometry::AABB;
+use rcmg_spatial::{BVH, BvhBuildOptions, BvhBuildStrategy};
 
 impl ReferenceMeshes {
     /// 接原完整builder的逻辑网格之后、分页之前，沿原联合或分阶段CPU额度准入。
@@ -65,8 +66,7 @@ impl ReferenceMeshes {
             }
             let triangle_count = source.indices.len() / 3;
             let bounds_count = triangle_count.div_ceil(super::TRIANGLES_PER_BOUNDS);
-            let peak =
-                BoundsIndex3::median_build_capacity_bound(bounds_count).ok_or_else(overflow)?;
+            let peak = BVH::median_build_capacity_bound(bounds_count).ok_or_else(overflow)?;
             let source_bytes = clone_directory_bound(source);
             let growth = if result.entries.len() == result.entries.capacity() {
                 (result.entries.capacity() as u64)
@@ -114,18 +114,16 @@ impl ReferenceMeshes {
                         max = max.max(vertex);
                     }
                 }
-                bounds.push(Bounds3::new(min, max).map_err(|_| overflow())?);
+                bounds.push(AABB::try_from_min_max(min, max).map_err(|_| overflow())?);
             }
-            let bounds = BoundsIndex3::build_with_options(
+            let bounds = BVH::try_build_with_options(
                 &bounds,
                 BvhBuildOptions {
                     // 每项已含16个原三角形；一组一叶，避免再次放大精筛工作量。
                     max_leaf_size: 1,
                     strategy: BvhBuildStrategy::Median,
                 },
-                SpatialIndexLimits {
-                    max_bounds: bounds_count,
-                },
+                bounds_count,
             )
             .map_err(|_| overflow())?;
             super::super::cpu_preparation::checkpoint(assets.cancel)?;
