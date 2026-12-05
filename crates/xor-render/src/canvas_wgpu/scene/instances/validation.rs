@@ -81,7 +81,7 @@ mod debug_tool_tests {
     use super::*;
     #[test]
     fn e88_debug_tool_interaction_accepts_defined_bits_only_and_keeps_shadow_policy() {
-        let mut instance = SceneInstance::new(xor_math::Mat4::IDENTITY, [1.0; 4]);
+        let mut instance = SceneInstance::new(rcmg_core::Mat4::IDENTITY, [1.0; 4]);
         for flags in 0..=7 {
             instance.normal[1][3] = flags as f32;
             validate_instance(&instance, "tool").unwrap();

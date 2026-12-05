@@ -52,7 +52,7 @@ fn fitted_framing_contains_actual_builtin_vertices_in_wide_short_and_narrow_view
                     let vp = camera.view_projection(aspect);
                     for vertex in &vertices {
                         let world = transform_point(transform, vertex.position);
-                        let clip = vp * xor_math::Vec4::new(world.x, world.y, world.z, 1.);
+                        let clip = vp * rcmg_game::Vec4::new(world.x, world.y, world.z, 1.);
                         assert!(clip.w > 0.);
                         let p = clip.truncate() / clip.w;
                         assert!(
@@ -112,7 +112,7 @@ fn framed_large_terrain_remains_inside_perspective_and_top_view_clip_planes() {
         let vp = camera.view_projection(1.);
         for vertex in assets.meshes[0].vertices.iter() {
             let [x, y, z] = vertex.position;
-            let clip = vp * xor_math::Vec4::new(x, y, z, 1.);
+            let clip = vp * rcmg_game::Vec4::new(x, y, z, 1.);
             assert!(clip.w > 0.);
             let ndc = clip.truncate() / clip.w;
             assert!(

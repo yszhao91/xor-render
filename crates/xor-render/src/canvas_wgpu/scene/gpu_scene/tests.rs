@@ -19,7 +19,7 @@ fn abi_v8_matches_wgsl_stride_and_offsets() {
 #[test]
 fn interaction_flags_are_separate_from_transform_and_preserve_normal_xyz() {
     let base = super::super::mesh::SceneInstance::new(
-        xor_math::Mat4::from_translation(xor_math::Vec3::new(2.0, 3.0, 4.0)),
+        rcmg_core::Mat4::from_translation(rcmg_game::Vec3::new(2.0, 3.0, 4.0)),
         [0.35, 1.25, 2.0, 1.0],
     );
     assert_eq!(

@@ -71,7 +71,7 @@ impl FrameShadowGeometryPlan {
                 let resolution = route.resolution;
                 let (_, forward, _) = view.camera.light_depth_camera();
                 let identity =
-                    crate::canvas_wgpu::scene::view_params::columns(xor_math::Mat4::IDENTITY);
+                    crate::canvas_wgpu::scene::view_params::columns(rcmg_core::Mat4::IDENTITY);
                 let mut params = ShadowCsmParams {
                     light_view_projections: [identity; 4],
                     split_far: splits.far,

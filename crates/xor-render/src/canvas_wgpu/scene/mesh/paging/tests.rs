@@ -71,7 +71,7 @@ fn source(mesh: &SceneMesh, owner: usize, triangles: bool) -> Vec<u32> {
 fn fixture(vertices_count: u32, indices: Vec<u32>, batches: Vec<SceneBatch>) -> SceneMesh {
     let instances = batches
         .iter()
-        .map(|_| SceneInstance::new(xor_math::Mat4::IDENTITY, [1.0; 4]))
+        .map(|_| SceneInstance::new(rcmg_core::Mat4::IDENTITY, [1.0; 4]))
         .collect();
     SceneMesh {
         vertices: vertices(vertices_count),

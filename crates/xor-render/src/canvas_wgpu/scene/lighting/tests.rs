@@ -60,7 +60,7 @@ fn shadow_coverage_contains_large_offset_bounds_without_eighty_unit_clip() {
     };
     let matrix = shadow_matrix(Some(bounds), [0.45, -1.0, -0.35]);
     for point in bounds.corners() {
-        let clip = matrix * xor_math::Vec4::new(point[0], point[1], point[2], 1.0);
+        let clip = matrix * rcmg_game::Vec4::new(point[0], point[1], point[2], 1.0);
         assert!(clip.x.abs() <= clip.w && clip.y.abs() <= clip.w);
         assert!(clip.z >= 0.0 && clip.z <= clip.w);
     }
@@ -76,7 +76,7 @@ fn default_directional_shadow_covers_offset_scene_without_an_explicit_light() {
     let lighting = SceneLighting::from_snapshot(&CanvasSceneSnapshot::default(), Some(bounds));
     for point in bounds.corners() {
         let clip =
-            lighting.light_view_projection * xor_math::Vec4::new(point[0], point[1], point[2], 1.0);
+            lighting.light_view_projection * rcmg_game::Vec4::new(point[0], point[1], point[2], 1.0);
         assert!(clip.x.abs() <= clip.w && clip.y.abs() <= clip.w);
         assert!(clip.z >= 0.0 && clip.z <= clip.w);
     }

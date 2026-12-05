@@ -35,7 +35,7 @@ fn sphere_front_faces_agree_with_outward_surface_normals() {
     for &[a, b, c] in indices.as_chunks::<3>().0 {
         let point = |index: u32| {
             let [x, y, z] = vertices[index as usize].position;
-            xor_math::Vec3::new(x, y, z)
+            rcmg_game::Vec3::new(x, y, z)
         };
         let a = point(a);
         let b = point(b);

@@ -38,7 +38,7 @@ fn fragmented(owners: u32, fragments: u32) -> (SceneMesh, Vec<GeometryPageCapaci
             always_shaded: false,
         });
         mesh.instances
-            .push(SceneInstance::new(xor_math::Mat4::IDENTITY, [1.0; 4]));
+            .push(SceneInstance::new(rcmg_core::Mat4::IDENTITY, [1.0; 4]));
         mesh.instance_objects.push(Some(format!("owner{owner}")));
         for _ in 0..fragments {
             let page = GeometryPageSlot(mesh.page_extents.len() as u32);

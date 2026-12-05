@@ -92,7 +92,7 @@ fn repeated_imported_geometry_fits_actual_vertices_across_views() {
             let transform = object_transform(object);
             for v in assets.meshes[0].vertices.iter() {
                 let p = transform_point(transform, v.position);
-                let clip = vp * xor_math::Vec4::new(p.x, p.y, p.z, 1.);
+                let clip = vp * rcmg_game::Vec4::new(p.x, p.y, p.z, 1.);
                 assert!(clip.w > 0.);
                 let p = clip.truncate() / clip.w;
                 assert!(

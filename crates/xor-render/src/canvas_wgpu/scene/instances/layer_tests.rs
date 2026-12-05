@@ -121,7 +121,7 @@ fn selected_gizmo_inherits_layer_without_position_change() {
 
 #[test]
 fn integer_mask_does_not_enter_float_validation_or_transform_table() {
-    let base = SceneInstance::new(xor_math::Mat4::IDENTITY, [1.0; 4]);
+    let base = SceneInstance::new(rcmg_core::Mat4::IDENTITY, [1.0; 4]);
     for bits in [0, 1 << 31, u32::MAX] {
         let instance = base.with_layers(bits).with_lighting_layers(bits);
         validate_instance(&instance, "mask").unwrap();

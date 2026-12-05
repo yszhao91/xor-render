@@ -211,9 +211,9 @@ fn actual_gpu_substrate_matches_cpu_fine_frame_with_general_trs() {
             .unwrap()
             .unwrap();
         let v = frame.local_position;
-        let p = model * xor_math::Vec4::new(v[0], v[1], v[2], 1.);
+        let p = model * rcmg_game::Vec4::new(v[0], v[1], v[2], 1.);
         let v = frame.smooth_normal_local;
-        let n = (normal * xor_math::Vec4::new(v[0], v[1], v[2], 0.))
+        let n = (normal * rcmg_game::Vec4::new(v[0], v[1], v[2], 0.))
             .truncate()
             .normalize();
         let w = rule

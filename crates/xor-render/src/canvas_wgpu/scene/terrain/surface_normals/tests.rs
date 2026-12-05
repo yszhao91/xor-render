@@ -134,28 +134,28 @@ fn derived_surface_matrix_keeps_normal_bits_and_original_general_trs() {
     let matrix = crate::canvas_wgpu::object_transform(&object)
         .inverse()
         .transpose();
-    let source = xor_math::Vec3::new(-0.3, 1., 0.7);
-    let vector = xor_math::Vec4::new(source.x, source.y, source.z, 0.);
+    let source = rcmg_game::Vec3::new(-0.3, 1., 0.7);
+    let vector = rcmg_game::Vec4::new(source.x, source.y, source.z, 0.);
     let reference = matrix * vector;
-    let reference = xor_math::Vec3::new(reference.x, reference.y, reference.z).normalize();
+    let reference = rcmg_game::Vec3::new(reference.x, reference.y, reference.z).normalize();
     let columns = transform(&object, [16., 6., 8.]);
-    let column = |v: [f32; 4]| xor_math::Vec4::new(v[0], v[1], v[2], v[3]);
-    let reconstructed = xor_math::Mat4::from_cols(
+    let column = |v: [f32; 4]| rcmg_game::Vec4::new(v[0], v[1], v[2], v[3]);
+    let reconstructed = rcmg_core::Mat4::from_cols(
         column(columns[0]),
         column(columns[1]),
         column(columns[2]),
         column(columns[3]),
     );
     let actual = reconstructed * vector;
-    let actual = xor_math::Vec3::new(actual.x, actual.y, actual.z).normalize();
+    let actual = rcmg_game::Vec3::new(actual.x, actual.y, actual.z).normalize();
     assert_eq!(reference, actual);
-    let model = xor_math::Mat4::from_cols(
+    let model = rcmg_core::Mat4::from_cols(
         column(columns[4]),
         column(columns[5]),
         column(columns[6]),
         column(columns[7]),
     );
-    let fine_local = xor_math::Vec4::new(-3.5, 1.2, 2.7, 1.);
+    let fine_local = rcmg_game::Vec4::new(-3.5, 1.2, 2.7, 1.);
     assert_eq!(
         model * fine_local,
         crate::canvas_wgpu::object_transform(&object) * fine_local

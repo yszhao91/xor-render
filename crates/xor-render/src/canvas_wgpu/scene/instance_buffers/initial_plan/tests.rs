@@ -8,7 +8,7 @@ fn budget() -> crate::canvas_wgpu::resource_budget::ResourceBudget {
 
 fn mesh(count: usize) -> SceneMesh {
     SceneMesh {
-        instances: vec![SceneInstance::new(xor_math::Mat4::IDENTITY, [1.0; 4]); count],
+        instances: vec![SceneInstance::new(rcmg_core::Mat4::IDENTITY, [1.0; 4]); count],
         ..Default::default()
     }
 }

@@ -54,7 +54,7 @@ fn e89_coarse_current_view_aabb_and_packed_graph_keep_uncertain_roots() {
         for z in [0., 0.5, 1.] {
             for y in [-1., 0., 1.] {
                 for x in [-1., 0., 1.] {
-                    let p = inverse * xor_math::Vec4::new(x, y, z, 1.);
+                    let p = inverse * rcmg_game::Vec4::new(x, y, z, 1.);
                     let q = [p.x / p.w, p.y / p.w, p.z / p.w];
                     for axis in 0..3 {
                         assert!(f64::from(q[axis]) >= volume[0][axis]);

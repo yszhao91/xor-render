@@ -30,11 +30,11 @@ impl SceneBounds {
                     if let Some((_, matrix)) = prepared.peek().filter(|entry| entry.0 == index) {
                         // GPU ABI 保存列向量；通过 RCMG 公共构造器恢复，不能按行转置。
                         let [x, y, z, w] = matrix.map(|column| {
-                            xor_math::Vec4::new(column[0], column[1], column[2], column[3])
+                            rcmg_game::Vec4::new(column[0], column[1], column[2], column[3])
                         });
                         world_bounds_prepared(
                             record.local,
-                            xor_math::Mat4::from_cols(x, y, z, w),
+                            rcmg_core::Mat4::from_cols(x, y, z, w),
                             object,
                         )?
                     } else {

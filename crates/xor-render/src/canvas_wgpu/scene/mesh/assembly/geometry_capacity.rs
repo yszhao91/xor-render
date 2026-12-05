@@ -126,7 +126,7 @@ mod tests {
             &mut output.vertices,
             &mut output.indices,
             primitives.get(CanvasSceneShape::Plane),
-            xor_math::Mat4::IDENTITY,
+            rcmg_core::Mat4::IDENTITY,
             [1.0; 4],
         );
         output.indices.resize(4098, 0);

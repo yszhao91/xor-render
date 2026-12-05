@@ -12,7 +12,7 @@ fn rendered_axis_and_instance_matrix_share_author_basis_without_scaling_angles()
     for (actual, expected) in direction.into_iter().zip([0., 1., 0.]) {
         assert!((actual - expected).abs() < 1e-6);
     }
-    let point = basis.transform([4., 5., 6.]) * xor_math::Vec4::new(1., 0., 0., 1.);
+    let point = basis.transform([4., 5., 6.]) * rcmg_game::Vec4::new(1., 0., 0., 1.);
     assert!((point.x - 4.).abs() < 1e-6 && (point.y - 6.).abs() < 1e-6);
     assert_eq!(point.z, 6.);
     assert_eq!(basis.author_distance(1.), Some(100.));
