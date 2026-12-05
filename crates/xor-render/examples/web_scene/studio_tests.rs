@@ -2,6 +2,25 @@
 use super::*;
 
 #[test]
+fn invalid_model_or_mode_keeps_previous_lab_author_and_assets() {
+    let mut inputs = StudioInputs::default();
+    inputs.apply_xsl(DEFAULT_XSL).unwrap();
+    let mut scene = super::super::super::scene::scene();
+    inputs.bind(&mut scene).unwrap();
+    let assets = inputs.assets.clone();
+    let diagnostics = inputs.model_diagnostics();
+    assert!(inputs.load_model(b"not an Owner model payload").is_err());
+    assert!(inputs.select_scene("model").is_err());
+    assert!(inputs.select_scene("unknown").is_err());
+    assert_eq!(inputs.model_diagnostics(), diagnostics);
+    assert_eq!(inputs.assets, assets);
+    assert_eq!(
+        inputs.apply_xsl(DEFAULT_XSL).unwrap()["reused_source"],
+        true
+    );
+}
+
+#[test]
 fn source_errors_keep_previous_program_and_stable_inputs_keep_asset_revisions() {
     let mut inputs = StudioInputs::default();
     let first = inputs.apply_xsl(DEFAULT_XSL).unwrap();

@@ -20,7 +20,7 @@ impl std::error::Error for GpuWorkCompletionError {}
 #[cfg(target_arch = "wasm32")]
 impl crate::GpuContext {
     /// 等待同一来源此前提交的真实工作。浏览器不能用Device::poll阻塞Promise。
-    /// 只在背压需要时调用，不在每帧强制CPU/GPU串行；设备失效始终优先返回。
+    /// 宿主仅在背压或冷准备需要完成证明时等待，热帧不固定串行；设备失效优先返回。
     pub async fn wait_for_submitted_work(&self) -> Result<(), GpuWorkCompletionError> {
         self.ensure_available()
             .map_err(GpuWorkCompletionError::DeviceLost)?;

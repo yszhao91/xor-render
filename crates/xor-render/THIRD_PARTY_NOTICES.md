@@ -1,5 +1,7 @@
 # 渲染器第三方许可声明
 
+网页示例包含Khronos glTF Sample Assets的ToyCar原GLB与其原模型载荷的gzip传输，固定上游提交`e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea`。原车模型作者Guido Odendahl，场景与材质扩展Eric Chadwick；许可CC0，原声明、许可正文与逐文件SHA在[模型来源目录](examples/web_scene/assets/model/README.md)。随例Poly Haven Studio Small 09 HDR同为CC0，保留原始辐射值与[来源/完整许可](examples/web_scene/assets/README.md)。这些示例素材不改换为Xor代码许可。
+
 空间AA Shader的FXAA3.11 compact移植参考Godot固定89cea143987d564363e15d207438530651d943ac，其实现来源Simon Rodriguez/Rendu。修改部分归Xor；保留以下原MIT/NVIDIA3.11许可。分发包含该Shader的二进制时应随附本声明。
 
 MIT License

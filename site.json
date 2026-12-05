@@ -19,8 +19,8 @@
   "demo": {
     "directory": "crates/xor-render/examples/web_scene",
     "binding": "web_scene",
-    "title": "HDR / XSL / PSO 实验室",
-    "description": "原HDR/IBL、PBR、Python XSL与生产程序诊断；能力不足明确报告，图像和性能另行验收。"
+    "title": "真实 PBR / XSL / PSO 实验室",
+    "description": "原ToyCar涂层/织物/透射材质、HDR/IBL、Python XSL与生产程序诊断；图像和性能分别验收。"
   },
   "capabilities": [
     {

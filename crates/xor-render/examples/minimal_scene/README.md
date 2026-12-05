@@ -2,7 +2,7 @@
 
 [入口](../minimal_scene.rs)、[共享宿主](host.rs)与[场景数据](scene.rs)使用真实 `GpuContext` / `WgpuCanvasRenderer` / 共同帧，生成金属立方体、粗糙球体、地面和方向灯，再读回 PPM。Web 示例复用相同场景和宿主正文。
 
-本例不下载模型，不引用 G1/UDS 私有资源；所有几何与材质参数由源码生成。场景局部长度单位为米，相机近平面 0.05 m、远平面 100 m。真实应用须明确自己的单位，不在库中自动换算。
+默认不下载模型，不引用G1/UDS私有资源；基础体由源码生成。可选`--studio`加载随例HDR与Python XSL，`--model <payload>`加载原Owner准备的静态模型及作者材质，二者均复用Web宿主与生产Renderer。场景局部长度单位为米，相机近平面0.05 m、远平面100 m。
 
 ## 运行
 
@@ -11,6 +11,8 @@
 ```powershell
 cargo run -p xor-render --example minimal_scene --features wgpu-backend -- xor-scene.ppm
 ```
+
+可选`cargo run -p xor-render --example minimal_scene --features wgpu-backend -- fresh-model.ppm --model fresh-model.payload`；载荷来自[同源准备入口与CC0模型](../web_scene/assets/model/README.md)。输出分别打印模型收据与生产诊断，等待当前材质需要的HDR/Sheen派生就绪才回读图像。输入与就绪失败明确返回，不输出未完成画面冒充结果。
 
 若希望独立测量 release，可显式选择 `--release`，但要单独记录构建配置和空间成本，不将 debug/release 时间混比。示例拒绝覆盖已存在的输出文件，换一个输出名称再次运行。
 

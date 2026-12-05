@@ -1,22 +1,46 @@
 //! 原生附件回读适配；渲染主链与 Web 示例共享，只有文件输出属于宿主。
-use std::{fs::OpenOptions, io::Write, path::Path, sync::mpsc, time::Duration};
+use std::{
+    fs::OpenOptions,
+    io::{Read, Write},
+    path::Path,
+    sync::mpsc,
+    time::Duration,
+};
 
-pub(super) async fn run(path: &Path, studio: bool) -> Result<(), String> {
+pub(super) async fn run(path: &Path, studio: bool, model: Option<&Path>) -> Result<(), String> {
     const WIDTH: u32 = 640;
     const HEIGHT: u32 = 360;
     let context = super::host::context(super::host::instance(), None).await?;
     let mut demo =
         super::host::Demo::new(context.clone(), wgpu::TextureFormat::Rgba8UnormSrgb).await?;
     if studio {
+        let camera = if model.is_some() {
+            [35.0, 15.0, 3.8]
+        } else {
+            [30.0, 20.0, 8.0]
+        };
         demo.configure(super::scene::SceneConfig::checked(
-            &[30.0, 20.0, 8.0, 0.25, 0.7, 0.65, 0.0, 1500.0, 45.0, 50.0],
+            &[
+                camera[0], camera[1], camera[2], 0.25, 0.7, 0.65, 0.0, 1500.0, 45.0, 50.0,
+            ],
             "shaded",
         )?)?;
         demo.load_environment(include_bytes!("../web_scene/assets/studio_small_09_1k.hdr"))?;
-        println!(
-            "XOR_RENDER_XSL:{}",
-            demo.apply_xsl(super::host::DEFAULT_XSL)?
-        );
+        if let Some(model) = model {
+            let mut bytes = Vec::new();
+            std::fs::File::open(model)
+                .map_err(|e| e.to_string())?
+                .take(super::host::model_payload::limits().max_output_bytes + 1)
+                .read_to_end(&mut bytes)
+                .map_err(|e| e.to_string())?;
+            println!("XOR_RENDER_MODEL:{}", demo.load_model(&bytes)?);
+        } else {
+            demo.select_scene("lab")?;
+            println!(
+                "XOR_RENDER_XSL:{}",
+                demo.apply_xsl(super::host::DEFAULT_XSL)?
+            );
+        }
     }
     let device = context.device();
     let texture = device.create_texture(&wgpu::TextureDescriptor {

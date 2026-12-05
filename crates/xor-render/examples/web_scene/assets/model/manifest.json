@@ -1,0 +1,887 @@
+{
+  "cache_record_created": false,
+  "cook_artifact_fingerprint": "dfd1fb45ae3e82e2ee1cad934ff310b1b6d79c1c0956efa4fe756f3db497f5c7",
+  "limits": {
+    "payload_bytes": 67108864,
+    "working_bytes": 268435456
+  },
+  "logical_asset_bytes": 41398880,
+  "model": {
+    "bounds": {
+      "center": [
+        0.0017263684421777725,
+        -0.001794823445379734,
+        -3.725290298461914e-09
+      ],
+      "extent": [
+        0.07344291731715202,
+        0.028822893276810646,
+        0.07396229356527328
+      ],
+      "maximum": [
+        0.038447827100753784,
+        0.012616623193025589,
+        0.036981143057346344
+      ],
+      "minimum": [
+        -0.03499509021639824,
+        -0.016206270083785057,
+        -0.03698115050792694
+      ]
+    },
+    "images": [
+      {
+        "key": "studio-model#image:0:normal-y-plus-v1",
+        "mip_count": 11,
+        "mip_provenance": {
+          "recipe": {
+            "TangentNormal": {
+              "source_y": "Positive"
+            }
+          },
+          "version": 1
+        },
+        "mips": [
+          {
+            "height": 1024,
+            "rgba8_bytes": 4194304,
+            "width": 1024
+          },
+          {
+            "height": 512,
+            "rgba8_bytes": 1048576,
+            "width": 512
+          },
+          {
+            "height": 256,
+            "rgba8_bytes": 262144,
+            "width": 256
+          },
+          {
+            "height": 128,
+            "rgba8_bytes": 65536,
+            "width": 128
+          },
+          {
+            "height": 64,
+            "rgba8_bytes": 16384,
+            "width": 64
+          },
+          {
+            "height": 32,
+            "rgba8_bytes": 4096,
+            "width": 32
+          },
+          {
+            "height": 16,
+            "rgba8_bytes": 1024,
+            "width": 16
+          },
+          {
+            "height": 8,
+            "rgba8_bytes": 256,
+            "width": 8
+          },
+          {
+            "height": 4,
+            "rgba8_bytes": 64,
+            "width": 4
+          },
+          {
+            "height": 2,
+            "rgba8_bytes": 16,
+            "width": 2
+          },
+          {
+            "height": 1,
+            "rgba8_bytes": 4,
+            "width": 1
+          }
+        ],
+        "srgb": false
+      },
+      {
+        "key": "studio-model#image:1:color-linear-v1",
+        "mip_count": 11,
+        "mip_provenance": {
+          "recipe": {
+            "Color": {
+              "alpha": "Independent"
+            }
+          },
+          "version": 1
+        },
+        "mips": [
+          {
+            "height": 1024,
+            "rgba8_bytes": 4194304,
+            "width": 1024
+          },
+          {
+            "height": 512,
+            "rgba8_bytes": 1048576,
+            "width": 512
+          },
+          {
+            "height": 256,
+            "rgba8_bytes": 262144,
+            "width": 256
+          },
+          {
+            "height": 128,
+            "rgba8_bytes": 65536,
+            "width": 128
+          },
+          {
+            "height": 64,
+            "rgba8_bytes": 16384,
+            "width": 64
+          },
+          {
+            "height": 32,
+            "rgba8_bytes": 4096,
+            "width": 32
+          },
+          {
+            "height": 16,
+            "rgba8_bytes": 1024,
+            "width": 16
+          },
+          {
+            "height": 8,
+            "rgba8_bytes": 256,
+            "width": 8
+          },
+          {
+            "height": 4,
+            "rgba8_bytes": 64,
+            "width": 4
+          },
+          {
+            "height": 2,
+            "rgba8_bytes": 16,
+            "width": 2
+          },
+          {
+            "height": 1,
+            "rgba8_bytes": 4,
+            "width": 1
+          }
+        ],
+        "srgb": true
+      },
+      {
+        "key": "studio-model#image:2:color-linear-v1",
+        "mip_count": 11,
+        "mip_provenance": {
+          "recipe": {
+            "Color": {
+              "alpha": "Independent"
+            }
+          },
+          "version": 1
+        },
+        "mips": [
+          {
+            "height": 1024,
+            "rgba8_bytes": 4194304,
+            "width": 1024
+          },
+          {
+            "height": 512,
+            "rgba8_bytes": 1048576,
+            "width": 512
+          },
+          {
+            "height": 256,
+            "rgba8_bytes": 262144,
+            "width": 256
+          },
+          {
+            "height": 128,
+            "rgba8_bytes": 65536,
+            "width": 128
+          },
+          {
+            "height": 64,
+            "rgba8_bytes": 16384,
+            "width": 64
+          },
+          {
+            "height": 32,
+            "rgba8_bytes": 4096,
+            "width": 32
+          },
+          {
+            "height": 16,
+            "rgba8_bytes": 1024,
+            "width": 16
+          },
+          {
+            "height": 8,
+            "rgba8_bytes": 256,
+            "width": 8
+          },
+          {
+            "height": 4,
+            "rgba8_bytes": 64,
+            "width": 4
+          },
+          {
+            "height": 2,
+            "rgba8_bytes": 16,
+            "width": 2
+          },
+          {
+            "height": 1,
+            "rgba8_bytes": 4,
+            "width": 1
+          }
+        ],
+        "srgb": true
+      },
+      {
+        "key": "studio-model#image:3:data-linear-v1",
+        "mip_count": 11,
+        "mip_provenance": {
+          "recipe": "LinearData",
+          "version": 1
+        },
+        "mips": [
+          {
+            "height": 1024,
+            "rgba8_bytes": 4194304,
+            "width": 1024
+          },
+          {
+            "height": 512,
+            "rgba8_bytes": 1048576,
+            "width": 512
+          },
+          {
+            "height": 256,
+            "rgba8_bytes": 262144,
+            "width": 256
+          },
+          {
+            "height": 128,
+            "rgba8_bytes": 65536,
+            "width": 128
+          },
+          {
+            "height": 64,
+            "rgba8_bytes": 16384,
+            "width": 64
+          },
+          {
+            "height": 32,
+            "rgba8_bytes": 4096,
+            "width": 32
+          },
+          {
+            "height": 16,
+            "rgba8_bytes": 1024,
+            "width": 16
+          },
+          {
+            "height": 8,
+            "rgba8_bytes": 256,
+            "width": 8
+          },
+          {
+            "height": 4,
+            "rgba8_bytes": 64,
+            "width": 4
+          },
+          {
+            "height": 2,
+            "rgba8_bytes": 16,
+            "width": 2
+          },
+          {
+            "height": 1,
+            "rgba8_bytes": 4,
+            "width": 1
+          }
+        ],
+        "srgb": false
+      },
+      {
+        "key": "studio-model#image:4:normal-y-plus-v1",
+        "mip_count": 10,
+        "mip_provenance": {
+          "recipe": {
+            "TangentNormal": {
+              "source_y": "Positive"
+            }
+          },
+          "version": 1
+        },
+        "mips": [
+          {
+            "height": 512,
+            "rgba8_bytes": 1048576,
+            "width": 512
+          },
+          {
+            "height": 256,
+            "rgba8_bytes": 262144,
+            "width": 256
+          },
+          {
+            "height": 128,
+            "rgba8_bytes": 65536,
+            "width": 128
+          },
+          {
+            "height": 64,
+            "rgba8_bytes": 16384,
+            "width": 64
+          },
+          {
+            "height": 32,
+            "rgba8_bytes": 4096,
+            "width": 32
+          },
+          {
+            "height": 16,
+            "rgba8_bytes": 1024,
+            "width": 16
+          },
+          {
+            "height": 8,
+            "rgba8_bytes": 256,
+            "width": 8
+          },
+          {
+            "height": 4,
+            "rgba8_bytes": 64,
+            "width": 4
+          },
+          {
+            "height": 2,
+            "rgba8_bytes": 16,
+            "width": 2
+          },
+          {
+            "height": 1,
+            "rgba8_bytes": 4,
+            "width": 1
+          }
+        ],
+        "srgb": false
+      },
+      {
+        "key": "studio-model#image:5:data-linear-v1",
+        "mip_count": 11,
+        "mip_provenance": {
+          "recipe": "LinearData",
+          "version": 1
+        },
+        "mips": [
+          {
+            "height": 1024,
+            "rgba8_bytes": 4194304,
+            "width": 1024
+          },
+          {
+            "height": 512,
+            "rgba8_bytes": 1048576,
+            "width": 512
+          },
+          {
+            "height": 256,
+            "rgba8_bytes": 262144,
+            "width": 256
+          },
+          {
+            "height": 128,
+            "rgba8_bytes": 65536,
+            "width": 128
+          },
+          {
+            "height": 64,
+            "rgba8_bytes": 16384,
+            "width": 64
+          },
+          {
+            "height": 32,
+            "rgba8_bytes": 4096,
+            "width": 32
+          },
+          {
+            "height": 16,
+            "rgba8_bytes": 1024,
+            "width": 16
+          },
+          {
+            "height": 8,
+            "rgba8_bytes": 256,
+            "width": 8
+          },
+          {
+            "height": 4,
+            "rgba8_bytes": 64,
+            "width": 4
+          },
+          {
+            "height": 2,
+            "rgba8_bytes": 16,
+            "width": 2
+          },
+          {
+            "height": 1,
+            "rgba8_bytes": 4,
+            "width": 1
+          }
+        ],
+        "srgb": false
+      },
+      {
+        "key": "studio-model#image:6:color-linear-v1",
+        "mip_count": 10,
+        "mip_provenance": {
+          "recipe": {
+            "Color": {
+              "alpha": "Independent"
+            }
+          },
+          "version": 1
+        },
+        "mips": [
+          {
+            "height": 512,
+            "rgba8_bytes": 1048576,
+            "width": 512
+          },
+          {
+            "height": 256,
+            "rgba8_bytes": 262144,
+            "width": 256
+          },
+          {
+            "height": 128,
+            "rgba8_bytes": 65536,
+            "width": 128
+          },
+          {
+            "height": 64,
+            "rgba8_bytes": 16384,
+            "width": 64
+          },
+          {
+            "height": 32,
+            "rgba8_bytes": 4096,
+            "width": 32
+          },
+          {
+            "height": 16,
+            "rgba8_bytes": 1024,
+            "width": 16
+          },
+          {
+            "height": 8,
+            "rgba8_bytes": 256,
+            "width": 8
+          },
+          {
+            "height": 4,
+            "rgba8_bytes": 64,
+            "width": 4
+          },
+          {
+            "height": 2,
+            "rgba8_bytes": 16,
+            "width": 2
+          },
+          {
+            "height": 1,
+            "rgba8_bytes": 4,
+            "width": 1
+          }
+        ],
+        "srgb": true
+      },
+      {
+        "key": "studio-model#image:7:data-linear-v1",
+        "mip_count": 11,
+        "mip_provenance": {
+          "recipe": "LinearData",
+          "version": 1
+        },
+        "mips": [
+          {
+            "height": 1024,
+            "rgba8_bytes": 4194304,
+            "width": 1024
+          },
+          {
+            "height": 512,
+            "rgba8_bytes": 1048576,
+            "width": 512
+          },
+          {
+            "height": 256,
+            "rgba8_bytes": 262144,
+            "width": 256
+          },
+          {
+            "height": 128,
+            "rgba8_bytes": 65536,
+            "width": 128
+          },
+          {
+            "height": 64,
+            "rgba8_bytes": 16384,
+            "width": 64
+          },
+          {
+            "height": 32,
+            "rgba8_bytes": 4096,
+            "width": 32
+          },
+          {
+            "height": 16,
+            "rgba8_bytes": 1024,
+            "width": 16
+          },
+          {
+            "height": 8,
+            "rgba8_bytes": 256,
+            "width": 8
+          },
+          {
+            "height": 4,
+            "rgba8_bytes": 64,
+            "width": 4
+          },
+          {
+            "height": 2,
+            "rgba8_bytes": 16,
+            "width": 2
+          },
+          {
+            "height": 1,
+            "rgba8_bytes": 4,
+            "width": 1
+          }
+        ],
+        "srgb": false
+      }
+    ],
+    "materials": [
+      {
+        "five_slots": {
+          "base_color": "studio-model#image:2:color-linear-v1",
+          "clearcoat": {
+            "factor": "studio-model#image:7:data-linear-v1",
+            "normal": null,
+            "roughness": null
+          },
+          "emissive": "studio-model#image:1:color-linear-v1",
+          "metallic_roughness": "studio-model#image:3:data-linear-v1",
+          "normal": "studio-model#image:0:normal-y-plus-v1",
+          "occlusion": "studio-model#image:3:data-linear-v1"
+        },
+        "key": "studio-model#material:0",
+        "label": "ToyCar",
+        "surface": {
+          "alpha_cutoff": 0.5,
+          "alpha_mode": "OPAQUE",
+          "base_color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "clearcoat": {
+            "factor": 1.0,
+            "normal_scale": 1.0,
+            "roughness": 0.0
+          },
+          "double_sided": true,
+          "emissive_color": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "emissive_strength": 1.0,
+          "metallic": 1.0,
+          "normal_scale": 1.0,
+          "occlusion_strength": 1.0,
+          "roughness": 1.0,
+          "unlit": false
+        }
+      },
+      {
+        "five_slots": {
+          "base_color": "studio-model#image:6:color-linear-v1",
+          "coordinates": {
+            "base_color": {
+              "offset": [
+                0.0,
+                0.0
+              ],
+              "rotation": 0.0,
+              "scale": [
+                3.0,
+                3.0
+              ],
+              "tex_coord": 0
+            },
+            "emissive": null,
+            "metallic_roughness": null,
+            "normal": {
+              "offset": [
+                0.0,
+                0.0
+              ],
+              "rotation": 0.0,
+              "scale": [
+                3.0,
+                3.0
+              ],
+              "tex_coord": 0
+            },
+            "occlusion": null
+          },
+          "emissive": null,
+          "metallic_roughness": null,
+          "normal": "studio-model#image:4:normal-y-plus-v1",
+          "occlusion": "studio-model#image:5:data-linear-v1",
+          "sheen": {
+            "color": null,
+            "roughness": null
+          }
+        },
+        "key": "studio-model#material:1",
+        "label": "Fabric",
+        "surface": {
+          "alpha_cutoff": 0.5,
+          "alpha_mode": "OPAQUE",
+          "base_color": [
+            0.15000000596046448,
+            0.15000000596046448,
+            0.15000000596046448,
+            1.0
+          ],
+          "double_sided": true,
+          "emissive_color": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_strength": 0.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "occlusion_strength": 1.0,
+          "roughness": 1.0,
+          "sheen": {
+            "color": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "roughness": 0.5
+          },
+          "unlit": false
+        }
+      },
+      {
+        "five_slots": {
+          "base_color": null,
+          "emissive": null,
+          "metallic_roughness": null,
+          "normal": null,
+          "occlusion": null,
+          "transmission": {
+            "factor": null
+          }
+        },
+        "key": "studio-model#material:2",
+        "label": "Glass",
+        "surface": {
+          "alpha_cutoff": 0.5,
+          "alpha_mode": "OPAQUE",
+          "base_color": [
+            0.30000001192092896,
+            0.800000011920929,
+            0.30000001192092896,
+            1.0
+          ],
+          "double_sided": false,
+          "emissive_color": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "emissive_strength": 0.0,
+          "metallic": 0.0,
+          "normal_scale": 1.0,
+          "occlusion_strength": 1.0,
+          "roughness": 0.0,
+          "transmission": {
+            "factor": 1.0
+          },
+          "unlit": false
+        }
+      }
+    ],
+    "normal_statistics": {
+      "chains": 0,
+      "enabled": false,
+      "logical_bytes": 0
+    },
+    "normalization": {
+      "ground_y": -0.40969711542129517,
+      "maximum_extent": 2.0,
+      "position": [
+        -0.04668239504098892,
+        0.048533473163843155,
+        1.007348515713602e-07
+      ],
+      "uniform_scale": 27.04080581665039
+    },
+    "selected_scene": 0,
+    "source_kind": "StaticScene",
+    "source_material_count": 3,
+    "source_primitives": [
+      {
+        "mesh": 0,
+        "node": 0,
+        "primitive": 0
+      },
+      {
+        "mesh": 1,
+        "node": 1,
+        "primitive": 0
+      },
+      {
+        "mesh": 2,
+        "node": 2,
+        "primitive": 0
+      }
+    ],
+    "submeshes": 3,
+    "tangent_diagnostics": [
+      {
+        "diagnostics": {
+          "completed_corners": 0,
+          "inherited_corners": 0,
+          "missing_corners": 0,
+          "policy": "complete_generated_degenerate"
+        },
+        "source": {
+          "mesh": 0,
+          "node": 0,
+          "primitive": 0
+        }
+      },
+      {
+        "diagnostics": {
+          "completed_corners": 0,
+          "inherited_corners": 0,
+          "missing_corners": 0,
+          "policy": "complete_generated_degenerate"
+        },
+        "source": {
+          "mesh": 1,
+          "node": 1,
+          "primitive": 0
+        }
+      },
+      {
+        "diagnostics": {
+          "completed_corners": 0,
+          "inherited_corners": 0,
+          "missing_corners": 0,
+          "policy": "complete_generated_degenerate"
+        },
+        "source": {
+          "mesh": 2,
+          "node": 2,
+          "primitive": 0
+        }
+      }
+    ],
+    "triangles": 108936,
+    "vertices": 77929
+  },
+  "normalized_options": {
+    "compression_quality": null,
+    "force_reimport": false,
+    "generate_thumbnail": true,
+    "metadata": {
+      "generate_tangents": "true",
+      "import_animations": "true",
+      "import_materials": "true",
+      "import_textures": "true",
+      "merge_meshes": "false",
+      "model_profile": "static-uv01-v4",
+      "scale": "1",
+      "tangent_policy": "complete_generated_degenerate",
+      "texture_format": "rgba8",
+      "texture_max_size": "4096"
+    }
+  },
+  "objects": 2,
+  "payload_bytes": 41403158,
+  "payload_sha256": "f4f7136e0ab2929d203c3b1785a2c13fe8181d2feef692a1f5d4fa5201127dd9",
+  "profile": "static-uv01-v4",
+  "schema": "xor-model-preview-payload/1",
+  "source": {
+    "license": "CC0-1.0",
+    "name": "ToyCar",
+    "revision": "e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea",
+    "sha256": "01a60862de55cd4b9f3acfab0b0def86451800f9c42467fcd61052c16cb9838c",
+    "url": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea/Models/ToyCar/glTF-Binary/ToyCar.glb"
+  },
+  "source_proof": {
+    "external": [],
+    "main": {
+      "bytes": 5422412,
+      "project_path": "ToyCar.glb",
+      "sha256": [
+        1,
+        166,
+        8,
+        98,
+        222,
+        85,
+        205,
+        75,
+        159,
+        58,
+        207,
+        171,
+        11,
+        13,
+        239,
+        134,
+        69,
+        24,
+        0,
+        249,
+        196,
+        36,
+        103,
+        252,
+        214,
+        16,
+        82,
+        193,
+        108,
+        185,
+        131,
+        140
+      ]
+    }
+  },
+  "status": "prepared",
+  "tangent_policy": "CompleteGeneratedDegenerate",
+  "transport": {
+    "bytes": 7473700,
+    "codec": "gzip",
+    "sha256": "d69ffd53873d80d766c892a8fc4079ae527ba458514a658078168958d8d13a91"
+  }
+}

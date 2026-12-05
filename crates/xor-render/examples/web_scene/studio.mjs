@@ -33,7 +33,7 @@ export function showDiagnostics(renderer, frames) {
   byId('pso-retained').textContent = pso.recorded ? `${pso.prepared_pipelines} / ${pso.pipeline_limit}` : '未记录';
   byId('pso-created').textContent = pso.recorded ? String(pso.frame_created_pipelines) : '未记录';
   byId('pso-required').textContent = `${pso.required_visible_prepared_pipelines} / ${pso.required_direct_prepared_pipelines}`;
-  byId('ibl-state').textContent = env.recorded ? (env.ready ? 'HDR / IBL 已就绪' : '正在卷积') : '未记录';
+  byId('ibl-state').textContent = env.recorded ? (data.studio_ready ? 'HDR / IBL 已就绪' : '正在准备材质所需环境') : '未记录';
   byId('gpu-frames').textContent = String(frames);
   return data;
 }

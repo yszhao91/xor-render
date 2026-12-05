@@ -1,5 +1,7 @@
 //! 演示作者输入：复用XSL编译、HDR导入与原生产资产；不拥有第二套Shader/PSO缓存。
 use std::sync::Arc;
+#[path = "model.rs"]
+mod model;
 use xor_render::{
     canvas_scene::{CanvasSceneEnvironment, CanvasSceneSnapshot, EnvironmentMode},
     production::{
@@ -17,9 +19,55 @@ pub(super) struct StudioInputs {
     program: Option<Arc<xor_asset::ReadyMaterialProgram>>,
     source: String,
     revision: u64,
+    model: Option<Arc<model::ImportedModel>>,
+    model_active: bool,
+    decoded_payloads: u64,
 }
 
 impl StudioInputs {
+    pub fn load_model(&mut self, bytes: &[u8]) -> Result<serde_json::Value, String> {
+        let digest = model::digest(bytes)?;
+        if let Some(old) = self.model.as_ref().filter(|old| old.digest == digest) {
+            self.model_active = true;
+            return Ok(old.receipt(true));
+        }
+        let revision = self.next_revision()?;
+        let candidate = model::ImportedModel::load(bytes, revision, digest)?;
+        let count = self
+            .decoded_payloads
+            .checked_add(1)
+            .ok_or("模型解码计数已耗尽")?;
+        let receipt = candidate.receipt(false);
+        self.model = Some(Arc::new(candidate));
+        self.model_active = true;
+        self.decoded_payloads = count;
+        self.revision = revision;
+        Ok(receipt)
+    }
+
+    pub fn select_scene(&mut self, scene: &str) -> Result<(), String> {
+        self.model_active = match scene {
+            "lab" => false,
+            "model" if self.model.is_some() => true,
+            "model" => return Err("须先加载真实模型payload，不能用基础体替代".into()),
+            _ => return Err("场景只能是lab或model".into()),
+        };
+        Ok(())
+    }
+
+    pub fn model_active(&self) -> bool {
+        self.model_active
+    }
+
+    pub fn model_diagnostics(&self) -> serde_json::Value {
+        let limits = super::model_payload::limits();
+        serde_json::json!({"active":self.model_active,"decoded_payloads":self.decoded_payloads,
+            "input_limit_bytes":limits.max_output_bytes,"working_limit_bytes":limits.max_working_bytes,
+            "loaded":self.model.as_ref().map(|m|serde_json::json!({"digest":m.digest,"payload_bytes":m.payload_bytes,
+                "vertices":m.prepared.report["vertices"],"triangles":m.prepared.report["triangles"],
+                "materials":m.prepared.assets.materials.len(),"images":m.prepared.assets.textures.len(),
+                "logical_asset_bytes":m.logical_asset_bytes}))})
+    }
     /// 语法/IR错误在候选上返回，不修改现有程序。相同作者源码直接复用原Core Arc。
     pub fn apply_xsl(&mut self, source: &str) -> Result<serde_json::Value, String> {
         let reused = self.program.is_some() && self.source == source;
@@ -70,6 +118,22 @@ impl StudioInputs {
     /// 参数改变只更新材质输入；程序Arc不变时不人为制造新Shader产物。
     pub fn bind(&mut self, scene: &mut CanvasSceneSnapshot) -> Result<(), String> {
         scene.environment = self.environment.clone();
+        if self.model_active {
+            let model = self.model.as_ref().ok_or("模型模式没有已验证来源")?;
+            scene.objects = model.prepared.objects();
+            let environments = std::mem::take(&mut self.assets.environments);
+            // 顶点/索引/每级像素都是原Arc；这里只复制有限目录，不复制大块像素。
+            self.assets = model.prepared.assets.clone();
+            self.assets.environments = environments;
+            return Ok(());
+        }
+        if !self.assets.meshes.is_empty() {
+            let environments = std::mem::take(&mut self.assets.environments);
+            self.assets = RenderAssetSnapshot {
+                environments,
+                ..Default::default()
+            };
+        }
         let Some(program) = &self.program else {
             return Ok(());
         };

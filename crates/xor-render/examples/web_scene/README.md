@@ -1,20 +1,41 @@
 # xor-render 浏览器 WebGPU 场景
 
-本页把与原生 [minimal_scene](../minimal_scene/README.md)相同的程序立方体、球体、地面和灯光交给原 `WgpuCanvasRenderer`。Renderer 与资源持久保留，重绘不重复创建设备。不是另一套清屏专用 Web renderer，也不回退 WebGL。
+默认打开 **Khronos ToyCar真实模型**：三个作者材质、八个用途纹理及108,936个源三角形，包含涂层车漆、织物Sheen与玻璃透射。通过左侧“展示场景”切换到原程序立方体/球体和Python XSL实验室，或使用`?scene=lab`直接进入。两者均交给原 `WgpuCanvasRenderer`，共享一个设备、HDR与生产PSO链，不另建演示渲染器。
 
-本轮实验室接通 **真实HDR → 原IBL卷积、Python XSL → 原材质程序 → Scene PSO → 画面**。页面可编辑XSL，语法错误保留上次程序；查看完整生产诊断、PSO预算/本帧创建数和真实提交帧数。随例HDR来自Poly Haven，保留高动态范围原字节，见[来源、哈希与CC0](assets/README.md)。
+模型保留原材质，XSL实验室支持修改源码、编译并观察画面，语法错误保留上次程序。页面显示真实生产诊断、PSO预算/本帧创建数与实际提交帧数。[模型原件、完整来源与离线准备](assets/model/README.md)及[HDR来源](assets/README.md)均保留原字节与CC0许可。
+
+## 模型准备、复用和单位
+
+生产`ModelImporter::import_with_source_proof`在原生离线导入GLB、生成语义mip并编码原Owner载荷；网页只做有界下载、gzip传输解压和SHA-256核验，再由原WASM `decode_model_payload`与`model_bundle`映射。没有另起模型协议或在JS中重写材质。原GLB 5,422,412字节，原载荷41,403,158字节，gzip传输7,473,700字节。示例限制编码/载荷64MiB、Owner工作集256MiB；它们不是全库最大能力或实测VRAM/RSS。
+
+仅将完整模型整体等比展示为最大范围2m、居中到原点，原顶点、单位、节点变换、材质和mip不改写。相机看向`[0,0,0] m`；实验室看向`[0,0.5,0] m`。RCMG `Box3<f64>`负责真实边界，展示适配不再维护一份包围盒算法。
+
+同一载荷只冷解码一次；转动相机复用原顶点、索引、纹理Arc及原GPU资源。`diagnostics().model.decoded_payloads`、`frame.uploaded_vertex_bytes/index_bytes`和`frame.scene_programs.frame_created_pipelines`可观察实际行为。切回模型保留CPU来源；GPU资源是否重装遵守原驻留策略，不能把CPU复用宣传为无限GPU缓存。
+
+新载荷的完整复现命令见模型README；原生使用同一模型/材质投影与宿主：
+
+```sh
+cargo run -p xor-render --features wgpu-backend --example prepare_model -- path/to/ToyCar.glb fresh-model.payload > fresh-receipt.json
+cargo run -p xor-render --features wgpu-backend --example minimal_scene -- fresh-model.ppm --model fresh-model.payload
+```
+
+所有输出须尚不存在。默认网页已随源码提供原GLB、原Owner载荷的gzip传输与配方收据，不需先运行上述冷导入。
+
+Windows PowerShell 5.1保存收据时将`> fresh-receipt.json`换为`| Set-Content -Encoding UTF8 fresh-receipt.json`，确保JSON为UTF-8；不要使用默认UTF-16重定向结果。
 
 这是有限集成入口；全库能力、浏览器颜色/画质、连续帧率和设备恢复仍需分别验收。本轮候选在最终回执之前不视为新的公开版本已部署。
 
 ## 如何观察特点
 
-1. 首次进入自动导入HDR并等待原IBL就绪，实际卷积可能跨多个提交帧。操作数与帧数分开显示。
+1. 首次进入加载真实模型与HDR，并等待当前材质需要的派生资源就绪；Sheen同时要求Charlie环境与能量表。实际卷积可能跨多个提交帧，基础HDR ready不能替代所有材质就绪。操作数与帧数分开显示。
 2. 选择不同粗糙度、金属度与相机角度，观察反射；光源照度用lx，空间长度用m。
 3. 编辑`studio.xsl`中的条纹频率或颜色，编译并应用；编译收据来自原XSL Owner，实际GPU准备另见Scene程序诊断。
 4. 相同输入再次应用/重绘，检查本帧新增PSO为0和累计准备数稳定。该计数不包含全部基础/环境管线，也不是显卡驱动缓存命中率。
 5. 故意写坏XSL，确认候选被拒绝、原画面保留；修正后可继续。合法输入的GPU错误必须修复，不能用候选拒绝掩盖。
 
 `await render()`表示本次编码/提交/呈现流程结束，不表示GPU已完成。持续绘制按真实`requestAnimationFrame`节奏推进；连续离屏提交遇到原8帧上传背压时，本例宿主等待同一`GpuContext`此前提交工作的完成通知，再重试一次。它不保留未提交帧，不扩大额度，不在每帧强制等待，也不吞掉其它错误。低层调用者若保留未提交帧，仍须自行提交或丢弃，不能用等待GPU解决未提交资源占用。
+
+冷环境派生未就绪时，宿主另外等待同一队列的真实完成通知，让下一准备帧消费结果，避免用64个空转帧耗尽准备上限；`preparation_queue_waits`与上传背压`host_queue_waits`分开记录。就绪后不再做这种冷等待；它不是持续帧的GPU计时或性能达标证明。
 
 在原生以同一作者输入出图：`cargo run -p xor-render --features wgpu-backend --example minimal_scene -- output.ppm --studio`。文件必须尚不存在；原默认无`--studio`的最小场景仍可独立运行。原生与网页共用`StudioInputs`、HDR导入、XSL、材质与Renderer，不复制渲染内核。
 
@@ -72,7 +93,7 @@ await scene.render(canvas.width, canvas.height);
 | 8 | 太阳方位 | −180–180° |
 | 9 | 太阳高度 | 5–90° |
 
-相机始终看向 `[0, 0.5, 0] m`；方位 0° 为 +Z、90° 为 +X，高度朝 +Y。太阳参数表示天空位置，灯光传播向量取反。原 Renderer 以 10,000 lx 归一化直接光，曝光保持原示例；不是摄影测光认证。
+模型相机看向原点，实验室相机看向`[0,0.5,0] m`；方位0°为+Z、90°为+X，高度朝+Y。模型模式保留作者材质，隐藏立方体/球体参数与XSL控件；`apply_xsl`在模型模式明确拒绝，避免接受源码却不生效。太阳参数表示天空位置，灯光传播向量取反。原Renderer以10,000 lx归一化直接光，曝光保持原示例；不是摄影测光认证。
 
 `style` 为 `shaded`、`wireframe`、`shaded-edges`。后两者显示原渲染网格边线，不应解读为 CAD 几何面边界；Web 宿主请求 `Scene3D` 视图以使用这些检查模式。着色和原生默认仍请求 `Game`，保留游戏视图不受编辑器全局线框影响的原合同。页面用滑条编辑后点“应用参数”，也可重置或重绘；显示实际已提交 JS 调用和设备能力。耗时是整个异步调用耗时，不是 GPU 帧时或 FPS。
 
@@ -103,7 +124,7 @@ cargo test -p xor-render --features wgpu-backend --example minimal_scene control
 2. 必须看见三种物体和材质，核对深度遮挡、法线和灯光，只有清屏不算出图。
 3. 对照原生相同场景/相机/尺寸核对颜色；不同后端不要求未经论证的逐字节一致。
 4. 单独检查重绘、非法尺寸拒绝、错误后重试和宿主资源寿命。
-5. Compute/Fullscreen、Scene Post、全部作者材质、HDR 导入、恢复和大场景性能不计入本页完成范围。
+5. Compute/Fullscreen、Scene Post、全部作者材质、设备恢复和大场景性能不计入本页完成范围。
 
 2026-12-02 的 `renderer-browser-r4` 原件记录 Windows / Chrome 158.0.8127.37 上述 9 组交互、重置与边界恢复。它是有限场景出图和参数行为证据，不是完整材质、光照或持续帧率认证。共享 `xor-gpu` 原生 23 项测试（含原 ignored GPU 合同）全过；其 blit 的 3×2 奇数宽非对称像素在 `Rgba8Unorm` 和 `Rgba8UnormSrgb` 同格式传递中，最大通道误差均为 0（Intel UHD / Vulkan）。原件位于 Xor 的 `process/reviews/evidence/open-source-2026-12-02/`：`renderer-browser-r4/browser-check.json`、相邻 PNG、`gpu-web-fixes-native.log`；r2 基础出图和 r3 线框首错证据均保留。
 

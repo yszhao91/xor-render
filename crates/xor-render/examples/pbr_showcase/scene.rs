@@ -2,22 +2,16 @@
 use super::assets::PreparedModel;
 use xor_render::canvas_scene::{
     CanvasLayerMask, CanvasLightKind, CanvasProjection, CanvasSceneCamera, CanvasSceneLight,
-    CanvasSceneObject, CanvasSceneShape, CanvasSceneSnapshot,
+    CanvasSceneSnapshot,
 };
 
 pub(super) fn prepare(model: &PreparedModel) -> CanvasSceneSnapshot {
-    let mut floor = CanvasSceneObject::new("showcase-floor", CanvasSceneShape::Plane);
-    floor.position = [0.0, model.ground_y, 0.0];
-    floor.scale = [10.0, 1.0, 10.0];
-    floor.material.inline_surface.base_color = [0.07, 0.07, 0.07, 1.0];
-    floor.material.inline_surface.metallic = 0.0;
-    floor.material.inline_surface.roughness = 0.85;
     let mut key = CanvasSceneLight::new("showcase-key", CanvasLightKind::Directional);
     key.direction = [-0.45, -0.75, -0.48];
     key.color = [1.0, 0.97, 0.93];
     key.intensity = 1500.0;
     CanvasSceneSnapshot {
-        objects: vec![model.object.clone(), floor],
+        objects: model.objects(),
         lights: vec![key],
         ..Default::default()
     }

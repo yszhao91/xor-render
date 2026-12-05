@@ -6,6 +6,10 @@ use xor_render::{
     canvas_wgpu::{WgpuCanvasAttachments, WgpuCanvasRenderer},
     production::ProductionRendererConfig,
 };
+#[path = "../shared/environment_ready.rs"]
+mod environment_ready;
+#[path = "../shared/model_payload.rs"]
+pub(super) mod model_payload;
 #[path = "../web_scene/studio.rs"]
 mod studio;
 #[cfg(not(target_arch = "wasm32"))]
@@ -66,6 +70,8 @@ pub(super) struct Demo {
     inputs: studio::StudioInputs,
     #[cfg(target_arch = "wasm32")]
     queue_waits: u64,
+    #[cfg(target_arch = "wasm32")]
+    preparation_waits: u64,
 }
 
 impl Demo {
@@ -91,6 +97,8 @@ impl Demo {
             inputs: Default::default(),
             #[cfg(target_arch = "wasm32")]
             queue_waits: 0,
+            #[cfg(target_arch = "wasm32")]
+            preparation_waits: 0,
         })
     }
 
@@ -100,6 +108,9 @@ impl Demo {
     }
 
     pub fn apply_xsl(&mut self, source: &str) -> Result<serde_json::Value, String> {
+        if self.inputs.model_active() {
+            return Err("模型展示保留作者材质；请切换lab编辑该实验室的XSL程序".into());
+        }
         let mut candidate = self.inputs.clone();
         let receipt = candidate.apply_xsl(source)?;
         self.publish(candidate, self.config)?;
@@ -112,8 +123,35 @@ impl Demo {
         self.publish(candidate, self.config)
     }
 
+    pub fn load_model(&mut self, bytes: &[u8]) -> Result<serde_json::Value, String> {
+        let mut candidate = self.inputs.clone();
+        let receipt = candidate.load_model(bytes)?;
+        self.publish(candidate, self.config)?;
+        Ok(receipt)
+    }
+
+    pub fn select_scene(&mut self, scene: &str) -> Result<(), String> {
+        let mut candidate = self.inputs.clone();
+        candidate.select_scene(scene)?;
+        self.publish(candidate, self.config)
+    }
+
     pub fn studio_ready(&self) -> bool {
-        self.inputs.assets.environments.is_empty() || self.renderer.diagnostics().environment.ready
+        self.inputs.assets.environments.is_empty()
+            || environment_ready::hdr_ready(&self.renderer.diagnostics().environment)
+    }
+
+    /// 仅冷准备未就绪时等待原队列；让下一帧消费真实完成状态，热帧保持异步提交。
+    #[cfg(target_arch = "wasm32")]
+    pub async fn wait_for_preparation(&mut self) -> Result<(), String> {
+        if !self.studio_ready() {
+            self.context
+                .wait_for_submitted_work()
+                .await
+                .map_err(|e| e.to_string())?;
+            self.preparation_waits = self.preparation_waits.saturating_add(1);
+        }
+        Ok(())
     }
 
     /// 生产诊断保留recorded/Unavailable；不把未知、API墙钟或逻辑容量叫GPU帧时/VRAM。
@@ -122,8 +160,14 @@ impl Demo {
         let queue_waits = self.queue_waits;
         #[cfg(not(target_arch = "wasm32"))]
         let queue_waits = 0_u64;
+        #[cfg(target_arch = "wasm32")]
+        let preparation_waits = self.preparation_waits;
+        #[cfg(not(target_arch = "wasm32"))]
+        let preparation_waits = 0_u64;
         serde_json::to_string(&serde_json::json!({"schema":"xor-render-public-demo/1",
-            "studio_ready":self.studio_ready(), "host_queue_waits":queue_waits, "frame":self.renderer.diagnostics()}))
+            "studio_ready":self.studio_ready(), "host_queue_waits":queue_waits,
+            "preparation_queue_waits":preparation_waits,
+            "model":self.inputs.model_diagnostics(), "frame":self.renderer.diagnostics()}))
         .map_err(|error| error.to_string())
     }
 
@@ -161,10 +205,17 @@ impl Demo {
         height: u32,
         finish: impl FnOnce(&mut xor_gpu::GpuFrameEncoder) -> Result<T, String>,
     ) -> Result<T, String> {
-        let request = self.config.map_or_else(
+        let mut request = self.config.map_or_else(
             || super::scene::request(width, height),
             |config| config.request(width, height),
         );
+        if self.inputs.model_active() {
+            if let Some(view) = request.view_camera.as_mut() {
+                // 同一个轨道相机平移至模型展示中心，不另写相机积分/投影算法。
+                view.camera.position[1] -= 0.5;
+                view.camera.target = Some([0.0; 3]);
+            }
+        }
         let requests = [request];
         let candidate = self.encode_frame(target, width, height, &requests).await;
         #[cfg(target_arch = "wasm32")]

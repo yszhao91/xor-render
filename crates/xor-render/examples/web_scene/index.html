@@ -9,10 +9,11 @@
 <body>
 <a class="skip" href="#scene">跳至真实渲染视口</a>
 <header><a class="brand" href="../">Xor Render</a><span>HDR / XSL / PSO 实验室</span><nav aria-label="项目导航"><a href="../api/xor_render/index.html">Rust API</a><a href="https://github.com/yszhao91/xor-render">源码与能力说明</a><a href="https://yszhao91.github.io/xor-ui/demos/">UI 实验室</a></nav></header>
-<div class="pipeline" aria-label="真实调用链">Python XSL → Naga / IR → 材质资产 → 按需 PSO → HDR / IBL → GPU 呈现</div>
+<div id="pipeline-trace" class="pipeline" aria-label="真实调用链">准备原模型/材质或XSL → 原资产 → 按需PSO → HDR / IBL → GPU呈现</div>
 <main class="layout">
 <form id="controls" aria-label="场景参数">
 <h1>场景输入</h1><fieldset id="settings" disabled>
+<label for="scene-preset">展示场景</label><select id="scene-preset"><option value="model">ToyCar · 真实材质模型</option><option value="lab">XSL · 程序几何实验室</option></select>
 <div id="parameter-groups"></div>
 <label for="display-style">显示模式</label>
 <select id="display-style"><option value="shaded">PBR 着色</option><option value="wireframe">网格线框</option><option value="shaded-edges">着色 + 三角边线</option></select>
@@ -21,7 +22,7 @@
 <p class="note">米制场景。线框是渲染网格三角边，不能用于判断CAD拓扑。参数重置保留XSL源码。</p>
 </form>
 <section class="viewer" aria-label="真实渲染视口">
-<div class="stage"><canvas id="scene" tabindex="0" width="960" height="540" aria-label="HDR照明下的立方体、球体、地面的真实WebGPU输出">需要Canvas和WebGPU。</canvas><div class="caption">真实 1K HDR / Poly Haven Studio Small 09 · ACES 输出 · 960 × 540 物理像素</div></div>
+<div class="stage"><canvas id="scene" tabindex="0" width="960" height="540" aria-label="原场景渲染器的真实WebGPU输出">需要Canvas和WebGPU。</canvas><div class="caption"><span id="scene-description">等待真实场景…</span> · Poly Haven Studio Small 09 · ACES · 960 × 540物理像素</div></div>
 <p id="status" role="status" aria-live="polite" data-state="busy">正在初始化真实渲染器…</p>
 <div class="actions"><button id="draw" disabled type="button">重绘 / 重试</button><a href="./assets/README.md">HDR 来源 / CC0</a></div>
 <dl class="metrics">
@@ -29,16 +30,18 @@
 </dl>
 <p class="note">这些计数来自生产Scene程序Owner；不包含驱动内部缓存、环境卷积等全部管线。相同程序和参数重绘时，可检查本帧新增是否为0。提交帧数不是FPS。</p>
 <details><summary>完整生产诊断 / 含 recorded 与能力限制</summary><pre id="production-diagnostics">等待真实帧…</pre></details>
-<details><summary>设备能力、坐标与单位</summary><pre id="capabilities">等待设备…</pre><p class="note">相机看向[0,0.5,0] m；0°为+Z，90°为+X。太阳照度按原Renderer的10 000 lx标尺归一化。WebGPU可用能力不等同原生wgpu全部特性。</p></details>
+<details><summary>设备能力、坐标与单位</summary><pre id="capabilities">等待设备…</pre><p class="note"><span id="camera-center-description">相机中心由当前场景确定。</span>0°为+Z，90°为+X。太阳照度按原Renderer的10 000 lx标尺归一化。WebGPU可用能力不等同原生wgpu全部特性。</p></details>
 <details><summary>当前参数的JavaScript接入代码</summary><pre id="call-code">等待首次提交…</pre></details>
 </section>
-<aside class="shader" aria-label="XSL材质编辑">
+<aside class="shader" aria-label="当前场景材质、来源与编辑">
+<section id="model-panel" hidden><h2>作者材质与来源</h2><p class="note">Khronos ToyCar，保留原GLB的涂层、Sheen、透射和用途纹理。仅整体等比展示为最大范围2m；原资产不改写。</p><ul id="model-materials" class="material-list"></ul><p class="note">冷准备载荷只解码一次，重绘复用几何/像素Arc与原GPU资源。下面容量是逻辑载荷，不是VRAM或RSS。</p><details><summary>来源、配方、传输与原Owner收据</summary><pre id="model-receipt">等待原Owner…</pre></details><a href="./assets/model/README.md">原GLB / CC0 / 复现方式</a><p class="note">要编辑实验室XSL源码，请切换到“XSL · 程序几何实验室”。模型模式保留作者材质，不用一份示例程序覆盖三个材质。</p></section>
+<section id="xsl-panel">
 <h2>Python XSL</h2><p class="note">直接编辑同一生产编译器的作者源码。圆球和立方体共用程序，金属度/粗糙度各自保留。</p>
 <label for="xsl-source">studio.xsl</label><textarea id="xsl-source" spellcheck="false" autocomplete="off" aria-describedby="xsl-help" disabled></textarea>
 <button id="apply-xsl" class="primary" disabled type="button">编译并应用 XSL</button>
 <p id="xsl-help" class="note">候选语法/类型失败保留上次程序和画面。IR验证成功与GPU管线创建分别发生，以下收据仅代表前者。</p>
 <details><summary>最近一次 XSL 编译收据</summary><pre id="program-receipt">等待原编译器…</pre></details>
-<h2>本页验收边界</h2><p class="note">本页覆盖真实HDR导入/卷积、PBR参数、Python XSL表面程序、按需PSO和稳定复用。阴影、复杂模型、透明、后处理、全局光照、大场景和持续帧时须各自验收，不能由本页推定完成。</p>
+</section><h2>本页验收边界</h2><p class="note">两个场景共用原Renderer、HDR和PSO链。模型、材质族、纹理、阴影、后处理、全局光照、大场景和持续帧时仍逐项验收；正常出图不能代替参考画质和性能对照。</p>
 <a href="./README.md">运行方式与完整接入</a>
 </aside>
 </main><script type="module" src="./main.mjs"></script>

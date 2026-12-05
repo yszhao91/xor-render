@@ -1,15 +1,17 @@
 //! 同一个公开生产Canvas渲染器完成HDR准备和多相机离屏出图。
 use super::{capture, device, validation, world_reference, world_scene::WorldPlacement};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::path::PathBuf;
 use xor_render::{
     canvas::{PhysicalCanvasRect, RenderCanvasProfile, RenderCanvasRequest, RenderViewCamera},
-    canvas_scene::{CanvasDisplayStyle, CanvasSceneCamera, CanvasSceneSnapshot, EnvironmentMode},
+    canvas_scene::{CanvasDisplayStyle, CanvasSceneCamera, CanvasSceneSnapshot},
     canvas_wgpu::WgpuCanvasRenderer,
     canvas_world::CanvasWorldFrame,
     production::{ProductionRendererConfig, RenderAssetSnapshot},
 };
 
+#[path = "../shared/environment_ready.rs"]
+mod environment_ready;
 #[path = "runner/frames.rs"]
 pub(super) mod frames;
 
@@ -179,16 +181,5 @@ pub(super) fn request(
 }
 
 pub(super) fn hdr_ready(renderer: &WgpuCanvasRenderer) -> bool {
-    let environment = &renderer.diagnostics().environment;
-    environment.recorded
-        && environment.ready
-        && environment.supported_cook
-        && environment.supported_sampling
-        && environment.actual_mode == EnvironmentMode::HdrIbl
-        && (!environment.sheen_requested
-            || (environment.sheen_energy_ready && environment.sheen_environment_ready))
-        && environment
-            .source_size
-            .iter()
-            .all(|dimension| *dimension > 0)
+    environment_ready::hdr_ready(&renderer.diagnostics().environment)
 }

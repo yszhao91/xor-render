@@ -1,4 +1,4 @@
-//! 原生最小生产场景：不读取外部资源，真实 GPU 回读为可查看的 PPM。
+//! 默认程序场景；可选HDR/XSL或已准备模型，复用Web宿主并实际GPU回读PPM。
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "minimal_scene/host.rs"]
 mod host;
@@ -11,14 +11,19 @@ mod scene;
 
 #[cfg(not(target_arch = "wasm32"))]
 fn main() -> Result<(), String> {
-    let output = std::env::args()
-        .nth(1)
-        .unwrap_or_else(|| "xor-scene.ppm".into());
-    let mode = std::env::args().nth(2);
-    if mode.as_deref().is_some_and(|value| value != "--studio") || std::env::args().len() > 3 {
-        return Err("用法：minimal_scene <新输出.ppm> [--studio]".into());
-    }
-    pollster::block_on(native::run(std::path::Path::new(&output), mode.is_some()))
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    let output = args.first().map(String::as_str).unwrap_or("xor-scene.ppm");
+    let (studio, model) = match args.get(1).map(String::as_str) {
+        None => (false, None),
+        Some("--studio") if args.len() == 2 => (true, None),
+        Some("--model") if args.len() == 3 => (true, Some(std::path::Path::new(&args[2]))),
+        _ => {
+            return Err(
+                "用法：minimal_scene <新输出.ppm> [--studio | --model <原Owner payload>]".into(),
+            );
+        }
+    };
+    pollster::block_on(native::run(std::path::Path::new(output), studio, model))
 }
 
 // 浏览器入口是 web_scene cdylib；这个原生文件输出例子不访问浏览器虚构文件系统。

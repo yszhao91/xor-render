@@ -1,10 +1,13 @@
 import { fields, valuesFrom, callSnippet } from './controls.mjs';
 import { initializeStudio, applySource, activeSource, showDiagnostics } from './studio.mjs';
+import { loadPreparedModel, showModelReport } from './model_asset.mjs';
 
 const byId = id => document.getElementById(id);
 const canvas = byId('scene'), status = byId('status'), form = byId('controls');
 const settings = byId('settings'), redraw = byId('draw'), style = byId('display-style');
+const preset = byId('scene-preset');
 let renderer, binding, studio = false, busy = false, attempts = 0, submitted = 0, frames = 0;
+let modelReport;
 
 function output(field) {
   const value = Number(byId(field.id).value);
@@ -17,6 +20,7 @@ function controls() {
       group = document.createElement('fieldset'); group.className = 'group';
       const legend = document.createElement('legend'); legend.textContent = current = field.group;
       group.append(legend); byId('parameter-groups').append(group);
+      if (field.id.startsWith('cube-') || field.id.startsWith('sphere-')) group.dataset.material = 'lab';
     }
     const row = document.createElement('div'); row.className = 'control';
     const label = document.createElement('label'); label.htmlFor = field.id; label.textContent = field.label;
@@ -35,8 +39,19 @@ function edited() {
 }
 function setBusy(value) {
   busy = value; settings.disabled = value; redraw.disabled = value;
-  byId('apply-xsl').disabled = value; byId('xsl-source').disabled = value;
+  byId('apply-xsl').disabled = value || preset.value === 'model';
+  byId('xsl-source').disabled = value || preset.value === 'model';
   form.setAttribute('aria-busy', String(value));
+}
+function defaults() {
+  const camera = preset.value === 'model' ? {yaw:35,pitch:15,distance:3.8} : {};
+  for (const field of fields) { byId(field.id).value = camera[field.id] ?? field.value; output(field); }
+  style.value = 'shaded';
+}
+function panels() {
+  const model = preset.value === 'model';
+  byId('model-panel').hidden = !model; byId('xsl-panel').hidden = model;
+  for (const group of document.querySelectorAll('[data-material="lab"]')) group.hidden = model;
 }
 async function draw(operation = 'parameters') {
   // 单一任务持有 WASM &mut scene；异步结束后才恢复控件，不重入Renderer。
@@ -45,6 +60,7 @@ async function draw(operation = 'parameters') {
   status.textContent = renderer ? '正在准备并提交…' : '正在初始化 WebGPU、HDR 与 XSL…';
   let sourceRejected = false;
   try {
+    if (!['model','lab'].includes(preset.value)) throw new Error('scene只能是model或lab');
     if (!navigator.gpu) throw new Error('浏览器没有 WebGPU，请使用支持它的浏览器及 HTTPS 或 localhost。');
     if (!binding) {
       const candidate = await import(`./pkg/web_scene.js?attempt=${++attempts}`);
@@ -53,6 +69,11 @@ async function draw(operation = 'parameters') {
     if (!renderer) renderer = await binding.create_scene(canvas);
     byId('capabilities').textContent = renderer.capabilities();
     if (!studio) { await initializeStudio(renderer); studio = true; }
+    if (preset.value === 'model' && !modelReport) {
+      modelReport = await loadPreparedModel(renderer, text => {status.textContent = text;});
+      showModelReport(modelReport);
+    }
+    renderer.select_scene(preset.value);
     if (operation === 'source') {
       try { applySource(renderer); }
       catch (error) { sourceRejected = true; throw error; }
@@ -68,9 +89,19 @@ async function draw(operation = 'parameters') {
       if (diagnostics.studio_ready) break;
       await new Promise(resolve => requestAnimationFrame(resolve));
     }
-    if (!diagnostics.studio_ready) throw new Error('HDR/IBL 在64个实际提交帧内尚未就绪');
+    if (!diagnostics.studio_ready) throw new Error('HDR/IBL及当前材质派生在64个实际提交帧内尚未就绪');
     const elapsed = performance.now() - start;
-    byId('call-code').textContent = callSnippet(values, mode, activeSource());
+    byId('call-code').textContent = callSnippet(values, mode, activeSource(), preset.value);
+    byId('scene-description').textContent = preset.value === 'model'
+      ? `ToyCar · 原GLB材质/纹理 · ${modelReport.receipt.model.triangles.toLocaleString('zh-CN')}三角`
+      : 'XSL · 程序立方体与球体';
+    byId('pipeline-trace').textContent = preset.value === 'model'
+      ? '原ModelImporter离线载荷 → 原资产/作者材质 → 按需PSO → HDR / IBL → GPU呈现'
+      : 'Python XSL → Naga / IR → 材质资产 → 按需PSO → HDR / IBL → GPU呈现';
+    canvas.dataset.scene = preset.value;
+    byId('camera-center-description').textContent = preset.value === 'model' ? '相机看向[0,0,0] m。' : '相机看向[0,0.5,0] m。';
+    const query = new URLSearchParams(location.search); query.set('scene', preset.value);
+    history.replaceState(null, '', `?${query}`);
     canvas.dataset.result = 'submitted'; canvas.dataset.submitted = String(++submitted);
     status.dataset.state = 'submitted';
     status.textContent = `操作 ${submitted} 已提交并呈现 · 累计 ${frames} 个真实帧 · 本次调用 ${elapsed.toFixed(1)} ms（CPU墙钟，非GPU帧时/FPS）。`;
@@ -84,12 +115,14 @@ async function draw(operation = 'parameters') {
   } finally { setBusy(false); }
 }
 controls();
+preset.value = new URLSearchParams(location.search).get('scene') ?? 'model';
+defaults(); panels();
 form.addEventListener('submit', event => { event.preventDefault(); void draw(); });
 form.addEventListener('reset', event => {
   event.preventDefault(); if (busy) return;
-  for (const field of fields) { byId(field.id).value = field.value; output(field); }
-  style.value = 'shaded'; void draw();
+  defaults(); void draw();
 });
+preset.addEventListener('change', () => {if (busy) return; defaults(); panels(); void draw();});
 style.addEventListener('change', edited);
 byId('xsl-source').addEventListener('input', () => {
   status.dataset.state = 'edited'; status.textContent = 'XSL源码已修改；点击编译并应用。参数重置不覆盖你的源码。';

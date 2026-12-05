@@ -1,5 +1,7 @@
 # xor-render
 
+The Web showcase adds the original Khronos ToyCar model with clearcoat, fabric sheen, transmission and semantic textures. Its GLB, CC0 attribution, bounded payload and offline preparation instructions are included. The Python XSL primitive laboratory remains selectable. See the per-revision runtime receipts; earlier primitive tests do not certify this model, complete material quality, shadows or sustained performance.
+
 [中文](README.md) · English
 
 Shared Rust scene contracts and a wgpu renderer for native and browser applications. The host owns authoring documents, assets and output targets. The renderer prepares resources, encodes drawing and participates in one shared frame; it does not require the Xor editor or xor-ui.

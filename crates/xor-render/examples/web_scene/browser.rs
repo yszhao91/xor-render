@@ -10,6 +10,7 @@ pub struct BrowserScene {
     render_format: wgpu::TextureFormat,
     target: Option<wgpu::Texture>,
     blit: xor_gpu::GpuTextureBlit,
+    configured: bool,
 }
 
 /// 创建与给定 Canvas 绑定的真实 WebGPU 渲染器；无 WebGPU 或能力不足会拒绝 Promise。
@@ -50,6 +51,7 @@ pub async fn create_scene(canvas: HtmlCanvasElement) -> Result<BrowserScene, JsV
         render_format,
         target: None,
         blit,
+        configured: false,
         config: wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format,
@@ -78,6 +80,16 @@ impl BrowserScene {
     /// 只接收HDR原字节；复用原资产导入和Renderer目录，不在JS里处理辐射值。
     pub fn load_environment(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
         self.demo.load_environment(bytes).map_err(js)
+    }
+
+    /// 原Owner静态模型payload；错误保留上次来源，重绘不重复导入或解码。
+    pub fn load_model(&mut self, bytes: &[u8]) -> Result<String, JsValue> {
+        serde_json::to_string(&self.demo.load_model(bytes).map_err(js)?).map_err(js)
+    }
+
+    /// lab保留原XSL基础体，model使用已验证的作者材质；无模型时明确拒绝。
+    pub fn select_scene(&mut self, scene: &str) -> Result<(), JsValue> {
+        self.demo.select_scene(scene).map_err(js)
     }
 
     /// Python XSL经原编译器产物进入真实表面/PSO链；错误保留上一作者程序。
@@ -111,12 +123,16 @@ impl BrowserScene {
         if width == 0 || height == 0 || width > limit || height > limit {
             return Err(js("Canvas 物理像素尺寸为零或超出真实设备上限"));
         }
-        self.config.width = width;
-        self.config.height = height;
-        let scope = xor_gpu::GpuErrorScope::begin(self.demo.context.device());
-        self.surface
-            .configure(self.demo.context.device(), &self.config);
-        scope.finish().await.map_err(js)?;
+        if !self.configured || self.config.width != width || self.config.height != height {
+            self.configured = false;
+            self.config.width = width;
+            self.config.height = height;
+            let scope = xor_gpu::GpuErrorScope::begin(self.demo.context.device());
+            self.surface
+                .configure(self.demo.context.device(), &self.config);
+            scope.finish().await.map_err(js)?;
+            self.configured = true;
+        }
         // 持有自己创建的目标跨 await；浏览器当前画布纹理会在事件回合结束时过期。
         let extent = wgpu::Extent3d {
             width,
@@ -162,9 +178,17 @@ impl BrowserScene {
                 blit.encode(encoder, &view, &presented);
                 Ok(output)
             })
-            .await
-            .map_err(js)?;
+            .await;
+        let output = match output {
+            Ok(output) => output,
+            Err(error) => {
+                // 原错误继续返回；下次明确重配置，不能把失效Surface当可复用目标。
+                self.configured = false;
+                return Err(js(error));
+            }
+        };
         output.present();
+        self.demo.wait_for_preparation().await.map_err(js)?;
         Ok(())
     }
 }
