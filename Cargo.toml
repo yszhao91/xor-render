@@ -1,4 +1,4 @@
 # 由 Xor 单一源码导出；请在源仓库修改。
 "workspace" = { "resolver" = "2", "members" = ["crates/xor-asset", "crates/xor-base", "crates/xor-document", "crates/xor-gpu", "crates/xor-job", "crates/xor-render", "crates/xor-terrain-streaming", "crates/xor-xsl"], "exclude" = ["vendor/naga", "vendor/naga_oil", "vendor/winit"], "metadata" = { "xor-export" = { "mode" = "release", "distribution" = "git" } } }
-"profile" = { "dev" = { "debug" = 0, "incremental" = false, "package" = { "sha2" = { "opt-level" = 3 }, "naga" = { "opt-level" = 2 }, "rcmg-mesh" = { "opt-level" = 2 }, "xor-render" = { "opt-level" = 2 } } }, "test" = { "debug" = 0, "incremental" = false } }
+"profile" = { "dev" = { "debug" = 0, "incremental" = false, "package" = { "sha2" = { "opt-level" = 3 }, "naga" = { "opt-level" = 2 }, "rcmg-curve" = { "opt-level" = 2 }, "rcmg-mesh" = { "opt-level" = 2 }, "xor-render" = { "opt-level" = 2 } } }, "test" = { "debug" = 0, "incremental" = false } }
 "patch" = { "crates-io" = { "naga" = { "path" = "vendor/naga" }, "naga_oil" = { "path" = "vendor/naga_oil" }, "winit" = { "path" = "vendor/winit" } } }
