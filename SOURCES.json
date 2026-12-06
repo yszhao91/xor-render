@@ -1,7 +1,7 @@
 {
   "source_state": "committed",
-  "source_commit": "92aa195e6ad024fa86ff87ac0fedfa81c7bb80fe",
-  "base_commit": "92aa195e6ad024fa86ff87ac0fedfa81c7bb80fe",
+  "source_commit": "7a18e2ba1040fddafe5d1b5b4ef056c6c88a52ee",
+  "base_commit": "7a18e2ba1040fddafe5d1b5b4ef056c6c88a52ee",
   "recipe": {
     "inputs": [
       {
@@ -284,11 +284,11 @@
       "repository": "xor-render",
       "local_dependencies": false,
       "dependency_revisions": {
-        "rcmg": "ad96f96678e63fcfdac082be9e15a3463cab06ed"
+        "rcmg": "0b9da8be83ca05ab4f992ca1d05a23eb902431a3"
       },
       "distribution": "git"
     },
-    "sha256": "4e9ecb30520b422004bd20cb494dca480b90f08b94baa7e279f64e45b6deac2d"
+    "sha256": "2ebf7a86d8a0b9650f8d21d06364f9195d3fe10bb523f21d2d7332d5a99a1beb"
   },
   "repository": "xor-render",
   "mode": "release",
@@ -7155,7 +7155,7 @@
   ],
   "errors": [],
   "dependency_revisions": {
-    "rcmg": "ad96f96678e63fcfdac082be9e15a3463cab06ed"
+    "rcmg": "0b9da8be83ca05ab4f992ca1d05a23eb902431a3"
   },
   "consumer_patches": [
     "naga",
@@ -7192,7 +7192,7 @@
       "source": "crates/xor-asset/Cargo.toml",
       "path": "crates/xor-asset/Cargo.toml",
       "source_sha256": "645ae940f971395a8e2f4ab6f215f0e32c6c1ab036b9191aec6fd0ac9e37925c",
-      "sha256": "7b0d77aa60517736110e67dfb499a127973dcea9676364deabf65a328c404075",
+      "sha256": "ad99c5eb79c4a40d4457e9bc3109e2c14b8bf269b8e03ca17761746a50775a75",
       "transformed": true
     },
     {
@@ -12078,7 +12078,7 @@
       "source": "crates/xor-render/Cargo.toml",
       "path": "crates/xor-render/Cargo.toml",
       "source_sha256": "76a0ce9d7a710256b4a81e5867111918cf4c1071f9881f01dc484638b9911185",
-      "sha256": "f9c47ee20a73978f90cff3108207afd9500a6874c1b5c2f22a833f9b068cbdd4",
+      "sha256": "93c46317ca00f17ab285c691a33f79a84ccad359f7d47c7ed23b597046136c7a",
       "transformed": true
     },
     {
@@ -37082,7 +37082,7 @@
       "source": "crates/xor-terrain-streaming/Cargo.toml",
       "path": "crates/xor-terrain-streaming/Cargo.toml",
       "source_sha256": "26098ba9340b3fb765598b91aeee3b6c16253ea8c760d796a42ce5ed6049d3bd",
-      "sha256": "5cc2e03c9d47c7ec7c6a1a7c7c36388042a6c55f1eae7fe5e60404cf8d9994ee",
+      "sha256": "54936f952a0eb6e558a94002ad1aaa9d3f9f3be4cca28e6c336ef225c43ffdf6",
       "transformed": true
     },
     {
