@@ -1,7 +1,7 @@
 {
   "source_state": "committed",
-  "source_commit": "33acc12992c70a55a6d9e8ab0183240a0ef126aa",
-  "base_commit": "33acc12992c70a55a6d9e8ab0183240a0ef126aa",
+  "source_commit": "a5675e45b5071923a2eaec4c4bbd7960ea738b26",
+  "base_commit": "a5675e45b5071923a2eaec4c4bbd7960ea738b26",
   "recipe": {
     "inputs": [
       {
@@ -137,7 +137,7 @@
       {
         "path": "scripts/oss_release/ci.py",
         "kind": "generator",
-        "sha256": "952774349643a56fca4567f836bd6f22a6e8cca938ed35677a58ad12020e4c6c"
+        "sha256": "c1f81281d22b30438bf4aec5ed06da051d5f0d96c2b6c9aea43a865088fdaf71"
       },
       {
         "path": "scripts/oss_release/committed_snapshot.py",
@@ -284,11 +284,11 @@
       "repository": "xor-render",
       "local_dependencies": false,
       "dependency_revisions": {
-        "rcmg": "ec2f1e16a55a58c65f9d9fcaba01097dc5bbb348"
+        "rcmg": "bde0ec5a0f3565ec0b3ebc465114d606648655a7"
       },
       "distribution": "git"
     },
-    "sha256": "62f38757b50491dff95675ce646d38e10d5fddf6c39f87c7fb4555696ba9ef0b"
+    "sha256": "b9dae53312fa513a4706d90f64700dd1fdffefd2547227c051929e15e023ab88"
   },
   "repository": "xor-render",
   "mode": "release",
@@ -7155,7 +7155,7 @@
   ],
   "errors": [],
   "dependency_revisions": {
-    "rcmg": "ec2f1e16a55a58c65f9d9fcaba01097dc5bbb348"
+    "rcmg": "bde0ec5a0f3565ec0b3ebc465114d606648655a7"
   },
   "consumer_patches": [
     "naga",
@@ -7192,7 +7192,7 @@
       "source": "crates/xor-asset/Cargo.toml",
       "path": "crates/xor-asset/Cargo.toml",
       "source_sha256": "645ae940f971395a8e2f4ab6f215f0e32c6c1ab036b9191aec6fd0ac9e37925c",
-      "sha256": "68c53ebf151367eb5e87ef4fb8ad60f2b66f19e8dde4941492db417ddebce49f",
+      "sha256": "b90364e66822dece08143322cc021a085c0af20910d7ead788c4a92416d37677",
       "transformed": true
     },
     {
@@ -12078,7 +12078,7 @@
       "source": "crates/xor-render/Cargo.toml",
       "path": "crates/xor-render/Cargo.toml",
       "source_sha256": "76a0ce9d7a710256b4a81e5867111918cf4c1071f9881f01dc484638b9911185",
-      "sha256": "ad8357707844ac2b6cbc545530ff88f3a2ee88dfbc920ed119e46b892affb6de",
+      "sha256": "2ee116417db3e3d403ef0bf7a3d7b11d295e5c8bfd78fc691097e8521b6b5dd2",
       "transformed": true
     },
     {
@@ -37082,7 +37082,7 @@
       "source": "crates/xor-terrain-streaming/Cargo.toml",
       "path": "crates/xor-terrain-streaming/Cargo.toml",
       "source_sha256": "26098ba9340b3fb765598b91aeee3b6c16253ea8c760d796a42ce5ed6049d3bd",
-      "sha256": "590497c7e67c14e611414927d7a35edbbf2793dc7a9cd027bed3c6ede337b7af",
+      "sha256": "71d0c55f95c21ba9c6259e9ba386a7921aa7c5ff76f6eb89a39a7075c0ff107c",
       "transformed": true
     },
     {
