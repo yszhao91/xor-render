@@ -1,4 +1,5 @@
 // 目录只组织真实入口和作者输入，不实现另一份Renderer或相机数学。
+import {knownScene} from './material_panel.mjs';
 import {fields,qualityPreset} from './controls.mjs';
 export async function loadShowcase() {
   const response=await fetch(new URL('./catalog.json',import.meta.url));
@@ -7,7 +8,7 @@ export async function loadShowcase() {
   if(data.schema!=='xor-render-examples/1'||groups.size!==data.groups.length)throw new Error('示例目录合同错误');
   const parameters=new Map(fields.map(f=>[f.id,f]));
   for(const example of data.examples){
-    if(ids.has(example.id)||!groups.has(example.group)||!['model','lab'].includes(example.scene))throw new Error('重复或未知示例/分组/场景');
+    if(ids.has(example.id)||!groups.has(example.group)||!knownScene(example.scene))throw new Error('重复或未知示例/分组/场景');
     ids.add(example.id);
     if(example.shader&&!['studio.xsl','checker.xsl','normals.xsl'].includes(example.shader))throw new Error('未知示例源码');
     if(example.aa)qualityPreset(example.aa);
@@ -17,7 +18,7 @@ export async function loadShowcase() {
     }
   }
   const query=new URLSearchParams(location.search);
-  const id=query.get('example')??(query.get('scene')==='lab'?'xsl-stripes':'pbr-model');
+  const id=query.get('example')??(query.get('scene')==='lab'?'xsl-stripes':query.get('scene')?.startsWith('material-')?query.get('scene'):'pbr-model');
   const selected=data.examples.find(e=>e.id===id);
   if(!selected)throw new Error(`没有示例：${id}`);
   if(selected.aa&&query.has('aa')&&selected.aa!==query.get('aa'))throw new Error('example与aa参数冲突');

@@ -119,6 +119,15 @@ impl BrowserScene {
         serde_json::to_string(&receipt).map_err(js)
     }
 
+    /// 仅切换材质对照的被比较项，保留同场景、灯光和相机。
+    pub fn set_material_comparison(&mut self, enabled: bool) -> Result<(), JsValue> {
+        self.demo.set_comparison(enabled).map_err(js)
+    }
+    /// 原作者资产的实际材质参数、来源与标尺；不从页面预设猜测GPU输入。
+    pub fn material_report(&self) -> Result<String, JsValue> {
+        serde_json::to_string(&self.demo.material_report()).map_err(js)
+    }
+
     pub fn diagnostics(&self) -> Result<String, JsValue> {
         self.demo.diagnostics_json().map_err(js)
     }

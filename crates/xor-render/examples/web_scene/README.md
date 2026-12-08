@@ -6,7 +6,7 @@
 
 ## 按能力浏览
 
-左侧目录由`catalog.json`组织，7组15个独立URL；各例复用同一真实WASM/Renderer，带输入、用途、API和验收边界。`?example=pso-reuse`直接打开PSO实验。
+左侧目录由`catalog.json`组织，7组19个独立URL；各例复用同一真实WASM/Renderer，带输入、用途、API和验收边界。`?example=pso-reuse`直接打开PSO实验。
 
 | 分组 | 可执行案例 |
 | --- | --- |
@@ -20,7 +20,20 @@
 
 PSO实验实际替换XSL并读生产计数。同程序热帧与只改roughness应不新增PSO；本例替换全部渲染引用，旧程序从渲染目录退役，恢复它会重新准备。资产Arc仍存活不代表渲染可达或PSO驻留。实验结束恢复原源码、参数和画面，不维护第二份PSO缓存；这些数字不包含全部基础管线，也不表示驱动磁盘缓存命中。
 
-相机例当前为参数控制。计划将轨道/平移/飞行、焦点/捕获、快捷键会话作为同工作区的独立`xor-render-controls`包，宿主提供DOM/窗口事件，Renderer消费原相机/View合同，通用数学归RCMG。该包尚未实现/发行；现有RCMG投影与Renderer的深度约定、作者相机真值和DPR输入尺度须先统一，不能直接复制现有私有导航数学。
+网页现在支持画布拖动旋转、滚轮缩放、双击复位、触控单指旋转/双指缩放，聚焦画布后支持方向键、＋/－与Home；仅画布消费这些事件，导航保留未应用的材质/灯光编辑。距离范围扩展为0.2–80m，沿原Rust参数准入及100m远平面。该实现是浏览器宿主到原SceneConfig的输入适配，位姿/投影仍由原Rust计算。计划将轨道/平移/飞行、焦点/捕获、快捷键会话作为同工作区的独立`xor-render-controls`包，宿主提供DOM/窗口事件，Renderer消费原相机/View合同，通用数学归RCMG。独立控制器包尚未实现/发行；现有RCMG投影与Renderer的深度约定、作者相机真值和DPR输入尺度须先统一，不能直接复制现有私有导航数学。
+
+## 材质测试场
+
+独立场景使用原材质/BSDF，不套实验室XSL。所有球共用96×64细分网格Arc，单位m：
+
+- `?example=material-matrix`：6×6金属度/粗糙度，横向粗糙度0→1，纵向金属度0→1；半径0.5m，中心间距1.35m。
+- `?example=material-normal`：同一ToyCar原法线槽、原mip/UV/采样；上排强度0，下排0.5/1/2。来源只冷解码一次。
+- `?example=material-coat`：同基底、涂层0/1，独立涂层粗糙度0.08；基底粗糙度0.15/0.45/0.8。
+- `?example=material-transmission`：同背景、Alpha=1、IOR=1.5、透射0/1；三列粗糙度0.05/0.2/0.45。只验证薄表面，不代表完整体积/焦散。
+
+成对场景上排基准、下排被比较材质；开关只改变下排特性，不移动相机/几何或改变灯光。页面数值表和来源收据来自Rust当前实际作者资产。参数式相机、原模型/XSL/PSO入口继续保留；鼠标导航包仍未交付。
+
+原生同源入口：`cargo run -p xor-render --features wgpu-backend --example minimal_scene -- fresh.ppm --board material-matrix`；将名称改为`material-coat`或`material-transmission`可观察其它对照，`material-normal`后必须附原Owner模型payload路径。输出文件须尚不存在，不能把缺纹理的球当法线演示。
 
 ## 模型准备、复用和单位
 

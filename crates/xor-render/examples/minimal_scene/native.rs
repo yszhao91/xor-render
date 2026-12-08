@@ -7,7 +7,12 @@ use std::{
     time::Duration,
 };
 
-pub(super) async fn run(path: &Path, studio: bool, model: Option<&Path>) -> Result<(), String> {
+pub(super) async fn run(
+    path: &Path,
+    studio: bool,
+    model: Option<&Path>,
+    board: Option<&str>,
+) -> Result<(), String> {
     const WIDTH: u32 = 640;
     const HEIGHT: u32 = 360;
     let context = super::host::context(super::host::instance(), None).await?;
@@ -18,7 +23,9 @@ pub(super) async fn run(path: &Path, studio: bool, model: Option<&Path>) -> Resu
     )
     .await?;
     if studio {
-        let camera = if model.is_some() {
+        let camera = if let Some(board) = board {
+            [0., 8., if board == "material-matrix" { 13. } else { 9. }]
+        } else if model.is_some() {
             [35.0, 15.0, 3.8]
         } else {
             [30.0, 20.0, 8.0]
@@ -38,13 +45,16 @@ pub(super) async fn run(path: &Path, studio: bool, model: Option<&Path>) -> Resu
                 .read_to_end(&mut bytes)
                 .map_err(|e| e.to_string())?;
             println!("XOR_RENDER_MODEL:{}", demo.load_model(&bytes)?);
-        } else {
+        } else if board.is_none() {
             demo.select_scene("lab")?;
             println!(
                 "XOR_RENDER_XSL:{}",
                 demo.apply_xsl(super::host::DEFAULT_XSL)?
             );
         }
+    }
+    if let Some(board) = board {
+        demo.select_scene(board)?;
     }
     let device = context.device();
     let texture = device.create_texture(&wgpu::TextureDescriptor {

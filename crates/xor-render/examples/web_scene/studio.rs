@@ -1,7 +1,16 @@
 //! 演示作者输入：复用XSL编译、HDR导入与原生产资产；不拥有第二套Shader/PSO缓存。
 use std::sync::Arc;
+#[path = "material_board.rs"]
+mod material_board;
 #[path = "model.rs"]
 mod model;
+#[derive(Clone, Copy, Default)]
+enum Selection {
+    #[default]
+    Lab,
+    Model,
+    Board(material_board::Board),
+}
 use xor_render::{
     canvas_scene::{CanvasSceneEnvironment, CanvasSceneSnapshot, EnvironmentMode},
     production::{
@@ -20,7 +29,8 @@ pub(super) struct StudioInputs {
     source: String,
     revision: u64,
     model: Option<Arc<model::ImportedModel>>,
-    model_active: bool,
+    selection: Selection,
+    comparison_disabled: bool,
     decoded_payloads: u64,
 }
 
@@ -28,7 +38,7 @@ impl StudioInputs {
     pub fn load_model(&mut self, bytes: &[u8]) -> Result<serde_json::Value, String> {
         let digest = model::digest(bytes)?;
         if let Some(old) = self.model.as_ref().filter(|old| old.digest == digest) {
-            self.model_active = true;
+            self.selection = Selection::Model;
             return Ok(old.receipt(true));
         }
         let revision = self.next_revision()?;
@@ -39,29 +49,55 @@ impl StudioInputs {
             .ok_or("模型解码计数已耗尽")?;
         let receipt = candidate.receipt(false);
         self.model = Some(Arc::new(candidate));
-        self.model_active = true;
+        self.selection = Selection::Model;
         self.decoded_payloads = count;
         self.revision = revision;
         Ok(receipt)
     }
 
     pub fn select_scene(&mut self, scene: &str) -> Result<(), String> {
-        self.model_active = match scene {
-            "lab" => false,
-            "model" if self.model.is_some() => true,
-            "model" => return Err("须先加载真实模型payload，不能用基础体替代".into()),
-            _ => return Err("场景只能是lab或model".into()),
+        self.selection = match scene {
+            "lab" => Selection::Lab,
+            "model" if self.model.is_some() => Selection::Model,
+            "model" => return Err("须先加载真实模型payload".into()),
+            name => Selection::Board(material_board::Board::parse(name).ok_or("未知展示场景")?),
         };
         Ok(())
     }
 
     pub fn model_active(&self) -> bool {
-        self.model_active
+        matches!(self.selection, Selection::Model)
+    }
+    pub fn xsl_editable(&self) -> bool {
+        matches!(self.selection, Selection::Lab)
     }
 
+    #[cfg(target_arch = "wasm32")]
+    pub fn comparison(&mut self, enabled: bool) {
+        self.comparison_disabled = !enabled;
+    }
+    pub fn camera_offset_y(&self) -> f32 {
+        match self.selection {
+            Selection::Model => -0.5,
+            Selection::Board(board) => board.center_y() - 0.5,
+            Selection::Lab => 0.,
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    pub fn material_report(&self) -> serde_json::Value {
+        if let Selection::Board(board) = self.selection {
+            serde_json::json!({"board":format!("{board:?}"),"enabled":!self.comparison_disabled,
+                "sphere_radius_m":if board==material_board::Board::Matrix {0.5}else{0.72},
+                "center_m":[0.,board.center_y(),0.],"materials":self.assets.materials.iter().map(|m|serde_json::json!({"key":m.key,"label":m.label,"surface":m.surface,"textures":m.textures})).collect::<Vec<_>>(),
+                "normal_source":(board==material_board::Board::Normal).then_some("Khronos ToyCar / 原法线槽、原mip与采样合同"),
+                "shared_meshes":self.assets.meshes.len()})
+        } else {
+            serde_json::Value::Null
+        }
+    }
     pub fn model_diagnostics(&self) -> serde_json::Value {
         let limits = super::model_payload::limits();
-        serde_json::json!({"active":self.model_active,"decoded_payloads":self.decoded_payloads,
+        serde_json::json!({"active":self.model_active(),"decoded_payloads":self.decoded_payloads,
             "input_limit_bytes":limits.max_output_bytes,"working_limit_bytes":limits.max_working_bytes,
             "loaded":self.model.as_ref().map(|m|serde_json::json!({"digest":m.digest,"payload_bytes":m.payload_bytes,
                 "vertices":m.prepared.report["vertices"],"triangles":m.prepared.report["triangles"],
@@ -118,7 +154,16 @@ impl StudioInputs {
     /// 参数改变只更新材质输入；程序Arc不变时不人为制造新Shader产物。
     pub fn bind(&mut self, scene: &mut CanvasSceneSnapshot) -> Result<(), String> {
         scene.environment = self.environment.clone();
-        if self.model_active {
+        if let Selection::Board(board) = self.selection {
+            return board.bind(
+                self.comparison_disabled,
+                scene,
+                &mut self.assets,
+                self.model.as_ref().map(|m| &m.prepared.assets),
+            );
+        }
+
+        if self.model_active() {
             let model = self.model.as_ref().ok_or("模型模式没有已验证来源")?;
             scene.objects = model.prepared.objects();
             let environments = std::mem::take(&mut self.assets.environments);

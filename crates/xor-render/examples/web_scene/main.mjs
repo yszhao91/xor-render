@@ -1,3 +1,5 @@
+import {attachNavigation} from './navigation.mjs';
+import {isBoard,knownScene,boardCamera,showMaterialPanel} from './material_panel.mjs';
 import { fields, valuesFrom, callSnippet, qualityPreset } from './controls.mjs';
 import { initializeStudio, loadSourcePreset, applySource, activeSource, showDiagnostics } from './studio.mjs';
 import { loadPreparedModel, showModelReport } from './model_asset.mjs';
@@ -14,7 +16,7 @@ const initialQuery = new URLSearchParams(location.search);
 let aa = initialQuery.get('aa') ?? 'sampled-fxaa', example, catalogueReady = false;
 let renderer, binding, studio = false, busy = false, attempts = 0, submitted = 0, frames = 0;
 let modelReport;
-let pendingViewport = false, committed;
+let pendingViewport = false, pendingNavigation = false, committed;
 
 function output(field) {
   const value = Number(byId(field.id).value);
@@ -46,24 +48,27 @@ function edited() {
 }
 function setBusy(value) {
   busy = value; settings.disabled = value; redraw.disabled = value;
-  byId('apply-xsl').disabled = value || preset.value === 'model';
-  byId('xsl-source').disabled = value || preset.value === 'model';
-  byId('run-pso').disabled = value;
+  byId('apply-xsl').disabled = value || preset.value !== 'lab';
+  byId('xsl-source').disabled = value || preset.value !== 'lab';
+  byId('run-pso').disabled = value; byId('comparison-enabled').disabled = value;
   form.setAttribute('aria-busy', String(value));
 }
 function defaults() {
-  const camera = preset.value === 'model' ? {yaw:35,pitch:15,distance:3.8} : {};
+  const camera = preset.value === 'model' ? {yaw:35,pitch:15,distance:3.8} : isBoard(preset.value) ? boardCamera(preset.value) : {};
   for (const field of fields) { byId(field.id).value = example?.parameters?.[field.id] ?? camera[field.id] ?? field.value; output(field); }
+  byId('comparison-enabled').checked = true;
   style.value = example?.style ?? 'shaded';
   byId('helper-grid').checked = example?.helpers?.[0] ?? false;
   byId('helper-axes').checked = example?.helpers?.[1] ?? false;
 }
 function panels() {
   const model = preset.value === 'model';
-  byId('model-panel').hidden = !model; byId('xsl-panel').hidden = model;
-  for (const group of document.querySelectorAll('[data-material="lab"]')) group.hidden = model;
+  byId('model-panel').hidden = !model; byId('xsl-panel').hidden = preset.value !== 'lab';
+  byId('material-panel').hidden = !isBoard(preset.value);
+  for (const group of document.querySelectorAll('[data-material="lab"]')) group.hidden = preset.value !== 'lab';
 }
 async function draw(operation = 'parameters') {
+  if (operation === 'navigation' && busy) {pendingNavigation = true; return;}
   if (operation === 'viewport' && busy) {pendingViewport = true; return;}
   // 单一任务持有 WASM &mut scene；异步结束后才恢复控件，不重入Renderer。
   if (busy) return;
@@ -77,7 +82,7 @@ async function draw(operation = 'parameters') {
       if (example.aa) aa = example.aa;
       defaults(); panels(); catalogueReady = true;
     }
-    if (!['model','lab'].includes(preset.value)) throw new Error('scene只能是model或lab');
+    if (!knownScene(preset.value)) throw new Error('未知展示场景');
     if (!navigator.gpu) throw new Error('浏览器没有 WebGPU，请使用支持它的浏览器及 HTTPS 或 localhost。');
     if (!binding) {
       const candidate = await import(`./pkg/web_scene.js?attempt=${++attempts}`);
@@ -91,7 +96,7 @@ async function draw(operation = 'parameters') {
       if (example?.shader && example.shader !== 'studio.xsl') await loadSourcePreset(renderer, example.shader);
       studio = true;
     }
-    if (preset.value === 'model' && !modelReport) {
+    if (['model','material-normal'].includes(preset.value) && !modelReport) {
       modelReport = await loadPreparedModel(renderer, text => {status.textContent = text;});
       showModelReport(modelReport);
     }
@@ -101,10 +106,12 @@ async function draw(operation = 'parameters') {
       catch (error) { sourceRejected = true; throw error; }
     }
     const values = operation === 'viewport' && committed ? committed.values : valuesFrom(id => byId(id).value);
-    const mode = operation === 'viewport' && committed ? committed.mode : style.value;
+    if(operation==='navigation' && committed) { for(let i=3;i<values.length;i++)values[i]=committed.values[i]; }
+    const mode = ['viewport','navigation'].includes(operation) && committed ? committed.mode : style.value;
     if (operation !== 'viewport' || !committed) renderer.configure(values, mode);
-    const helpers = operation === 'viewport' && committed ? committed.helpers
+    const helpers = ['viewport','navigation'].includes(operation) && committed ? committed.helpers
       : [byId('helper-grid').checked, byId('helper-axes').checked];
+    if(isBoard(preset.value)) renderer.set_material_comparison(byId('comparison-enabled').checked);
     renderer.set_helpers(...helpers);
     syncViewport(canvas, renderer.max_texture_dimension_2d());
     const start = performance.now();
@@ -114,15 +121,16 @@ async function draw(operation = 'parameters') {
     const diagnostics = operation === 'pso'
       ? await runPsoExperiment(renderer, values, mode, activeSource(), render) : await render();
     const elapsed = performance.now() - start;
-    byId('call-code').textContent = callSnippet(values, mode, activeSource(), preset.value, helpers, aa);
+    showMaterialPanel(renderer,preset.value);
+    byId('call-code').textContent = callSnippet(values, mode, activeSource(), preset.value, helpers, aa, byId('comparison-enabled').checked);
     byId('scene-description').textContent = preset.value === 'model'
       ? `ToyCar · 原GLB材质/纹理 · ${modelReport.receipt.model.triangles.toLocaleString('zh-CN')}三角`
-      : 'XSL · 程序立方体与球体';
+      : isBoard(preset.value) ? byId('example-title').textContent : 'XSL · 程序立方体与球体';
     byId('pipeline-trace').textContent = preset.value === 'model'
       ? '原ModelImporter离线载荷 → 原资产/作者材质 → 按需PSO → HDR / IBL → GPU呈现'
-      : 'Python XSL → Naga / IR → 材质资产 → 按需PSO → HDR / IBL → GPU呈现';
+      : isBoard(preset.value) ? '同尺度对照网格 → 原材质/纹理 → 原BSDF / PSO → HDR / IBL → GPU呈现' : 'Python XSL → Naga / IR → 材质资产 → 按需PSO → HDR / IBL → GPU呈现';
     canvas.dataset.scene = preset.value;
-    byId('camera-center-description').textContent = preset.value === 'model' ? '相机看向[0,0,0] m。' : '相机看向[0,0.5,0] m。';
+    byId('camera-center-description').textContent = preset.value === 'model' ? '相机看向[0,0,0] m。' : isBoard(preset.value) ? `相机看向测试场中心[0,${preset.value==='material-matrix'?4.175:2.25},0] m。` : '相机看向[0,0.5,0] m。';
     const query = new URLSearchParams(location.search); query.set('scene', preset.value);
     if (!example) query.delete('example');
     history.replaceState(null, '', `?${query}`);
@@ -132,6 +140,7 @@ async function draw(operation = 'parameters') {
     status.dataset.state = 'submitted';
     status.textContent = `操作 ${submitted} 已提交并呈现 · 累计 ${frames} 个真实帧 · 本次调用 ${elapsed.toFixed(1)} ms（CPU墙钟，非GPU帧时/FPS）。`;
     if (operation === 'viewport') status.textContent += ' 仅更新视口；未应用的面板编辑仍需点击应用。';
+    if (operation === 'navigation') status.textContent += ' 仅更新相机；未应用的面板编辑仍需点击应用。';
   } catch (error) {
     if (!sourceRejected) console.error('Xor WebGPU demo', error);
     if (!sourceRejected) canvas.dataset.result = 'failed';
@@ -141,7 +150,8 @@ async function draw(operation = 'parameters') {
       : `${String(error)}\n本次未成功提交；旧画面不代表本次输入。修正后可重试。`;
   } finally {
     setBusy(false);
-    if (pendingViewport) {pendingViewport = false; requestAnimationFrame(() => void draw('viewport'));}
+    if (pendingNavigation) {pendingNavigation=false;requestAnimationFrame(()=>void draw('navigation'));}
+    else if (pendingViewport) {pendingViewport = false; requestAnimationFrame(() => void draw('viewport'));}
   }
 }
 controls();
@@ -158,9 +168,18 @@ for (const id of ['helper-grid', 'helper-axes']) byId(id).addEventListener('chan
 byId('xsl-source').addEventListener('input', () => {
   status.dataset.state = 'edited'; status.textContent = 'XSL源码已修改；点击编译并应用。参数重置不覆盖你的源码。';
 });
+byId('comparison-enabled').addEventListener('change',()=>void draw());
 byId('apply-xsl').addEventListener('click', () => void draw('source'));
 byId('run-pso').addEventListener('click', () => void draw('pso'));
 redraw.addEventListener('click', () => void draw());
+const releaseNavigation=attachNavigation(canvas,{
+  limits:Object.fromEntries(fields.slice(0,3).map(f=>[f.id,{min:f.min,max:f.max}])),
+  read:()=>Object.fromEntries(['yaw','pitch','distance'].map(id=>[id,Number(byId(id).value)])),
+  write:values=>{for(const id of ['yaw','pitch','distance']){byId(id).value=values[id];output(fields.find(f=>f.id===id));}},
+  reset:()=>preset.value==='model'?{yaw:35,pitch:15,distance:3.8}:isBoard(preset.value)?boardCamera(preset.value):Object.fromEntries(fields.slice(0,3).map(f=>[f.id,f.value])),
+  render:()=>void draw('navigation'),
+});
+window.addEventListener('pagehide',event=>{if(!event.persisted)releaseNavigation();});
 await draw();
 observeViewport(canvas, () => {
   if (busy) {pendingViewport = true; return;}

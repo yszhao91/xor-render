@@ -13,7 +13,7 @@ export function qualityPreset(name = 'sampled-fxaa') {
 export const fields = [
   {id: 'yaw', group: '轨道相机', label: '方位角', unit: '°', min: -180, max: 180, step: 'any', value: degrees(Math.atan2(4, 6))},
   {id: 'pitch', group: '轨道相机', label: '俯仰角', unit: '°', min: 5, max: 85, step: 'any', value: degrees(Math.atan2(2.5, Math.hypot(4, 6)))},
-  {id: 'distance', group: '轨道相机', label: '距离', unit: 'm', min: 3, max: 20, step: 'any', value: Math.hypot(4, 2.5, 6)},
+  {id: 'distance', group: '轨道相机', label: '距离', unit: 'm', min: 0.2, max: 80, step: 'any', value: Math.hypot(4, 2.5, 6)},
   {id: 'cube-roughness', group: '立方体 · PBR', label: '粗糙度', unit: '', min: 0, max: 1, step: 0.01, value: 0.25},
   {id: 'cube-metallic', group: '立方体 · PBR', label: '金属度', unit: '', min: 0, max: 1, step: 0.01, value: 0.7},
   {id: 'sphere-roughness', group: '球体 · PBR', label: '粗糙度', unit: '', min: 0, max: 1, step: 0.01, value: 0.65},
@@ -34,11 +34,12 @@ export function valuesFrom(read) {
   }));
 }
 
-export function callSnippet(values, style, xsl, preset = 'lab', helpers = [false, false], aa = 'sampled-fxaa') {
+export function callSnippet(values, style, xsl, preset = 'lab', helpers = [false, false], aa = 'sampled-fxaa', comparison = true) {
   const quality = qualityPreset(aa);
-  const modelImport = preset === 'model' ? "import { loadPreparedModel } from './model_asset.mjs';\n" : '';
-  const source = preset === 'model' ? 'await loadPreparedModel(scene); // 校验/传输解压后交原模型Owner，保作者材质'
-    : `scene.apply_xsl(${JSON.stringify(xsl)}); // 此次成功提交的源码，非未应用的编辑文本`;
+  const board = preset.startsWith('material-'), needsModel = preset === 'model' || preset === 'material-normal';
+  const modelImport = needsModel ? "import { loadPreparedModel } from './model_asset.mjs';\n" : '';
+  const source = needsModel ? 'await loadPreparedModel(scene); // 校验/传输解压后交原模型Owner，保作者材质'
+    : board ? '// 材质测试场直接消费原材质/BSDF，无XSL覆盖。' : `scene.apply_xsl(${JSON.stringify(xsl)}); // 此次成功提交的源码，非未应用的编辑文本`;
   return `import init, { create_scene_with_aa } from './pkg/web_scene.js';
 import { syncViewport } from './viewport.mjs';
 ${modelImport}await init();
@@ -56,6 +57,7 @@ scene.select_scene(${JSON.stringify(preset)});
 // yaw°, pitch°, distance(m), cube roughness/metallic,
 // sphere roughness/metallic, sun lux/azimuth°/elevation°
 scene.configure(new Float32Array(${JSON.stringify(Array.from(values))}), ${JSON.stringify(style)});
+${board ? `scene.set_material_comparison(${!!comparison});` : ''}
 scene.set_helpers(${helpers.map(Boolean).join(', ')});
 syncViewport(canvas, scene.max_texture_dimension_2d());
 console.log(scene.capabilities());

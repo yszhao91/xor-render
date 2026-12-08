@@ -8,6 +8,8 @@ use xor_render::{
 };
 #[path = "../shared/environment_ready.rs"]
 mod environment_ready;
+#[path = "frame.rs"]
+mod frame;
 #[path = "../web_scene/helpers.rs"]
 mod helpers;
 #[path = "../shared/model_payload.rs"]
@@ -116,8 +118,8 @@ impl Demo {
     }
 
     pub fn apply_xsl(&mut self, source: &str) -> Result<serde_json::Value, String> {
-        if self.inputs.model_active() {
-            return Err("模型展示保留作者材质；请切换lab编辑该实验室的XSL程序".into());
+        if !self.inputs.xsl_editable() {
+            return Err("当前展示保留原材质；请切换lab编辑该实验室的XSL程序".into());
         }
         let mut candidate = self.inputs.clone();
         let receipt = candidate.apply_xsl(source)?;
@@ -142,6 +144,17 @@ impl Demo {
         let mut candidate = self.inputs.clone();
         candidate.select_scene(scene)?;
         self.publish(candidate, self.config, self.helpers)
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn set_comparison(&mut self, enabled: bool) -> Result<(), String> {
+        let mut candidate = self.inputs.clone();
+        candidate.comparison(enabled);
+        self.publish(candidate, self.config, self.helpers)
+    }
+    #[cfg(target_arch = "wasm32")]
+    pub fn material_report(&self) -> serde_json::Value {
+        self.inputs.material_report()
     }
 
     pub fn studio_ready(&self) -> bool {
@@ -196,87 +209,5 @@ impl Demo {
         self.config = config;
         self.helpers = helpers;
         Ok(())
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    pub async fn draw(
-        &mut self,
-        target: &wgpu::TextureView,
-        width: u32,
-        height: u32,
-    ) -> Result<(), String> {
-        self.draw_with(target, width, height, |_| Ok(())).await
-    }
-
-    /// 末尾闭包同步追加呈现拷贝；所有异步资源准备结束后才获取浏览器临时画布纹理。
-    pub async fn draw_with<T>(
-        &mut self,
-        target: &wgpu::TextureView,
-        width: u32,
-        height: u32,
-        finish: impl FnOnce(&mut xor_gpu::GpuFrameEncoder) -> Result<T, String>,
-    ) -> Result<T, String> {
-        let mut request = self.config.map_or_else(
-            || super::scene::request(width, height),
-            |config| config.request(width, height),
-        );
-        if self.inputs.model_active() {
-            if let Some(view) = request.view_camera.as_mut() {
-                // 同一个轨道相机平移至模型展示中心，不另写相机积分/投影算法。
-                view.camera.position[1] -= 0.5;
-                view.camera.target = Some([0.0; 3]);
-            }
-        }
-        let requests = [request];
-        let candidate = self.encode_frame(target, width, height, &requests).await;
-        #[cfg(target_arch = "wasm32")]
-        let candidate = match candidate {
-            Err(xor_render::canvas_wgpu::CanvasRenderError::UploadFrameLimitExceeded {
-                ..
-            }) => {
-                // 本宿主不保留未提交帧：成功必提交，错误/取消整帧Drop。
-                // 只处理真实已提交工作造成的背压；其它错误原样返回，也不扩大8帧额度。
-                self.context
-                    .wait_for_submitted_work()
-                    .await
-                    .map_err(|e| e.to_string())?;
-                self.queue_waits = self.queue_waits.saturating_add(1);
-                self.encode_frame(target, width, height, &requests).await
-            }
-            other => other,
-        };
-        let mut frame = candidate.map_err(|error| error.to_string())?;
-        let output = finish(&mut frame)?;
-        self.context
-            .submit_frame(frame.finish())
-            .map_err(|error| error.to_string())?;
-        Ok(output)
-    }
-
-    async fn encode_frame(
-        &mut self,
-        target: &wgpu::TextureView,
-        width: u32,
-        height: u32,
-        requests: &[xor_render::canvas::RenderCanvasRequest],
-    ) -> Result<xor_gpu::GpuFrameEncoder, xor_render::canvas_wgpu::CanvasRenderError> {
-        let mut frame = self
-            .context
-            .create_frame_encoder(Some("Xor public demo frame"));
-        self.renderer
-            .render_frame_async(
-                &mut frame,
-                WgpuCanvasAttachments {
-                    color_view: target,
-                    resolve_target: None,
-                    format: self.format,
-                    width,
-                    height,
-                    sample_count: 1,
-                },
-                requests,
-            )
-            .await?;
-        Ok(frame)
     }
 }

@@ -22,7 +22,8 @@ fn web_configuration_rejects_nonfinite_shape_range_and_unknown_style() {
     for (index, invalid) in [
         (0, 181.0),
         (1, 0.0),
-        (2, 2.9),
+        (2, 0.19),
+        (2, 80.01),
         (3, -0.01),
         (4, 1.01),
         (5, 1.01),
@@ -34,6 +35,15 @@ fn web_configuration_rejects_nonfinite_shape_range_and_unknown_style() {
         let mut values = valid();
         values[index] = invalid;
         assert!(SceneConfig::checked(&values, "shaded").is_err());
+    }
+}
+
+#[test]
+fn close_detail_and_board_overview_remain_inside_camera_clip_domain() {
+    for distance in [0.2, 2.9, 80.0] {
+        let mut values = valid();
+        values[2] = distance;
+        assert!(SceneConfig::checked(&values, "shaded").is_ok());
     }
 }
 
