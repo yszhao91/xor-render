@@ -10,6 +10,7 @@ fn scene_msaa_package_preserves_existing_tags_and_rejects_unknown_tags() {
         (0, SceneMsaaMode::Disabled),
         (1, SceneMsaaMode::Msaa4x),
         (2, SceneMsaaMode::Msaa4xSampledPbr),
+        (3, SceneMsaaMode::Msaa4xSampleShading),
     ] {
         let mut config = options.renderer_config();
         config.scene_msaa = mode;
@@ -22,7 +23,7 @@ fn scene_msaa_package_preserves_existing_tags_and_rejects_unknown_tags() {
         let loaded = decode_render_asset_package(&expected, encoded.payload(), limits).unwrap();
         assert_eq!(loaded.options.renderer_config(), config);
     }
-    for invalid in [3, 255] {
+    for invalid in [4, 255] {
         let mut broken = baseline.metadata().to_vec();
         broken[228] = invalid;
         assert!(decode_render_asset_package(&broken, baseline.payload(), limits).is_err());

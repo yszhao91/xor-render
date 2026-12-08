@@ -1,0 +1,29 @@
+{
+  "schema": "xor-render-examples/1",
+  "groups": [
+    {"id":"camera","title":"相机参数"},
+    {"id":"geometry","title":"几何与辅助"},
+    {"id":"materials","title":"材质与模型"},
+    {"id":"lighting","title":"灯光与环境"},
+    {"id":"xsl","title":"XSL 表面程序"},
+    {"id":"pso","title":"PSO 准备与复用"},
+    {"id":"sampling","title":"采样与后处理"}
+  ],
+  "examples": [
+    {"id":"camera-orbit","group":"camera","title":"轨道相机参数","scene":"model","description":"调整方位、俯仰与米制距离，观察同一模型；鼠标/键盘控制器包尚未接入此页。","api":"configure → RenderViewCamera","parameters":{"yaw":45,"pitch":30,"distance":4.5}},
+    {"id":"geometry-basic","group":"geometry","title":"立方体、球体与地面","scene":"lab","description":"内置几何进入同一场景/材质/帧图；长度使用m。","api":"CanvasSceneSnapshot → WgpuCanvasRenderer"},
+    {"id":"geometry-wire","group":"geometry","title":"三角网格线框","scene":"lab","style":"wireframe","description":"显示实际渲染三角边；这些边不能用来推断CAD作者拓扑。","api":"CanvasDisplayStyle::Wireframe"},
+    {"id":"helpers","group":"geometry","title":"米制网格与XYZ轴","scene":"lab","helpers":[true,true],"description":"网格间距0.5m、轴长1m；辅助物不参与作者拾取或投影阴影。","api":"CanvasGridHelper / canvas_axes_helper"},
+    {"id":"pbr-model","group":"materials","title":"ToyCar 分层作者材质","scene":"model","description":"原GLB的涂层、Sheen、透射与用途纹理，共用HDR/IBL；仅整体展示缩放，源数据不变。","api":"ModelImporter → model_bundle → Scene PBR"},
+    {"id":"pbr-parameters","group":"materials","title":"金属度与粗糙度","scene":"lab","parameters":{"cube-roughness":0.08,"cube-metallic":1,"sphere-roughness":0.8,"sphere-metallic":0},"description":"比较光滑金属与粗糙介电表面。改材质参数后观察PSO新增数，参数不是新Shader源码。","api":"configure → 材质参数缓冲"},
+    {"id":"lighting-ibl","group":"lighting","title":"HDR 间接光观察","scene":"model","parameters":{"sun-lux":0},"description":"把直接太阳照度设为0lx，保留原HDR/IBL和作者发光，观察间接照明与反射。","api":"RenderEnvironmentAsset → HDR / IBL"},
+    {"id":"lighting-sun","group":"lighting","title":"方向光照度与角度","scene":"model","parameters":{"sun-lux":12000},"description":"以12000lx起步，调整太阳方向和照度；曝光、材质及HDR输入保持原合同。","api":"CanvasSceneLight::Directional"},
+    {"id":"xsl-stripes","group":"xsl","title":"世界空间条纹","scene":"lab","shader":"studio.xsl","description":"世界位置、sin、mix和材质参数进入原XSL编译器。12rad/m条纹周期约0.524m。","api":"world_position / param / surface"},
+    {"id":"xsl-checker","group":"xsl","title":"UV 程序棋盘","scene":"lab","shader":"checker.xsl","description":"读取原表面UV，用floor/fract生成8×8棋盘；UV无量纲，物体变换不伪装成米制纹理。","api":"uv / floor / fract / surface"},
+    {"id":"xsl-normal","group":"xsl","title":"世界法线着色","scene":"lab","shader":"normals.xsl","description":"把世界法线映射为材质颜色，仍经过PBR照明；这是表面程序，不是原始法线AOV。","api":"normal_world / normalize / surface"},
+    {"id":"pso-reuse","group":"pso","title":"PSO 复用与退役","scene":"lab","shader":"studio.xsl","experiment":"pso","description":"运行新变体准备、同程序复用、仅参数变化和已退役原程序的重新准备，读取实际生产计数；不代表驱动磁盘缓存。","api":"XSL → 材质产物 → SceneProgramDiagnostics"},
+    {"id":"aa-coverage","group":"sampling","title":"4×覆盖采样对照","scene":"model","aa":"coverage","description":"旧路径：4×几何覆盖，像素中心着色，不启用FXAA。用于与修复后的路径比较。","api":"SceneMsaaMode::Msaa4x"},
+    {"id":"aa-fxaa","group":"sampling","title":"覆盖采样与FXAA","scene":"model","aa":"fxaa","description":"保留4×几何覆盖，在Tone后执行原空间AA；与完整逐样本着色分开观察。","api":"Msaa4x + SpatialAaMode::Fxaa"},
+    {"id":"aa-sampled","group":"sampling","title":"逐样本着色与FXAA","scene":"model","aa":"sampled-fxaa","description":"内置PBR的位置、法线、UV、颜色与TBN在同一样本位置计算，随后resolve/Tone/FXAA；片元成本须另测。","api":"Msaa4xSampleShading + Fxaa"}
+  ]
+}

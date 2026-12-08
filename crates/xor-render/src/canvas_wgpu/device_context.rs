@@ -137,9 +137,7 @@ fn validate_sample_shading(
     mode: SceneMsaaMode,
     flags: wgpu::DownlevelFlags,
 ) -> Result<(), CanvasRenderError> {
-    if mode == SceneMsaaMode::Msaa4xSampledPbr
-        && !flags.contains(wgpu::DownlevelFlags::MULTISAMPLED_SHADING)
-    {
+    if mode.uses_sample_shading() && !flags.contains(wgpu::DownlevelFlags::MULTISAMPLED_SHADING) {
         return Err(CanvasRenderError::UnsupportedSceneMsaa {
             reason: "4×逐样本 PBR 需要适配器支持 MULTISAMPLED_SHADING",
         });
@@ -183,6 +181,11 @@ mod tests {
         assert!(validate_sample_shading(SceneMsaaMode::Msaa4x, F::empty()).is_ok());
         assert!(validate_sample_shading(sampled, F::empty()).is_err());
         assert!(validate_sample_shading(sampled, F::MULTISAMPLED_SHADING).is_ok());
+        assert!(validate_sample_shading(SceneMsaaMode::Msaa4xSampleShading, F::empty()).is_err());
+        assert!(
+            validate_sample_shading(SceneMsaaMode::Msaa4xSampleShading, F::MULTISAMPLED_SHADING)
+                .is_ok()
+        );
     }
     #[test]
     fn msaa_rejects_each_missing_authorized_feature_without_requiring_depth_resolve() {
@@ -202,30 +205,36 @@ mod tests {
             F::MULTISAMPLE_X4,
             F::MULTISAMPLE_RESOLVE,
         ] {
-            assert!(validate_msaa_formats(
+            assert!(
+                validate_msaa_formats(
+                    wgpu::TextureFormatFeatures {
+                        flags: hdr.flags - flag,
+                        ..hdr
+                    },
+                    depth
+                )
+                .is_err()
+            );
+        }
+        assert!(
+            validate_msaa_formats(
+                hdr,
                 wgpu::TextureFormatFeatures {
-                    flags: hdr.flags - flag,
+                    flags: F::empty(),
+                    ..depth
+                }
+            )
+            .is_err()
+        );
+        assert!(
+            validate_msaa_formats(
+                wgpu::TextureFormatFeatures {
+                    allowed_usages: U::TEXTURE_BINDING,
                     ..hdr
                 },
                 depth
             )
-            .is_err());
-        }
-        assert!(validate_msaa_formats(
-            hdr,
-            wgpu::TextureFormatFeatures {
-                flags: F::empty(),
-                ..depth
-            }
-        )
-        .is_err());
-        assert!(validate_msaa_formats(
-            wgpu::TextureFormatFeatures {
-                allowed_usages: U::TEXTURE_BINDING,
-                ..hdr
-            },
-            depth
-        )
-        .is_err());
+            .is_err()
+        );
     }
 }

@@ -4,7 +4,7 @@ use xor_gpu::{GpuContext, GpuInstance};
 use xor_render::{
     canvas_scene::CanvasDisplayStyle,
     canvas_wgpu::{WgpuCanvasAttachments, WgpuCanvasRenderer},
-    production::{ProductionRendererConfig, SceneMsaaMode},
+    production::ProductionRendererConfig,
 };
 #[path = "../shared/environment_ready.rs"]
 mod environment_ready;
@@ -12,6 +12,8 @@ mod environment_ready;
 mod helpers;
 #[path = "../shared/model_payload.rs"]
 pub(super) mod model_payload;
+#[path = "../web_scene/quality.rs"]
+pub(super) mod quality;
 #[path = "../web_scene/studio.rs"]
 mod studio;
 #[cfg(not(target_arch = "wasm32"))]
@@ -81,19 +83,11 @@ impl Demo {
     pub async fn new(
         context: Arc<GpuContext>,
         format: wgpu::TextureFormat,
+        config: ProductionRendererConfig,
     ) -> Result<Self, String> {
-        let mut renderer = WgpuCanvasRenderer::try_with_context_async(
-            &context,
-            format,
-            1,
-            ProductionRendererConfig {
-                // 内部HDR/深度覆盖采样与最终Surface的1×输出分开；沿生产链resolve。
-                scene_msaa: SceneMsaaMode::Msaa4x,
-                ..ProductionRendererConfig::default()
-            },
-        )
-        .await
-        .map_err(|error| error.to_string())?;
+        let mut renderer = WgpuCanvasRenderer::try_with_context_async(&context, format, 1, config)
+            .await
+            .map_err(|error| error.to_string())?;
         renderer.set_display_style(CanvasDisplayStyle::Shaded);
         renderer.replace_scene(super::scene::scene());
         Ok(Self {

@@ -79,6 +79,7 @@ pub(in crate::production::asset_package) fn read(
         0 => SceneMsaaMode::Disabled,
         1 => SceneMsaaMode::Msaa4x,
         2 => SceneMsaaMode::Msaa4xSampledPbr,
+        3 => SceneMsaaMode::Msaa4xSampleShading,
         _ => return Err(unknown()),
     };
     let material_texture_encoding = {
@@ -211,6 +212,7 @@ pub(in crate::production::asset_package) fn write(
         SceneMsaaMode::Disabled => 0,
         SceneMsaaMode::Msaa4x => 1,
         SceneMsaaMode::Msaa4xSampledPbr => 2,
+        SceneMsaaMode::Msaa4xSampleShading => 3,
     })?;
 
     w.u8(match c.material_texture_encoding {

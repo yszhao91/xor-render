@@ -4,6 +4,24 @@
 
 模型保留原材质，XSL实验室支持修改源码、编译并观察画面，语法错误保留上次程序。页面显示真实生产诊断、PSO预算/本帧创建数与实际提交帧数。[模型原件、完整来源与离线准备](assets/model/README.md)及[HDR来源](assets/README.md)均保留原字节与CC0许可。
 
+## 按能力浏览
+
+左侧目录由`catalog.json`组织，7组15个独立URL；各例复用同一真实WASM/Renderer，带输入、用途、API和验收边界。`?example=pso-reuse`直接打开PSO实验。
+
+| 分组 | 可执行案例 |
+| --- | --- |
+| 相机参数 | 轨道方位、俯仰、米制距离 |
+| 几何与辅助 | 基础体、真实三角线框、网格/XYZ轴 |
+| 材质与模型 | ToyCar作者材质、金属度/粗糙度 |
+| 灯光与环境 | HDR间接光、太阳照度/方向 |
+| XSL表面程序 | 世界条纹、UV棋盘、世界法线着色 |
+| PSO | 新变体、热帧/参数复用、退役后重新准备 |
+| 采样与后处理 | 4×覆盖、覆盖+FXAA、完整表面逐样本+FXAA |
+
+PSO实验实际替换XSL并读生产计数。同程序热帧与只改roughness应不新增PSO；本例替换全部渲染引用，旧程序从渲染目录退役，恢复它会重新准备。资产Arc仍存活不代表渲染可达或PSO驻留。实验结束恢复原源码、参数和画面，不维护第二份PSO缓存；这些数字不包含全部基础管线，也不表示驱动磁盘缓存命中。
+
+相机例当前为参数控制。计划将轨道/平移/飞行、焦点/捕获、快捷键会话作为同工作区的独立`xor-render-controls`包，宿主提供DOM/窗口事件，Renderer消费原相机/View合同，通用数学归RCMG。该包尚未实现/发行；现有RCMG投影与Renderer的深度约定、作者相机真值和DPR输入尺度须先统一，不能直接复制现有私有导航数学。
+
 ## 模型准备、复用和单位
 
 生产`ModelImporter::import_with_source_proof`在原生离线导入GLB、生成语义mip并编码原Owner载荷；网页只做有界下载、gzip传输解压和SHA-256核验，再由原WASM `decode_model_payload`与`model_bundle`映射。没有另起模型协议或在JS中重写材质。原GLB 5,422,412字节，原载荷41,403,158字节，gzip传输7,473,700字节。示例限制编码/载荷64MiB、Owner工作集256MiB；它们不是全库最大能力或实测VRAM/RSS。
@@ -27,7 +45,11 @@ Windows PowerShell 5.1保存收据时将`> fresh-receipt.json`换为`| Set-Conte
 
 ## 如何观察特点
 
-画布按实际CSS尺寸乘当前`devicePixelRatio`设置附件物理像素，窗口/跨屏DPR变化会串行重绘；超过当前Device的二维边长时等比缩小。媒体事件外另以250ms检查DPR标量，覆盖宿主不发事件的变化；密度未变不重绘/提交GPU帧，隐藏页跳过，销毁观察器清除计时器。自动重绘保留上次已提交参数，不应用未确认的编辑。内部HDR/深度使用原`SceneMsaaMode::Msaa4x`，resolve后继续原后处理，Surface仍为1×。这改善几何轮廓覆盖，不等于解决高光闪烁、贴图/光照品质或时序抗锯齿。
+画布按实际CSS尺寸乘当前`devicePixelRatio`设置附件物理像素，窗口/跨屏DPR变化会串行重绘；超过当前Device的二维边长时等比缩小。媒体事件外另以250ms检查DPR标量，覆盖宿主不发事件的变化；密度未变不重绘/提交GPU帧，隐藏页跳过，销毁观察器清除计时器。自动重绘保留上次已提交参数，不应用未确认的编辑。
+
+网页默认`SceneMsaaMode::Msaa4xSampleShading + SpatialAaMode::Fxaa`：内置PBR的世界位置、法线、UV、顶点色、切线/副切线按同一样本插值，整数身份保持flat；HDR/深度4×，resolve/Tone/FXAA后呈现，Surface仍为1×。旧`Msaa4xSampledPbr`仅UV逐样本，语义不变；新模式wire判别3，旧0/1/2不变。需要实际设备支持`MULTISAMPLED_SHADING`，不支持时显式拒绝。引擎全局默认仍Disabled，不强改用户项目。
+
+固定ToyCar输入/相机的本机真实GPU比较中，新默认相对4×覆盖路径的车体/布料边缘RMSE分别下降34.2%/35.5%。参考为同Renderer的3840×2160图在线性显示色中积分到960×540，不是独立物理oracle。几何法线粗糙度预设对此输入反而更差，保持关闭。逐样本着色增加片元工作量，持续帧时未测；仍有细节锯齿，不代表时序AA、全部XSL程序、高光或材质/照明品质已解决。可用`?scene=model&aa=coverage`、`aa=fxaa`、`aa=sampled-fxaa`同输入比较；`create_scene_with_aa`提供实验开关。
 
 “场景辅助物”可分别打开0.5m间距网格和1m长XYZ轴，点击应用参数生效。公共Rust接口位于`canvas_scene`：`CanvasGridHelper::objects`、`canvas_axes_helper`和`canvas_bounds_helper`；后者直接接收RCMG的世界坐标AABB，支持体积/平面/线段退化边框。辅助条宽度按m表达，参与普通材质深度测试；`DisplayHelper`角色不允许拾取/表面查询，生成物关闭投影阴影。它们不写入模型资产或作者数据，不代表完整编辑器工具已齐备。
 

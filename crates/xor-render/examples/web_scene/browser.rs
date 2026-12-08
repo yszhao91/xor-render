@@ -16,6 +16,18 @@ pub struct BrowserScene {
 /// 创建与给定 Canvas 绑定的真实 WebGPU 渲染器；无 WebGPU 或能力不足会拒绝 Promise。
 #[wasm_bindgen]
 pub async fn create_scene(canvas: HtmlCanvasElement) -> Result<BrowserScene, JsValue> {
+    create_scene_with_aa(canvas, true, false, true).await
+}
+
+/// 显式选择Tone后FXAA、几何高光过滤和完整逐样本着色；保持4×附件，不改作者材质。
+/// 质量配置在创建时固定；重复render复用同一设备，不为相机更新重建管线。
+#[wasm_bindgen]
+pub async fn create_scene_with_aa(
+    canvas: HtmlCanvasElement,
+    fxaa: bool,
+    geometric_aa: bool,
+    sample_shading: bool,
+) -> Result<BrowserScene, JsValue> {
     let instance = super::host::instance();
     let surface = instance
         .instance()
@@ -42,9 +54,13 @@ pub async fn create_scene(canvas: HtmlCanvasElement) -> Result<BrowserScene, JsV
     let scope = xor_gpu::GpuErrorScope::begin(context.device());
     let blit = xor_gpu::GpuTextureBlit::new(context.device(), render_format);
     scope.finish().await.map_err(js)?;
-    let demo = super::host::Demo::new(context, render_format)
-        .await
-        .map_err(js)?;
+    let demo = super::host::Demo::new(
+        context,
+        render_format,
+        super::host::quality::config(fxaa, geometric_aa, sample_shading),
+    )
+    .await
+    .map_err(js)?;
     Ok(BrowserScene {
         demo,
         surface,

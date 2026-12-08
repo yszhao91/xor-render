@@ -6,7 +6,11 @@ use super::{fixture::*, *};
 #[ignore = "真实GPU：两次闭合Instance/Adapter/Device工厂，错误Context在场景/附件变更前拒绝"]
 fn msaa4x_foreign_context_is_rejected_before_mutation_and_same_arc_clone_renders() {
     let own = context();
-    for mode in [SceneMsaaMode::Msaa4x, SceneMsaaMode::Msaa4xSampledPbr] {
+    for mode in [
+        SceneMsaaMode::Msaa4x,
+        SceneMsaaMode::Msaa4xSampledPbr,
+        SceneMsaaMode::Msaa4xSampleShading,
+    ] {
         let result =
             WgpuCanvasRenderer::try_with_config(own.device(), FORMAT, 1, config(mode, u64::MAX));
         assert!(matches!(

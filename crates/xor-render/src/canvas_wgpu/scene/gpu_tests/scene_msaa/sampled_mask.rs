@@ -40,7 +40,9 @@ fn sampled_pbr_preserves_partial_cutouts_inside_a_single_triangle() {
     };
     let old = fractions(SceneMsaaMode::Msaa4x);
     let sampled = fractions(SceneMsaaMode::Msaa4xSampledPbr);
+    let full = fractions(SceneMsaaMode::Msaa4xSampleShading);
     assert!(old[0] > 0 && old[4] > 0);
     assert_eq!(old[1..4], [0; 3]);
     assert!(sampled[0] > 0 && sampled[4] > 0 && sampled[1..4].iter().sum::<usize>() > 8);
+    assert_eq!(full, sampled, "完整光照插值不能丢失既有UV遮罩样本覆盖");
 }

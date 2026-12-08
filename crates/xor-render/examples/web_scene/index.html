@@ -12,7 +12,8 @@
 <div id="pipeline-trace" class="pipeline" aria-label="真实调用链">准备原模型/材质或XSL → 原资产 → 按需PSO → HDR / IBL → GPU呈现</div>
 <main class="layout">
 <form id="controls" aria-label="场景参数">
-<h1>场景输入</h1><fieldset id="settings" disabled>
+<h1>能力示例 <small id="example-count"></small></h1><nav id="example-catalog" aria-label="渲染能力示例">正在载入目录…</nav>
+<h2 class="inputs-heading">场景输入</h2><fieldset id="settings" disabled>
 <label for="scene-preset">展示场景</label><select id="scene-preset"><option value="model">ToyCar · 真实材质模型</option><option value="lab">XSL · 程序几何实验室</option></select>
 <div id="parameter-groups"></div>
 <label for="display-style">显示模式</label>
@@ -23,13 +24,16 @@
 <p class="note">米制场景。线框是渲染网格三角边，不能用于判断CAD拓扑。参数重置保留XSL源码。</p>
 </form>
 <section class="viewer" aria-label="真实渲染视口">
+<div class="example-intro"><h2 id="example-title">真实渲染示例</h2><p id="example-description"></p><p id="example-api" class="note"></p></div>
 <div class="stage"><canvas id="scene" tabindex="0" width="960" height="540" aria-label="原场景渲染器的真实WebGPU输出">需要Canvas和WebGPU。</canvas><div class="caption"><span id="scene-description">等待真实场景…</span> · Poly Haven Studio Small 09 · ACES · <span id="viewport-quality">等待物理像素与场景采样配置…</span></div></div>
 <p id="status" role="status" aria-live="polite" data-state="busy">正在初始化真实渲染器…</p>
 <div class="actions"><button id="draw" disabled type="button">重绘 / 重试</button><a href="./assets/README.md">HDR 来源 / CC0</a></div>
+<p class="note">ToyCar默认视角对照：<a href="?scene=model&amp;aa=coverage" target="_blank" rel="noopener">旧4×覆盖采样</a> · <a href="?scene=model&amp;aa=sampled-fxaa" target="_blank" rel="noopener">逐样本着色 + FXAA</a>。两者使用相同作者模型/材质，不修改粗糙度。逐样本着色会增加片元工作，帧时须另测。</p>
 <dl class="metrics">
 <div><dt>环境状态</dt><dd id="ibl-state">未记录</dd></div><div><dt>本帧新增可选 PSO</dt><dd id="pso-created">未记录</dd></div><div><dt>可选 PSO / 预算</dt><dd id="pso-retained">未记录</dd></div><div><dt>基础 Visible / Direct PSO</dt><dd id="pso-required">未记录</dd></div><div><dt>实际提交帧</dt><dd id="gpu-frames">0</dd></div>
 </dl>
 <p class="note">这些计数来自生产Scene程序Owner；不包含驱动内部缓存、环境卷积等全部管线。相同程序和参数重绘时，可检查本帧新增是否为0。提交帧数不是FPS。</p>
+<section id="pso-panel" hidden><h2>PSO准备与复用实验</h2><p class="note">使用当前已应用源码与参数，准备一个新程序变体，再观察复用、仅参数变化，以及恢复已退役原程序时的重新准备。实验结束恢复原源码与参数；计数仅指Scene可选程序；替换全部渲染引用会退役旧程序，资产Arc存活不等于PSO驻留。</p><button id="run-pso" type="button" disabled>运行PSO实验</button><table class="pso-table"><thead><tr><th>步骤</th><th>本帧新增</th><th>保留 / 预算</th></tr></thead><tbody id="pso-results"></tbody></table><details><summary>实验原始收据</summary><pre id="pso-report">尚未运行</pre></details></section>
 <details><summary>完整生产诊断 / 含 recorded 与能力限制</summary><pre id="production-diagnostics">等待真实帧…</pre></details>
 <details><summary>设备能力、坐标与单位</summary><pre id="capabilities">等待设备…</pre><p class="note"><span id="camera-center-description">相机中心由当前场景确定。</span>0°为+Z，90°为+X。太阳照度按原Renderer的10 000 lx标尺归一化。WebGPU可用能力不等同原生wgpu全部特性。</p></details>
 <details><summary>当前参数的JavaScript接入代码</summary><pre id="call-code">等待首次提交…</pre></details>
@@ -38,7 +42,7 @@
 <section id="model-panel" hidden><h2>作者材质与来源</h2><p class="note">Khronos ToyCar，保留原GLB的涂层、Sheen、透射和用途纹理。仅整体等比展示为最大范围2m；原资产不改写。</p><ul id="model-materials" class="material-list"></ul><p class="note">冷准备载荷只解码一次，重绘复用几何/像素Arc与原GPU资源。下面容量是逻辑载荷，不是VRAM或RSS。</p><details><summary>来源、配方、传输与原Owner收据</summary><pre id="model-receipt">等待原Owner…</pre></details><a href="./assets/model/README.md">原GLB / CC0 / 复现方式</a><p class="note">要编辑实验室XSL源码，请切换到“XSL · 程序几何实验室”。模型模式保留作者材质，不用一份示例程序覆盖三个材质。</p></section>
 <section id="xsl-panel">
 <h2>Python XSL</h2><p class="note">直接编辑同一生产编译器的作者源码。圆球和立方体共用程序，金属度/粗糙度各自保留。</p>
-<label for="xsl-source">studio.xsl</label><textarea id="xsl-source" spellcheck="false" autocomplete="off" aria-describedby="xsl-help" disabled></textarea>
+<label id="source-label" for="xsl-source">当前XSL（载入studio.xsl）</label><textarea id="xsl-source" spellcheck="false" autocomplete="off" aria-describedby="xsl-help" disabled></textarea>
 <button id="apply-xsl" class="primary" disabled type="button">编译并应用 XSL</button>
 <p id="xsl-help" class="note">候选语法/类型失败保留上次程序和画面。IR验证成功与GPU管线创建分别发生，以下收据仅代表前者。</p>
 <details><summary>最近一次 XSL 编译收据</summary><pre id="program-receipt">等待原编译器…</pre></details>

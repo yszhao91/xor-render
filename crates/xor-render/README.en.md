@@ -16,6 +16,8 @@ The production PSO chain is author source → shared IR/artifact → material as
 
 The revised studio demo connects the original HDR importer, IBL, Python XSL, PBR and real Scene program diagnostics. Compile receipts, GPU submissions, image correctness and device performance remain separate acceptance steps. An example is evidence of its tested path, not a certification of the whole engine.
 
+The browser catalog now groups 15 executable examples into camera parameters, geometry/helpers, materials/models, lighting, three XSL programs, PSO reuse/retirement, and AA comparisons. Its default uses built-in PBR full-surface sample shading with 4× MSAA and the existing FXAA; library/project defaults remain disabled. Removing all render references retires a program, so restoring it prepares PSOs again. The planned independent camera-controls package has not been implemented; the camera example currently exposes parameters. See the [Web example contract](examples/web_scene/README.md) for inputs, finite quality measurements and outstanding limits.
+
 | Entry | Responsibility | Scope limit |
 | --- | --- | --- |
 | `canvas` / `canvas_scene` | View requests, cameras, objects, lights, materials and scene contracts | A data field does not prove a GPU effect is implemented |

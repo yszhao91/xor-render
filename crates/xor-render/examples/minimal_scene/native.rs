@@ -11,8 +11,12 @@ pub(super) async fn run(path: &Path, studio: bool, model: Option<&Path>) -> Resu
     const WIDTH: u32 = 640;
     const HEIGHT: u32 = 360;
     let context = super::host::context(super::host::instance(), None).await?;
-    let mut demo =
-        super::host::Demo::new(context.clone(), wgpu::TextureFormat::Rgba8UnormSrgb).await?;
+    let mut demo = super::host::Demo::new(
+        context.clone(),
+        wgpu::TextureFormat::Rgba8UnormSrgb,
+        super::host::quality::config(true, false, true),
+    )
+    .await?;
     if studio {
         let camera = if model.is_some() {
             [35.0, 15.0, 3.8]

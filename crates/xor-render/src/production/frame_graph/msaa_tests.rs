@@ -7,7 +7,11 @@ use crate::{
 
 #[test]
 fn multisampled_hdr_and_depth_are_written_in_forward_and_post_reads_resolved_hdr() {
-    for mode in [SceneMsaaMode::Msaa4x, SceneMsaaMode::Msaa4xSampledPbr] {
+    for mode in [
+        SceneMsaaMode::Msaa4x,
+        SceneMsaaMode::Msaa4xSampledPbr,
+        SceneMsaaMode::Msaa4xSampleShading,
+    ] {
         assert_eq!(mode.sample_count(), 4);
         verify_forward_resolve(mode);
     }

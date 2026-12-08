@@ -1,12 +1,17 @@
-import { fields, valuesFrom, callSnippet } from './controls.mjs';
-import { initializeStudio, applySource, activeSource, showDiagnostics } from './studio.mjs';
+import { fields, valuesFrom, callSnippet, qualityPreset } from './controls.mjs';
+import { initializeStudio, loadSourcePreset, applySource, activeSource, showDiagnostics } from './studio.mjs';
 import { loadPreparedModel, showModelReport } from './model_asset.mjs';
 import { syncViewport, observeViewport } from './viewport.mjs';
+import { loadShowcase, describeExample } from './showcase.mjs';
+import { renderReady } from './render_ready.mjs';
+import { runPsoExperiment } from './pso_experiment.mjs';
 
 const byId = id => document.getElementById(id);
 const canvas = byId('scene'), status = byId('status'), form = byId('controls');
 const settings = byId('settings'), redraw = byId('draw'), style = byId('display-style');
 const preset = byId('scene-preset');
+const initialQuery = new URLSearchParams(location.search);
+let aa = initialQuery.get('aa') ?? 'sampled-fxaa', example, catalogueReady = false;
 let renderer, binding, studio = false, busy = false, attempts = 0, submitted = 0, frames = 0;
 let modelReport;
 let pendingViewport = false, committed;
@@ -43,13 +48,15 @@ function setBusy(value) {
   busy = value; settings.disabled = value; redraw.disabled = value;
   byId('apply-xsl').disabled = value || preset.value === 'model';
   byId('xsl-source').disabled = value || preset.value === 'model';
+  byId('run-pso').disabled = value;
   form.setAttribute('aria-busy', String(value));
 }
 function defaults() {
   const camera = preset.value === 'model' ? {yaw:35,pitch:15,distance:3.8} : {};
-  for (const field of fields) { byId(field.id).value = camera[field.id] ?? field.value; output(field); }
-  style.value = 'shaded';
-  byId('helper-grid').checked = false; byId('helper-axes').checked = false;
+  for (const field of fields) { byId(field.id).value = example?.parameters?.[field.id] ?? camera[field.id] ?? field.value; output(field); }
+  style.value = example?.style ?? 'shaded';
+  byId('helper-grid').checked = example?.helpers?.[0] ?? false;
+  byId('helper-axes').checked = example?.helpers?.[1] ?? false;
 }
 function panels() {
   const model = preset.value === 'model';
@@ -64,15 +71,26 @@ async function draw(operation = 'parameters') {
   status.textContent = renderer ? '正在准备并提交…' : '正在初始化 WebGPU、HDR 与 XSL…';
   let sourceRejected = false;
   try {
+    if (!catalogueReady) {
+      example = await loadShowcase();
+      if (initialQuery.has('example')) preset.value = example.scene;
+      if (example.aa) aa = example.aa;
+      defaults(); panels(); catalogueReady = true;
+    }
     if (!['model','lab'].includes(preset.value)) throw new Error('scene只能是model或lab');
     if (!navigator.gpu) throw new Error('浏览器没有 WebGPU，请使用支持它的浏览器及 HTTPS 或 localhost。');
     if (!binding) {
       const candidate = await import(`./pkg/web_scene.js?attempt=${++attempts}`);
       await candidate.default(); binding = candidate;
     }
-    if (!renderer) renderer = await binding.create_scene(canvas);
+    const quality = qualityPreset(aa);
+    if (!renderer) renderer = await binding.create_scene_with_aa(canvas, quality.fxaa, false, quality.sampled);
     byId('capabilities').textContent = renderer.capabilities();
-    if (!studio) { await initializeStudio(renderer); studio = true; }
+    if (!studio) {
+      await initializeStudio(renderer);
+      if (example?.shader && example.shader !== 'studio.xsl') await loadSourcePreset(renderer, example.shader);
+      studio = true;
+    }
     if (preset.value === 'model' && !modelReport) {
       modelReport = await loadPreparedModel(renderer, text => {status.textContent = text;});
       showModelReport(modelReport);
@@ -91,16 +109,12 @@ async function draw(operation = 'parameters') {
     syncViewport(canvas, renderer.max_texture_dimension_2d());
     const start = performance.now();
     // HDR卷积可以跨实际帧完成。逻辑操作数与实际GPU提交帧数分别显示。
-    let diagnostics;
-    for (let warm = 0; warm < 64; warm++) {
-      await renderer.render(canvas.width, canvas.height); frames++;
-      diagnostics = showDiagnostics(renderer, frames);
-      if (diagnostics.studio_ready) break;
-      await new Promise(resolve => requestAnimationFrame(resolve));
-    }
-    if (!diagnostics.studio_ready) throw new Error('HDR/IBL及当前材质派生在64个实际提交帧内尚未就绪');
+    const render = () => renderReady(renderer, canvas, data => showDiagnostics(renderer, ++frames, data));
+    if (operation === 'pso' && preset.value !== 'lab') throw new Error('PSO表面程序实验需要lab场景');
+    const diagnostics = operation === 'pso'
+      ? await runPsoExperiment(renderer, values, mode, activeSource(), render) : await render();
     const elapsed = performance.now() - start;
-    byId('call-code').textContent = callSnippet(values, mode, activeSource(), preset.value, helpers);
+    byId('call-code').textContent = callSnippet(values, mode, activeSource(), preset.value, helpers, aa);
     byId('scene-description').textContent = preset.value === 'model'
       ? `ToyCar · 原GLB材质/纹理 · ${modelReport.receipt.model.triangles.toLocaleString('zh-CN')}三角`
       : 'XSL · 程序立方体与球体';
@@ -110,10 +124,11 @@ async function draw(operation = 'parameters') {
     canvas.dataset.scene = preset.value;
     byId('camera-center-description').textContent = preset.value === 'model' ? '相机看向[0,0,0] m。' : '相机看向[0,0.5,0] m。';
     const query = new URLSearchParams(location.search); query.set('scene', preset.value);
+    if (!example) query.delete('example');
     history.replaceState(null, '', `?${query}`);
     canvas.dataset.result = 'submitted'; canvas.dataset.submitted = String(++submitted);
     committed = {values, mode, helpers};
-    byId('viewport-quality').textContent = `${canvas.width} × ${canvas.height}物理像素 · 场景4× MSAA`;
+    byId('viewport-quality').textContent = `${canvas.width} × ${canvas.height}物理像素 · ${quality.label}`;
     status.dataset.state = 'submitted';
     status.textContent = `操作 ${submitted} 已提交并呈现 · 累计 ${frames} 个真实帧 · 本次调用 ${elapsed.toFixed(1)} ms（CPU墙钟，非GPU帧时/FPS）。`;
     if (operation === 'viewport') status.textContent += ' 仅更新视口；未应用的面板编辑仍需点击应用。';
@@ -137,13 +152,14 @@ form.addEventListener('reset', event => {
   event.preventDefault(); if (busy) return;
   defaults(); void draw();
 });
-preset.addEventListener('change', () => {if (busy) return; defaults(); panels(); void draw();});
+preset.addEventListener('change', () => {if (busy) return; example = undefined; describeExample(); defaults(); panels(); void draw();});
 style.addEventListener('change', edited);
 for (const id of ['helper-grid', 'helper-axes']) byId(id).addEventListener('change', edited);
 byId('xsl-source').addEventListener('input', () => {
   status.dataset.state = 'edited'; status.textContent = 'XSL源码已修改；点击编译并应用。参数重置不覆盖你的源码。';
 });
 byId('apply-xsl').addEventListener('click', () => void draw('source'));
+byId('run-pso').addEventListener('click', () => void draw('pso'));
 redraw.addEventListener('click', () => void draw());
 await draw();
 observeViewport(canvas, () => {

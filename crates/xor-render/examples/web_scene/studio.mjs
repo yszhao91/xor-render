@@ -18,6 +18,12 @@ export async function initializeStudio(renderer) {
   return applySource(renderer);
 }
 
+export async function loadSourcePreset(renderer, name) {
+  byId('xsl-source').value = await asset(`./assets/${name}`);
+  byId('source-label').textContent = `当前XSL（载入${name}）`;
+  return applySource(renderer);
+}
+
 export function applySource(renderer) {
   const source = byId('xsl-source').value;
   const receipt = JSON.parse(renderer.apply_xsl(source));
@@ -26,8 +32,7 @@ export function applySource(renderer) {
   return receipt;
 }
 
-export function showDiagnostics(renderer, frames) {
-  const data = JSON.parse(renderer.diagnostics());
+export function showDiagnostics(renderer, frames, data = JSON.parse(renderer.diagnostics())) {
   const pso = data.frame.scene_programs, env = data.frame.environment;
   byId('production-diagnostics').textContent = JSON.stringify(data, null, 2);
   byId('pso-retained').textContent = pso.recorded ? `${pso.prepared_pipelines} / ${pso.pipeline_limit}` : '未记录';
