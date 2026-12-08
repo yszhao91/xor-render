@@ -27,6 +27,10 @@ Windows PowerShell 5.1保存收据时将`> fresh-receipt.json`换为`| Set-Conte
 
 ## 如何观察特点
 
+画布按实际CSS尺寸乘当前`devicePixelRatio`设置附件物理像素，窗口/跨屏DPR变化会串行重绘；超过当前Device的二维边长时等比缩小。媒体事件外另以250ms检查DPR标量，覆盖宿主不发事件的变化；密度未变不重绘/提交GPU帧，隐藏页跳过，销毁观察器清除计时器。自动重绘保留上次已提交参数，不应用未确认的编辑。内部HDR/深度使用原`SceneMsaaMode::Msaa4x`，resolve后继续原后处理，Surface仍为1×。这改善几何轮廓覆盖，不等于解决高光闪烁、贴图/光照品质或时序抗锯齿。
+
+“场景辅助物”可分别打开0.5m间距网格和1m长XYZ轴，点击应用参数生效。公共Rust接口位于`canvas_scene`：`CanvasGridHelper::objects`、`canvas_axes_helper`和`canvas_bounds_helper`；后者直接接收RCMG的世界坐标AABB，支持体积/平面/线段退化边框。辅助条宽度按m表达，参与普通材质深度测试；`DisplayHelper`角色不允许拾取/表面查询，生成物关闭投影阴影。它们不写入模型资产或作者数据，不代表完整编辑器工具已齐备。
+
 1. 首次进入加载真实模型与HDR，并等待当前材质需要的派生资源就绪；Sheen同时要求Charlie环境与能量表。实际卷积可能跨多个提交帧，基础HDR ready不能替代所有材质就绪。操作数与帧数分开显示。
 2. 选择不同粗糙度、金属度与相机角度，观察反射；光源照度用lx，空间长度用m。
 3. 编辑`studio.xsl`中的条纹频率或颜色，编译并应用；编译收据来自原XSL Owner，实际GPU准备另见Scene程序诊断。
@@ -61,9 +65,13 @@ HTML 中提供 `<canvas width="960" height="540"></canvas>`，经 HTTP 加载的
 
 ```javascript
 import init, { create_scene } from "./pkg/web_scene.js";
+import { syncViewport } from "./viewport.mjs";
 await init();
 const canvas = document.querySelector("canvas");
+canvas.style.width = "min(100%, 960px)"; canvas.style.height = "auto"; canvas.style.aspectRatio = "16/9";
 const scene = await create_scene(canvas);
+syncViewport(canvas, scene.max_texture_dimension_2d());
+scene.set_helpers(true, true);
 scene.configure(new Float32Array([30, 20, 8, 0.25, 0.7, 0.65, 0, 1500, 45, 50]), "shaded");
 console.log(scene.capabilities());
 await scene.render(canvas.width, canvas.height);
@@ -73,6 +81,7 @@ await scene.render(canvas.width, canvas.height);
 - `configure(parameters, style)` 为同步有限绑定：要求恰好 10 个有限 f32、下表范围和合法样式，否则抛异常且不修改旧配置；成功不立即绘制。
 - `capabilities()` 返回说明字符串，列本次真实后端、颜色格式、已启用设备特性/限额；不是可选特性全集或功能验收结论。
 - `render(width, height)` 的单位是附件物理像素，拒绝零尺寸和超设备上限尺寸；必须串行，不能同一个对象重入。
+- `max_texture_dimension_2d()`返回当前Device实际附件边长上限；`set_helpers(grid, axes)`只更新辅助物快照，下一次`render`显示。
 - `render` 成功表示本次编码/提交/呈现调用完成，不表示 GPU 空闲、画质通过或帧率达标。
 - 这是示例绑定，不是完整 Renderer 的 JS API；其它渲染能力由 Rust/WASM 宿主使用公开 Rust 接口接线。
 

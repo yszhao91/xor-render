@@ -1,6 +1,7 @@
 import { fields, valuesFrom, callSnippet } from './controls.mjs';
 import { initializeStudio, applySource, activeSource, showDiagnostics } from './studio.mjs';
 import { loadPreparedModel, showModelReport } from './model_asset.mjs';
+import { syncViewport, observeViewport } from './viewport.mjs';
 
 const byId = id => document.getElementById(id);
 const canvas = byId('scene'), status = byId('status'), form = byId('controls');
@@ -8,6 +9,7 @@ const settings = byId('settings'), redraw = byId('draw'), style = byId('display-
 const preset = byId('scene-preset');
 let renderer, binding, studio = false, busy = false, attempts = 0, submitted = 0, frames = 0;
 let modelReport;
+let pendingViewport = false, committed;
 
 function output(field) {
   const value = Number(byId(field.id).value);
@@ -47,6 +49,7 @@ function defaults() {
   const camera = preset.value === 'model' ? {yaw:35,pitch:15,distance:3.8} : {};
   for (const field of fields) { byId(field.id).value = camera[field.id] ?? field.value; output(field); }
   style.value = 'shaded';
+  byId('helper-grid').checked = false; byId('helper-axes').checked = false;
 }
 function panels() {
   const model = preset.value === 'model';
@@ -54,6 +57,7 @@ function panels() {
   for (const group of document.querySelectorAll('[data-material="lab"]')) group.hidden = model;
 }
 async function draw(operation = 'parameters') {
+  if (operation === 'viewport' && busy) {pendingViewport = true; return;}
   // 单一任务持有 WASM &mut scene；异步结束后才恢复控件，不重入Renderer。
   if (busy) return;
   setBusy(true); status.dataset.state = 'busy';
@@ -78,8 +82,13 @@ async function draw(operation = 'parameters') {
       try { applySource(renderer); }
       catch (error) { sourceRejected = true; throw error; }
     }
-    const values = valuesFrom(id => byId(id).value), mode = style.value;
-    renderer.configure(values, mode);
+    const values = operation === 'viewport' && committed ? committed.values : valuesFrom(id => byId(id).value);
+    const mode = operation === 'viewport' && committed ? committed.mode : style.value;
+    if (operation !== 'viewport' || !committed) renderer.configure(values, mode);
+    const helpers = operation === 'viewport' && committed ? committed.helpers
+      : [byId('helper-grid').checked, byId('helper-axes').checked];
+    renderer.set_helpers(...helpers);
+    syncViewport(canvas, renderer.max_texture_dimension_2d());
     const start = performance.now();
     // HDR卷积可以跨实际帧完成。逻辑操作数与实际GPU提交帧数分别显示。
     let diagnostics;
@@ -91,7 +100,7 @@ async function draw(operation = 'parameters') {
     }
     if (!diagnostics.studio_ready) throw new Error('HDR/IBL及当前材质派生在64个实际提交帧内尚未就绪');
     const elapsed = performance.now() - start;
-    byId('call-code').textContent = callSnippet(values, mode, activeSource(), preset.value);
+    byId('call-code').textContent = callSnippet(values, mode, activeSource(), preset.value, helpers);
     byId('scene-description').textContent = preset.value === 'model'
       ? `ToyCar · 原GLB材质/纹理 · ${modelReport.receipt.model.triangles.toLocaleString('zh-CN')}三角`
       : 'XSL · 程序立方体与球体';
@@ -103,8 +112,11 @@ async function draw(operation = 'parameters') {
     const query = new URLSearchParams(location.search); query.set('scene', preset.value);
     history.replaceState(null, '', `?${query}`);
     canvas.dataset.result = 'submitted'; canvas.dataset.submitted = String(++submitted);
+    committed = {values, mode, helpers};
+    byId('viewport-quality').textContent = `${canvas.width} × ${canvas.height}物理像素 · 场景4× MSAA`;
     status.dataset.state = 'submitted';
     status.textContent = `操作 ${submitted} 已提交并呈现 · 累计 ${frames} 个真实帧 · 本次调用 ${elapsed.toFixed(1)} ms（CPU墙钟，非GPU帧时/FPS）。`;
+    if (operation === 'viewport') status.textContent += ' 仅更新视口；未应用的面板编辑仍需点击应用。';
   } catch (error) {
     if (!sourceRejected) console.error('Xor WebGPU demo', error);
     if (!sourceRejected) canvas.dataset.result = 'failed';
@@ -112,7 +124,10 @@ async function draw(operation = 'parameters') {
     status.textContent = sourceRejected
       ? `XSL候选未通过，已保留上次有效程序与画面。\n${String(error)}`
       : `${String(error)}\n本次未成功提交；旧画面不代表本次输入。修正后可重试。`;
-  } finally { setBusy(false); }
+  } finally {
+    setBusy(false);
+    if (pendingViewport) {pendingViewport = false; requestAnimationFrame(() => void draw('viewport'));}
+  }
 }
 controls();
 preset.value = new URLSearchParams(location.search).get('scene') ?? 'model';
@@ -124,9 +139,14 @@ form.addEventListener('reset', event => {
 });
 preset.addEventListener('change', () => {if (busy) return; defaults(); panels(); void draw();});
 style.addEventListener('change', edited);
+for (const id of ['helper-grid', 'helper-axes']) byId(id).addEventListener('change', edited);
 byId('xsl-source').addEventListener('input', () => {
   status.dataset.state = 'edited'; status.textContent = 'XSL源码已修改；点击编译并应用。参数重置不覆盖你的源码。';
 });
 byId('apply-xsl').addEventListener('click', () => void draw('source'));
 redraw.addEventListener('click', () => void draw());
 await draw();
+observeViewport(canvas, () => {
+  if (busy) {pendingViewport = true; return;}
+  if (renderer && syncViewport(canvas, renderer.max_texture_dimension_2d())) void draw('viewport');
+});

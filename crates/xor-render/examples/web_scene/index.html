@@ -17,12 +17,13 @@
 <div id="parameter-groups"></div>
 <label for="display-style">显示模式</label>
 <select id="display-style"><option value="shaded">PBR 着色</option><option value="wireframe">网格线框</option><option value="shaded-edges">着色 + 三角边线</option></select>
+<fieldset><legend>场景辅助物</legend><label><input id="helper-grid" type="checkbox"> 米制网格（间距0.5m）</label><label><input id="helper-axes" type="checkbox"> XYZ轴（长度1m）</label></fieldset>
 <div class="actions"><button class="primary" id="apply" type="submit">应用参数</button><button id="reset" type="reset">重置参数</button></div>
 </fieldset>
 <p class="note">米制场景。线框是渲染网格三角边，不能用于判断CAD拓扑。参数重置保留XSL源码。</p>
 </form>
 <section class="viewer" aria-label="真实渲染视口">
-<div class="stage"><canvas id="scene" tabindex="0" width="960" height="540" aria-label="原场景渲染器的真实WebGPU输出">需要Canvas和WebGPU。</canvas><div class="caption"><span id="scene-description">等待真实场景…</span> · Poly Haven Studio Small 09 · ACES · 960 × 540物理像素</div></div>
+<div class="stage"><canvas id="scene" tabindex="0" width="960" height="540" aria-label="原场景渲染器的真实WebGPU输出">需要Canvas和WebGPU。</canvas><div class="caption"><span id="scene-description">等待真实场景…</span> · Poly Haven Studio Small 09 · ACES · <span id="viewport-quality">等待物理像素与场景采样配置…</span></div></div>
 <p id="status" role="status" aria-live="polite" data-state="busy">正在初始化真实渲染器…</p>
 <div class="actions"><button id="draw" disabled type="button">重绘 / 重试</button><a href="./assets/README.md">HDR 来源 / CC0</a></div>
 <dl class="metrics">

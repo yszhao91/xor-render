@@ -4,10 +4,12 @@ use xor_gpu::{GpuContext, GpuInstance};
 use xor_render::{
     canvas_scene::CanvasDisplayStyle,
     canvas_wgpu::{WgpuCanvasAttachments, WgpuCanvasRenderer},
-    production::ProductionRendererConfig,
+    production::{ProductionRendererConfig, SceneMsaaMode},
 };
 #[path = "../shared/environment_ready.rs"]
 mod environment_ready;
+#[path = "../web_scene/helpers.rs"]
+mod helpers;
 #[path = "../shared/model_payload.rs"]
 pub(super) mod model_payload;
 #[path = "../web_scene/studio.rs"]
@@ -68,6 +70,7 @@ pub(super) struct Demo {
     format: wgpu::TextureFormat,
     config: Option<super::scene::SceneConfig>,
     inputs: studio::StudioInputs,
+    helpers: [bool; 2],
     #[cfg(target_arch = "wasm32")]
     queue_waits: u64,
     #[cfg(target_arch = "wasm32")]
@@ -83,7 +86,11 @@ impl Demo {
             &context,
             format,
             1,
-            ProductionRendererConfig::default(),
+            ProductionRendererConfig {
+                // 内部HDR/深度覆盖采样与最终Surface的1×输出分开；沿生产链resolve。
+                scene_msaa: SceneMsaaMode::Msaa4x,
+                ..ProductionRendererConfig::default()
+            },
         )
         .await
         .map_err(|error| error.to_string())?;
@@ -95,6 +102,7 @@ impl Demo {
             format,
             config: None,
             inputs: Default::default(),
+            helpers: [false; 2],
             #[cfg(target_arch = "wasm32")]
             queue_waits: 0,
             #[cfg(target_arch = "wasm32")]
@@ -104,7 +112,13 @@ impl Demo {
 
     /// Web 参数更新复用已有设备、renderer 和几何缓存；相机改变只写入下一帧请求。
     pub fn configure(&mut self, config: super::scene::SceneConfig) -> Result<(), String> {
-        self.publish(self.inputs.clone(), Some(config))
+        self.publish(self.inputs.clone(), Some(config), self.helpers)
+    }
+
+    /// 辅助物只追加到展示快照，不修改模型、材质或作者输入。
+    #[cfg(target_arch = "wasm32")]
+    pub fn set_helpers(&mut self, grid: bool, axes: bool) -> Result<(), String> {
+        self.publish(self.inputs.clone(), self.config, [grid, axes])
     }
 
     pub fn apply_xsl(&mut self, source: &str) -> Result<serde_json::Value, String> {
@@ -113,27 +127,27 @@ impl Demo {
         }
         let mut candidate = self.inputs.clone();
         let receipt = candidate.apply_xsl(source)?;
-        self.publish(candidate, self.config)?;
+        self.publish(candidate, self.config, self.helpers)?;
         Ok(receipt)
     }
 
     pub fn load_environment(&mut self, bytes: &[u8]) -> Result<(), String> {
         let mut candidate = self.inputs.clone();
         candidate.load_environment(bytes)?;
-        self.publish(candidate, self.config)
+        self.publish(candidate, self.config, self.helpers)
     }
 
     pub fn load_model(&mut self, bytes: &[u8]) -> Result<serde_json::Value, String> {
         let mut candidate = self.inputs.clone();
         let receipt = candidate.load_model(bytes)?;
-        self.publish(candidate, self.config)?;
+        self.publish(candidate, self.config, self.helpers)?;
         Ok(receipt)
     }
 
     pub fn select_scene(&mut self, scene: &str) -> Result<(), String> {
         let mut candidate = self.inputs.clone();
         candidate.select_scene(scene)?;
-        self.publish(candidate, self.config)
+        self.publish(candidate, self.config, self.helpers)
     }
 
     pub fn studio_ready(&self) -> bool {
@@ -175,15 +189,18 @@ impl Demo {
         &mut self,
         mut inputs: studio::StudioInputs,
         config: Option<super::scene::SceneConfig>,
+        helpers: [bool; 2],
     ) -> Result<(), String> {
         let mut scene = config.map_or_else(super::scene::scene, |config| config.scene());
         inputs.bind(&mut scene)?;
+        helpers::append(&mut scene, helpers)?;
         self.renderer.set_assets(&inputs.assets);
         self.renderer.set_scene(&scene);
         self.renderer
             .set_display_style(config.map_or(CanvasDisplayStyle::Shaded, |config| config.style));
         self.inputs = inputs;
         self.config = config;
+        self.helpers = helpers;
         Ok(())
     }
 

@@ -25,6 +25,12 @@ fn readonly_geometry_candidate_preserves_selectable_hidden_mask_and_role_policie
     scene.objects[0].interaction_role = CanvasInteractionRole::VisualFeedback;
     assert!(!geometry(&scene, None));
     assert!(!visible_surface_eligible(&scene, &scene.objects[0], None));
+    scene.objects[0].interaction_role = CanvasInteractionRole::DisplayHelper;
+    scene.objects[0].selectable = true;
+    assert!(!geometry(&scene, None));
+    assert!(!target_eligible(&scene, "author", None));
+    assert!(!visible_surface_eligible(&scene, &scene.objects[0], None));
+    scene.objects[0].selectable = false;
     scene.objects[0].interaction_role = CanvasInteractionRole::SelectionProxy;
     assert!(geometry(&scene, None));
     assert!(!target_eligible(&scene, "author", None));

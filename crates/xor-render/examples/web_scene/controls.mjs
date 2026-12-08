@@ -24,14 +24,17 @@ export function valuesFrom(read) {
   }));
 }
 
-export function callSnippet(values, style, xsl, preset = 'lab') {
+export function callSnippet(values, style, xsl, preset = 'lab', helpers = [false, false]) {
   const modelImport = preset === 'model' ? "import { loadPreparedModel } from './model_asset.mjs';\n" : '';
   const source = preset === 'model' ? 'await loadPreparedModel(scene); // 校验/传输解压后交原模型Owner，保作者材质'
     : `scene.apply_xsl(${JSON.stringify(xsl)}); // 此次成功提交的源码，非未应用的编辑文本`;
   return `import init, { create_scene } from './pkg/web_scene.js';
+import { syncViewport } from './viewport.mjs';
 ${modelImport}await init();
 const canvas = document.querySelector('canvas');
 if (!(canvas instanceof HTMLCanvasElement)) throw new Error('需要一个Canvas宿主');
+// 示例宿主明确CSS布局；避免没有样式时修改附件反过来放大Canvas的CSS尺寸。
+canvas.style.width = 'min(100%, 960px)'; canvas.style.height = 'auto'; canvas.style.aspectRatio = '16/9';
 const scene = await create_scene(canvas);
 // 初始化一次：Fetch只取原字节，HDR解码/IBL与XSL编译仍归原Rust Owner。
 const response = await fetch('./assets/studio_small_09_1k.hdr');
@@ -42,9 +45,11 @@ scene.select_scene(${JSON.stringify(preset)});
 // yaw°, pitch°, distance(m), cube roughness/metallic,
 // sphere roughness/metallic, sun lux/azimuth°/elevation°
 scene.configure(new Float32Array(${JSON.stringify(Array.from(values))}), ${JSON.stringify(style)});
+scene.set_helpers(${helpers.map(Boolean).join(', ')});
+syncViewport(canvas, scene.max_texture_dimension_2d());
 console.log(scene.capabilities());
 for (let warm = 0; warm < 64; warm++) {
-  await scene.render(960, 540); // 串行等待，复用同一设备和Renderer
+  await scene.render(canvas.width, canvas.height); // 物理像素；串行复用同一设备和Renderer
   if (JSON.parse(scene.diagnostics()).studio_ready) break;
   // 提交不等于GPU完成。让出真实动画帧，使完成回调和原上传槽退休得以推进。
   await new Promise(resolve => requestAnimationFrame(resolve));

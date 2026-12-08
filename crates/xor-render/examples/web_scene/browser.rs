@@ -77,6 +77,11 @@ impl BrowserScene {
         self.demo.configure(config).map_err(js)
     }
 
+    /// 显示米制网格/XYZ轴；只影响展示快照，不进入模型作者、选择或投影阴影。
+    pub fn set_helpers(&mut self, grid: bool, axes: bool) -> Result<(), JsValue> {
+        self.demo.set_helpers(grid, axes).map_err(js)
+    }
+
     /// 只接收HDR原字节；复用原资产导入和Renderer目录，不在JS里处理辐射值。
     pub fn load_environment(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
         self.demo.load_environment(bytes).map_err(js)
@@ -115,6 +120,11 @@ impl BrowserScene {
             limits.max_sampled_textures_per_shader_stage,
             limits.max_samplers_per_shader_stage,
         )
+    }
+
+    /// 当前实际Device允许的二维附件边长，供CSS/DPR边界等比适配。
+    pub fn max_texture_dimension_2d(&self) -> u32 {
+        self.demo.context.device().limits().max_texture_dimension_2d
     }
 
     /// 物理像素尺寸，不能并行调用。保留 renderer/资源，重新绘制不会重建整套设备。
