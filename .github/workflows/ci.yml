@@ -41,9 +41,9 @@ jobs:
         run: |
           export XOR_ASSET_DEPENDENCY_LOCK="$PWD/Cargo.lock"
           export XOR_TEST_EXPECT_DEPENDENCY_IDENTITY=configured
-          cargo clippy --locked -p xor-render --features wgpu-backend --example minimal_scene --example prepare_model --example pbr_showcase -- -D warnings
+          cargo clippy --locked -p xor-render --features wgpu-backend --example minimal_scene --example prepare_model --example pbr_showcase --example native_scene_benchmark --example production_baseline -- -D warnings
           cargo test --locked -p xor-render --features wgpu-backend --lib
-          cargo test --locked -p xor-render --features wgpu-backend --test shader_compiler_contract --example minimal_scene
+          cargo test --locked -p xor-render --features wgpu-backend --test shader_compiler_contract --example minimal_scene --example native_scene_benchmark --example production_baseline
           cargo test --locked -p xor-gpu --lib completion
           cargo test --locked -p xor-xsl --lib shader_module::tests::wgsl_literals
           cargo test --locked -p xor-asset --test cook_dependency_lock_contract --test cook_dependency_identity_contract

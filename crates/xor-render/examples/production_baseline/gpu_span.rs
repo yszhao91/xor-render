@@ -27,8 +27,7 @@ impl GpuSpan {
                 mapped_at_creation: false,
             })
         };
-        encoder.write_timestamp(&queries, 0);
-        Self {
+        let value = Self {
             queries,
             resolve: buffer(
                 "baseline span resolve",
@@ -38,8 +37,19 @@ impl GpuSpan {
                 "baseline span readback",
                 wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             ),
-            ready: Arc::new(AtomicU8::new(0)),
-        }
+            ready: Arc::new(AtomicU8::new(3)),
+        };
+        value.restart(encoder).expect("新查询槽必须可用");
+        value
+    }
+
+    /// 仅已消费且已unmap的槽可复用；基准每帧等待完成，不重建查询/缓冲污染CPU样本。
+    pub(super) fn restart(&self, encoder: &mut wgpu::CommandEncoder) -> Result<(), String> {
+        self.ready
+            .compare_exchange(3, 0, Ordering::AcqRel, Ordering::Acquire)
+            .map_err(|_| "GPU跨度仍在途或未消费，不能复用")?;
+        encoder.write_timestamp(&self.queries, 0);
+        Ok(())
     }
 
     pub(super) fn finish(&self, encoder: &mut wgpu::CommandEncoder) {
@@ -61,6 +71,7 @@ impl GpuSpan {
         let end = u64::from_le_bytes(mapped[8..16].try_into().unwrap());
         drop(mapped);
         self.readback.unmap();
+        self.ready.store(3, Ordering::Release);
         let ticks = end.checked_sub(begin).ok_or("完整编码范围时间戳次序无效")?;
         Ok(ticks as f64 * f64::from(period_ns) / 1_000_000.0)
     }

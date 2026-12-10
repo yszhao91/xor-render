@@ -4,7 +4,7 @@
 
 Rust 场景渲染合同与 wgpu 实现。宿主提供作者场景、资产和输出目标，Renderer 负责资源准备、绘制与共同帧参与；不要求引入 Xor 编辑器或 UI。
 
-[源码：yszhao91/xor-render](https://github.com/yszhao91/xor-render) · [原生最小场景](examples/minimal_scene/README.md) · [WebGPU 示例](examples/web_scene/README.md) · [第三方声明](THIRD_PARTY_NOTICES.md)
+[源码：yszhao91/xor-render](https://github.com/yszhao91/xor-render) · [原生最小场景](examples/minimal_scene/README.md) · [原生九灯性能测试](examples/native_scene_benchmark/README.md) · [WebGPU 示例](examples/web_scene/README.md) · [第三方声明](THIRD_PARTY_NOTICES.md)
 
 **当前为 0.1 实验阶段。** Rust/WASM 接入按具体路径逐项验收，没有稳定 API、全平台性能、3A 画质或 crates.io 发布承诺。在线演示地址为 [yszhao91.github.io/xor-render/](https://yszhao91.github.io/xor-render/)，各提交的构建和部署结果见仓库 Actions；真实浏览器范围及限制单列如下。
 
