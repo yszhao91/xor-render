@@ -64,7 +64,7 @@ impl From<&RenderMaterialSurface> for MaterialParameters {
                 .map_or([1.0; 4], |s| [s.color[0], s.color[1], s.color[2], s.factor]),
             optics: [
                 surface.ior.unwrap_or(1.5),
-                f32::from(surface.ior.is_some() || surface.specular.is_some()),
+                f32::from(surface.declares_specular_extension()),
                 0.0,
                 0.0,
             ],
@@ -163,9 +163,8 @@ impl MaterialParameters {
                 | (u8::from(surface.sheen.is_some() || textures.sheen.is_some()) << 1),
         );
         parameters.flags[2] = f32::from(textures.normal.is_some());
-        parameters.optics[1] = f32::from(
-            surface.ior.is_some() || surface.specular.is_some() || textures.specular.is_some(),
-        );
+        parameters.optics[1] =
+            f32::from(surface.declares_specular_extension() || textures.specular.is_some());
         parameters.coat[3] = f32::from(
             textures
                 .clearcoat

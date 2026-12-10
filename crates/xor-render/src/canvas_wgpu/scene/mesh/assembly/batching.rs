@@ -12,6 +12,8 @@ pub(super) struct MaterialSignature {
     named: Option<super::super::super::materials::named::BindingKey>,
     parameters: [u32; crate::canvas_wgpu::scene::materials::MaterialParameters::WORDS],
     alpha_mode: crate::production::RenderAlphaMode,
+    /// 程序特性不随Storage数值归零；资源绑定仍可共享。
+    extended_optics: bool,
     textures: [Option<String>; 15],
     flags: [bool; 2],
     samplers: [xor_asset::TextureSamplerDescriptor; 15],
@@ -146,6 +148,7 @@ impl From<&ResolvedRenderMaterial> for MaterialSignature {
             parameters: crate::canvas_wgpu::scene::materials::MaterialParameters::from(material)
                 .signature(),
             alpha_mode: surface.alpha_mode,
+            extended_optics: material.declares_specular_extension(),
             graph: material.program.as_ref().map(|graph| graph.digest()),
             textures: material
                 .textures

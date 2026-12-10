@@ -76,7 +76,21 @@ impl Default for RenderMaterialSurface {
     }
 }
 
+impl super::ResolvedRenderMaterial {
+    /// 已解析材质的静态光学声明包含表面与纹理容器；空Some也保留扩展身份。
+    /// 作者程序仍须按其独立程序身份选择，不由此查询推测动态输出。
+    pub fn declares_specular_extension(&self) -> bool {
+        self.surface.declares_specular_extension() || self.textures.specular.is_some()
+    }
+}
+
 impl RenderMaterialSurface {
+    /// 表面是否显式声明Specular或IOR扩展；Some(default)仍是扩展，不能按数值当作None。
+    /// 此查询不推断纹理资源；程序资格仍须同时核对实际绑定及作者程序。
+    pub fn declares_specular_extension(&self) -> bool {
+        self.ior.is_some() || self.specular.is_some()
+    }
+
     /// 检查可上传数值；内联表面兼容旧数值范围，资产另由 validate 校验生产范围。
     pub fn is_finite(&self) -> bool {
         self.base_color

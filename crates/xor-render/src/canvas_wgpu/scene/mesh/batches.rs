@@ -28,6 +28,13 @@ pub(in crate::canvas_wgpu::scene) struct SceneBatch {
     pub(in crate::canvas_wgpu::scene) always_shaded: bool,
 }
 
+impl SceneBatch {
+    /// 冷MaterialSignature保证全批参数行同类；声明变化在原兼容门转Full。
+    pub(in crate::canvas_wgpu::scene) fn default_optics(&self) -> bool {
+        !self.material.declares_specular_extension()
+    }
+}
+
 /// 边线不写深度时必须保留来源覆盖顺序；只引用主实例流，不复制 GPU 对象。
 pub(in crate::canvas_wgpu::scene) struct SceneEdgeBatch {
     pub(in crate::canvas_wgpu::scene) batch: usize,

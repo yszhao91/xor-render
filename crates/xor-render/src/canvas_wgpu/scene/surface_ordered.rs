@@ -1,5 +1,5 @@
 //! CAD来源实例优先的表面提交；分页不能把覆盖顺序变成页优先。
-use super::{SceneRenderer, materials::MaterialGpuCache};
+use super::{materials::MaterialGpuCache, SceneRenderer};
 use crate::{
     canvas_scene::CanvasDisplayStyle,
     canvas_wgpu::uploads::FrameUploads,
@@ -65,6 +65,7 @@ impl SceneRenderer {
             } else {
                 self.main_surface_for(
                     &batch.material_key,
+                    batch.default_optics(),
                     crate::canvas::RenderCanvasProfile::Cad,
                     false,
                     false,

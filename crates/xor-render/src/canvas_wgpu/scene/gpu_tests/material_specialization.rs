@@ -15,7 +15,10 @@ fn capture(
 #[ignore = "真实GPU：无贴图专门化保留混合Alpha/IOR/Unlit参数行、方向/局部光与环境"]
 fn untextured_specialization_matches_generic_and_reuses_programs() {
     let (device, queue) = device(false);
-    let config = config();
+    let config = ProductionRendererConfig {
+        gpu_visibility: true,
+        ..config()
+    };
     let (mut scene, assets) = fixture(6);
     for i in 1..4 {
         let mut object = scene.objects[0].clone();
@@ -96,5 +99,78 @@ fn untextured_specialization_failure_keeps_original_publication() {
         assert_eq!(renderer.diagnostics().scene_programs.prepared_pipelines, 0);
         capture(&mut renderer, &device, &queue);
         assert!(renderer.scene.pipelines.untextured_surface(false).is_some());
+    }
+}
+
+#[test]
+#[ignore = "真实GPU：默认/IOR/Specular程序资格切换、Full失败保旧及扩展内数值Delta"]
+fn default_optics_switches_match_generic_and_failed_full_keeps_old_class() {
+    let (device, queue) = device(false);
+    let config = config();
+    let (mut scene, assets) = fixture(6);
+    let mut actual = WgpuCanvasRenderer::with_config(&device, FORMAT, 1, config);
+    actual.set_assets(&assets);
+    actual.set_scene(&scene);
+    let first = capture(&mut actual, &device, &queue);
+    assert!(actual
+        .scene
+        .mesh
+        .batches
+        .iter()
+        .all(|batch| batch.default_optics()));
+    for step in 0..5 {
+        let surface = &mut scene.objects[0].material.inline_surface;
+        surface.ior = match step {
+            0 => Some(1.8),
+            1 => Some(2.2),
+            _ => None,
+        };
+        surface.specular = (step == 2).then(|| xor_asset::SpecularParameters {
+            factor: 0.4,
+            ..Default::default()
+        });
+        scene.objects[0].material.inline_textures.specular = (step == 3).then(Default::default);
+        actual.set_scene(&scene);
+        if step == 0 {
+            actual.scene.test_fail_program_identity = true;
+            assert!(super::local_lighting_support::encode(&mut actual, &device, &queue).is_err());
+            assert!(
+                actual
+                    .scene
+                    .mesh
+                    .batches
+                    .iter()
+                    .all(|batch| batch.default_optics()),
+                "失败Full不能发布新的程序资格"
+            );
+        }
+        let image = capture(&mut actual, &device, &queue);
+        let mut reference = WgpuCanvasRenderer::with_config(
+            &device,
+            FORMAT,
+            1,
+            ProductionRendererConfig {
+                scene_optional_pipeline_limit: 0,
+                ..config
+            },
+        );
+        reference.set_assets(&assets);
+        reference.set_scene(&scene);
+        assert_eq!(
+            image,
+            capture(&mut reference, &device, &queue),
+            "step={step}"
+        );
+        assert_eq!(actual.scene.mesh.batches[0].default_optics(), step == 4);
+        if step == 1 {
+            assert_ne!(image, first, "扩展必须实际改变反射");
+        }
+        if step == 4 {
+            assert_eq!(image, first);
+            assert_eq!(
+                actual.diagnostics().scene_programs.frame_created_pipelines,
+                0
+            );
+        }
     }
 }

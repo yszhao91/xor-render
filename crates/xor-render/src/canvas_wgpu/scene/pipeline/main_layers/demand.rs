@@ -14,6 +14,8 @@ pub(in crate::canvas_wgpu) struct MainLayerDemand {
     contour_slots: u32,
     /// 基础无贴图消费者；不与Alpha、IOR或参数行值等同。
     pub(super) untextured: bool,
+    /// 无贴图需求中存在默认光学批次；完整逐样本不使用此进一步裁剪。
+    pub(super) untextured_default: bool,
 }
 impl Default for MainLayerDemand {
     fn default() -> Self {
@@ -25,6 +27,7 @@ impl Default for MainLayerDemand {
             visible_surface_mask: 0,
             contour_slots: 0,
             untextured: false,
+            untextured_default: false,
         }
     }
 }
@@ -51,6 +54,7 @@ impl MainLayerDemand {
         }
         let mut result = self;
         result.untextured = false; // 实际局部阴影由原32位照明族消费，不能预热未使用的0族。
+        result.untextured_default = false;
         result.contour_slots = 0; // LocalShadow材质族暂保原LineList，不误用基础PSO。
         for i in (0..32)
             .chain(64..96)
@@ -93,10 +97,12 @@ impl MainLayerDemand {
                 }
             }
             let k = super::key(&b.material_key, false);
-            value.untextured |= k == 0
+            let untextured = k == 0
                 && b.material_key.untextured_builtin()
                 && b.material.surface.alpha_mode != RenderAlphaMode::Blend
                 && !b.primitive.is_authored_line();
+            value.untextured |= untextured;
+            value.untextured_default |= untextured && b.default_optics();
             value.families[k] = true;
             value.blend[k] |= b.material.surface.alpha_mode == RenderAlphaMode::Blend;
             // 原Opaque/Coverage遍历同混合参数批，用无玻璃族逐row discard；GlassForward另消费带背景族。
@@ -137,6 +143,7 @@ impl MainLayerDemand {
             }
             value.sheen |= source.sheen;
             value.untextured |= offset == 0 && !probes && source.untextured;
+            value.untextured_default |= offset == 0 && !probes && source.untextured_default;
             value.direct_surface_mask |= source.direct_surface_mask;
             if view.profile != RenderCanvasProfile::Cad {
                 value.visible_surface_mask |= source.direct_surface_mask;

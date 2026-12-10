@@ -1,5 +1,5 @@
 //! 实际多层且内联Opaque/Mask来源的unlit变更须重装描述；交互标记由GPU即时强制base。
-use super::{CanvasMaterialBinding, CanvasSceneObject, InstanceRecord, mirrored_scale};
+use super::{mirrored_scale, CanvasMaterialBinding, CanvasSceneObject, InstanceRecord};
 
 impl InstanceRecord {
     pub(super) fn lod_eligibility_matches(&self, object: &CanvasSceneObject) -> bool {
@@ -35,6 +35,7 @@ impl InstanceRecord {
                     && self.material.inline_textures == object.material.inline_textures
                     && self.material.inline_surface.anisotropy.is_some() == object.material.inline_surface.anisotropy.is_some()
                     && self.material.inline_surface.sheen.is_some() == object.material.inline_surface.sheen.is_some()
+                    && self.material.inline_surface.declares_specular_extension() == object.material.inline_surface.declares_specular_extension()
                     && self.material.inline_surface.double_sided
                         == object.material.inline_surface.double_sided
                     && self.material.inline_surface.alpha_mode

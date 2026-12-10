@@ -80,6 +80,7 @@ impl SceneRenderer {
             );
             let surfaces = self.main_surface_for(
                 &batch.material_key,
+                batch.default_optics(),
                 view.profile,
                 routes.indirect(),
                 false,

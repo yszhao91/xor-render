@@ -3,6 +3,19 @@ use super::*;
 use crate::production::RenderAlphaMode;
 
 #[test]
+fn shared_binding_cannot_merge_distinct_optical_program_classes() {
+    let first = batch("shared", true);
+    let mut second = first.clone();
+    second.material.surface.ior = Some(1.5);
+    second.material_key = MaterialBindingKey::new(&second.material, true);
+    assert_eq!(first.material_key, second.material_key);
+    assert!(!super::super::key::compatible(&first, &second));
+    let mut third = second.clone();
+    third.material.surface.ior = Some(2.2);
+    assert!(super::super::key::compatible(&second, &third));
+}
+
+#[test]
 fn shared_binding_merges_different_geometry_and_storage_numeric_parameters() {
     let first = batch("same-texture", true);
     let mut second = first.clone();

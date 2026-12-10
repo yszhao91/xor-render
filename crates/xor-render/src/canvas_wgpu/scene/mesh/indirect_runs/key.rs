@@ -6,6 +6,7 @@ pub(super) fn compatible(left: &SceneBatch, right: &SceneBatch) -> bool {
         && left.wind_recipe == right.wind_recipe
         && left.draw_domain == right.draw_domain
         && left.material_key == right.material_key
+        && left.default_optics() == right.default_optics()
         && left.mirrored == right.mirrored
         && left.double_sided == right.double_sided
         && left.material.surface.alpha_mode == right.material.surface.alpha_mode

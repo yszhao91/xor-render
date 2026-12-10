@@ -34,6 +34,7 @@ impl SceneRenderer {
     pub(in crate::canvas_wgpu::scene) fn main_surface_for(
         &self,
         key: &MaterialBindingKey,
+        default_optics: bool,
         profile: RenderCanvasProfile,
         visible: bool,
         glass: bool,
@@ -62,11 +63,11 @@ impl SceneRenderer {
         } else if glass {
             self.pipelines.glass_surface(k & 3)
         } else {
-            if let Some(surface) = self
-                .pipelines
-                .untextured_surface(visible)
-                .filter(|_| k == 0 && key.untextured_builtin())
-            {
+            if let Some(surface) = self.pipelines.untextured_surface(visible).filter(|_| {
+                k == 0
+                    && (default_optics || !self.pipelines.specializes_default_optics())
+                    && key.untextured_builtin()
+            }) {
                 return surface;
             }
             self.pipelines

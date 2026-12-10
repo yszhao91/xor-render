@@ -110,12 +110,19 @@ impl SceneRenderer {
                             self.environment.mode(),
                         )
                 } else {
-                    self.main_surface_for(&batch.material_key, view.profile, false, true, raster)
-                        .get(
-                            batch.double_sided,
-                            self.skin_mirrored(draw.batch, batch.mirrored),
-                            self.environment.mode(),
-                        )
+                    self.main_surface_for(
+                        &batch.material_key,
+                        batch.default_optics(),
+                        view.profile,
+                        false,
+                        true,
+                        raster,
+                    )
+                    .get(
+                        batch.double_sided,
+                        self.skin_mirrored(draw.batch, batch.mirrored),
+                        self.environment.mode(),
+                    )
                 };
                 pass.set_pipeline(pipeline);
                 self.bind_main_material(

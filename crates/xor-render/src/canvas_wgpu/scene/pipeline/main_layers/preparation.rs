@@ -79,6 +79,7 @@ impl MainLayerStage {
                         .as_ref()
                         .expect("标准内建源已获准")
                         .to_string(),
+                    p.specializes_default_optics(),
                 )
             } else if k & 256 != 0 {
                 super::super::super::wind::shader::compose(source)

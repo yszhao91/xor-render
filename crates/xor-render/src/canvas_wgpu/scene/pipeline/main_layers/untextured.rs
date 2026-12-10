@@ -1,16 +1,22 @@
 //! 原Main族0的无贴图专门化；沿原预算、候选与最终身份发布，不创建另一缓存。
 use super::{MainLayerDemand, MainLayerStage};
-use crate::production::SpecularAaMode;
+use crate::production::{SceneMsaaMode, SpecularAaMode};
 
 impl super::super::ScenePipelines {
     pub(super) fn requests_untextured(&self, demand: MainLayerDemand) -> bool {
         demand.untextured
+            && (!self.specializes_default_optics() || demand.untextured_default)
             && self.main_layers[0].is_none()
             && matches!(
                 self.material_quality,
                 SpecularAaMode::Disabled | SpecularAaMode::Geometric
             )
             && self.builtin_source.is_some()
+    }
+
+    /// 同采样实测只支持像素频率收益；完整逐样本保留原光学Shader。
+    pub(in crate::canvas_wgpu::scene) fn specializes_default_optics(&self) -> bool {
+        self.scene_msaa != SceneMsaaMode::Msaa4xSampleShading
     }
 
     /// 布局与通用基础族一致，资源/参数行仍沿原material owner绑定。
@@ -39,14 +45,26 @@ impl MainLayerStage {
     }
 }
 
-/// 只替换已证明不存在的五个基础槽采样；保留Alpha/IOR/Debug/天气/环境/全部照明。
+/// 裁掉已证明不存在的基础采样；进一步默认光学裁剪由批次及固定采样模式共同准入。
 /// 从权威Shader正文派生，不复制BRDF、采样/光照模型或材质参数ABI。
-pub(super) fn compose(mut source: String) -> String {
+pub(super) fn compose(mut source: String, default_optics: bool) -> String {
     // 原覆盖终点会统一LF；Windows源码的CRLF不能改变同一Shader的资格与替换。
     source = source.replace("\r\n", "\n");
     let original = include_str!("../../shaders/tangent_space.wgsl").replace("\r\n", "\n");
     assert_eq!(source.matches(&original).count(), 1);
     source = source.replace(&original, include_str!("untextured_normal.wgsl"));
+    let optics = "return material_specular_samples(material,1.0,vec3<f32>(1.0));";
+    assert_eq!(
+        source.matches(optics).count(),
+        1,
+        "默认光学必须来自原内建入口"
+    );
+    if default_optics {
+        source = source.replace(
+            optics,
+            "return SpecularSurface(vec3<f32>(0.04),vec3<f32>(1.0),false);",
+        );
+    }
     let mut from = 0;
     while let Some(offset) = source[from..].find("textureSampleGrad(") {
         let start = from + offset;
