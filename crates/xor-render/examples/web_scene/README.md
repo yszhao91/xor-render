@@ -196,3 +196,15 @@ node scripts/oss_release/browser_check.mjs --serve --only renderer --port 8798 -
 拖动旋转、滚轮/双指缩放，Home复位。相机距离分别18m/65m，原远裁剪100m。实际作者目录与尺寸见参数收据；原生产诊断显示提交对象、网格上传、绘制工作和资源。作者实例数及CPU提交数都不是GPU裁剪后的可见数。复制JavaScript可在独立Canvas宿主运行，无模型下载或XSL依赖。原生同源入口为`cargo run -p xor-render --features wgpu-backend --example minimal_scene -- fresh.ppm --board instances-1024`，输出必须尚不存在。
 
 这两个案例用于共享资源与切换/重绘验证，不是ISM/HISM算法开关比较。HISM完整效率、大规模持续帧时、每实例custom data、植被风动/受光/LOD联动保持开放。
+
+## 连续渲染与帧率（2026-12-10）
+
+默认按浏览器rAF节奏持续渲染，性能栏提供FPS、平均/最大帧间隔、超过16.67/33.33ms的间隔数、宿主调用墙钟及统计原件。支持暂停/重置；后台暂停并在恢复时重置。初始HDR/IBL准备不计入稳定窗口，场景/参数/尺寸更改重新采样；相机交互提交也计入，避免漏算交互帧。当前窗口保留近期约2秒、最多512个间隔，实际样本数/窗口时长、物理分辨率和DPR随原件一起显示。
+
+FPS来自已成功完成宿主render调用的实际间隔，包含浏览器调度与宿主开销，受显示刷新率约束；不是GPU完成计时或显示器实际呈现统计。GPU时间戳及不可用/待回读状态保持原生产诊断语义，不用CPU墙钟推算GPU帧时。长帧不作离群剔除；暂停、隐藏、切换输入不跨窗口混记。
+
+连续帧直接消费已提交场景，不每帧重新select/configure或重建作者资产；每次最多一个在途Promise。用户应用/导航等当前帧释放WASM借用后执行，诊断DOM最多约4Hz刷新。报错停测并保留原错误，不通过空转或重试吞掉正常输入错误。
+
+低层宿主可以复用独立的performance.mjs:createFrameLoop：提供异步frame回调（实际提交成功返回true，忙时false）、report回调和onError；通过setRunning/reset/dispose管理会话。它只负责浏览器宿主遥测及生命周期，GPU、空间算法与数值Owner不迁到JS。若宿主还有交互提交，调用observeFrame记录该次调用墙钟，避免只数连续循环而漏掉其它实际帧。
+
+对照规范：[MDN rAF](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame)、[页面可见性](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API)、[WebGPU计时边界](https://webgpufundamentals.org/webgpu/lessons/webgpu-timing.html)。本地dev与公开Pages release须分别测量；短窗口不证明持续游戏场景性能达标。

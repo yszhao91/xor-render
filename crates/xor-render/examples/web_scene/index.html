@@ -26,6 +26,12 @@
 <section class="viewer" aria-label="真实渲染视口">
 <div class="example-intro"><h2 id="example-title">真实渲染示例</h2><p id="example-description"></p><p id="example-api" class="note"></p></div>
 <div class="stage"><canvas id="scene" tabindex="0" aria-describedby="navigation-help" width="960" height="540" aria-label="原场景渲染器的真实WebGPU输出">需要Canvas和WebGPU。</canvas><div class="caption"><span id="scene-description">等待真实场景…</span> · Poly Haven Studio Small 09 · ACES · <span id="viewport-quality">等待物理像素与场景采样配置…</span></div></div>
+<section id="performance-panel" aria-label="持续渲染性能" data-state="paused">
+<div class="actions"><button id="performance-toggle" type="button" aria-pressed="false">开始连续渲染</button><button id="performance-reset" type="button">重置统计</button><span id="performance-state">已暂停</span></div>
+<dl class="metrics"><div><dt>渲染提交 FPS</dt><dd id="frame-fps">—</dd></div><div><dt>平均帧间隔</dt><dd id="frame-ms">—</dd></div><div><dt>最大帧间隔</dt><dd id="frame-max">—</dd></div><div><dt>宿主提交墙钟</dt><dd id="frame-host">—</dd></div><div><dt>超过16.67 / 33.33ms</dt><dd id="frame-slow">—</dd></div></dl>
+<p class="note">按浏览器rAF节奏持续提交，近期约2秒窗口（最多512个间隔）；受刷新率、浏览器和宿主开销影响。提交不等于GPU完成或显示器呈现，宿主墙钟不是GPU耗时。后台自动暂停，恢复/场景或尺寸变化重新采样。GPU计时及可用性见原生产诊断。</p>
+<details><summary>帧率原始统计</summary><pre id="performance-receipt"></pre></details>
+</section>
 <p id="navigation-help" class="note">拖动旋转 · 滚轮缩放 · 双击复位；触控单指旋转、双指缩放。聚焦画布后可用方向键、＋/－和Home。</p>
 <section id="material-panel" hidden><h2>材质测试场</h2><p id="material-scale" class="note"></p><p id="material-note" class="note"></p><label id="comparison-toggle"><input id="comparison-enabled" type="checkbox" checked> 启用被比较特性（关闭可与基准对照）</label><div id="material-values" class="material-values"></div><details><summary>实际材质参数与来源</summary><pre id="material-receipt"></pre></details></section>
 <p id="status" role="status" aria-live="polite" data-state="busy">正在初始化真实渲染器…</p>

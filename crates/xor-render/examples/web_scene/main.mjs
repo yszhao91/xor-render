@@ -1,3 +1,4 @@
+import {attachPerformance} from './performance.mjs';
 import {attachNavigation} from './navigation.mjs';
 import {isInstances,isBoard,knownScene,boardCamera,showMaterialPanel} from './material_panel.mjs';
 import { fields, valuesFrom, callSnippet, qualityPreset } from './controls.mjs';
@@ -15,7 +16,12 @@ const preset = byId('scene-preset');
 const initialQuery = new URLSearchParams(location.search);
 let aa = initialQuery.get('aa') ?? 'sampled-fxaa', example, catalogueReady = false;
 let renderer, binding, studio = false, busy = false, attempts = 0, submitted = 0, frames = 0;
-let modelReport;
+let modelReport, continuousFrame;
+let lastContinuousDiagnostics=0;
+const performanceSession=attachPerformance({frame:()=>draw('continuous'),onError:error=>{
+  console.error('Xor continuous render',error);canvas.dataset.result='failed';
+  status.dataset.state='error';status.textContent=String(error);
+}});
 let pendingViewport = false, pendingNavigation = false, committed;
 
 function output(field) {
@@ -68,6 +74,19 @@ function panels() {
   for (const group of document.querySelectorAll('[data-material="lab"]')) group.hidden = preset.value !== 'lab';
 }
 async function draw(operation = 'parameters') {
+  if(operation==='continuous'){
+    if(busy||continuousFrame||!renderer||!committed||status.dataset.state==='error')return false;
+    continuousFrame=(async()=>{
+      await renderer.render(canvas.width,canvas.height);frames++;
+      if(performance.now()-lastContinuousDiagnostics>=250){
+        showDiagnostics(renderer,frames);lastContinuousDiagnostics=performance.now();
+      }
+    })();
+    try{await continuousFrame;return true;}finally{continuousFrame=undefined;}
+  }
+  // 用户操作等当前帧释放WASM借用，不丢应用/切场景请求，也不重入同一Renderer。
+  if(continuousFrame){try{await continuousFrame;}catch{return;}}
+  if(!['navigation'].includes(operation))performanceSession.reset();
   if (operation === 'navigation' && busy) {pendingNavigation = true; return;}
   if (operation === 'viewport' && busy) {pendingViewport = true; return;}
   // 单一任务持有 WASM &mut scene；异步结束后才恢复控件，不重入Renderer。
@@ -116,7 +135,14 @@ async function draw(operation = 'parameters') {
     syncViewport(canvas, renderer.max_texture_dimension_2d());
     const start = performance.now();
     // HDR卷积可以跨实际帧完成。逻辑操作数与实际GPU提交帧数分别显示。
-    const render = () => renderReady(renderer, canvas, data => showDiagnostics(renderer, ++frames, data));
+    const render = () => {
+      let started=performance.now();
+      return renderReady(renderer, canvas, data => {
+        showDiagnostics(renderer, ++frames, data);
+        if(data.studio_ready)performanceSession.observeFrame(performance.now()-started);
+        started=performance.now();
+      });
+    };
     if (operation === 'pso' && preset.value !== 'lab') throw new Error('PSO表面程序实验需要lab场景');
     const diagnostics = operation === 'pso'
       ? await runPsoExperiment(renderer, values, mode, activeSource(), render) : await render();
@@ -142,6 +168,7 @@ async function draw(operation = 'parameters') {
     if (operation === 'viewport') status.textContent += ' 仅更新视口；未应用的面板编辑仍需点击应用。';
     if (operation === 'navigation') status.textContent += ' 仅更新相机；未应用的面板编辑仍需点击应用。';
   } catch (error) {
+    if (!sourceRejected) performanceSession.pause();
     if (!sourceRejected) console.error('Xor WebGPU demo', error);
     if (!sourceRejected) canvas.dataset.result = 'failed';
     status.dataset.state = sourceRejected ? 'rejected' : 'error';
@@ -181,6 +208,8 @@ const releaseNavigation=attachNavigation(canvas,{
 });
 window.addEventListener('pagehide',event=>{if(!event.persisted)releaseNavigation();});
 await draw();
+performanceSession.start();
+window.addEventListener('pagehide',event=>{if(!event.persisted)performanceSession.dispose();});
 observeViewport(canvas, () => {
   if (busy) {pendingViewport = true; return;}
   if (renderer && syncViewport(canvas, renderer.max_texture_dimension_2d())) void draw('viewport');

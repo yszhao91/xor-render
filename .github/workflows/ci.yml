@@ -18,6 +18,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libfontconfig1-dev libwayland-dev libxkbcommon-dev fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Browser frame loop and viewport contracts
+        run: |
+          node --test crates/xor-render/examples/web_scene/performance.test.mjs crates/xor-render/examples/web_scene/viewport.test.mjs
       - name: Resolve each independent workspace once
         run: |
           cargo generate-lockfile

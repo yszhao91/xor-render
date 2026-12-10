@@ -242,7 +242,7 @@
       "group": "instances",
       "title": "64个共享网格实例",
       "scene": "instances-64",
-      "description": "64个1m方块、1.5m中心间距；一份网格和材质，独立对象身份。观察原生产诊断，不代表HISM规模或效率已验收。",
+      "description": "64个1m方块、1.5m中心间距；一份网格和材质，独立对象身份。观察原生产诊断，不代表HISM规模或效率已验收。 默认连续渲染，显示实测FPS、平均/最大帧间隔和长帧数，可暂停与重置统计。",
       "api": "RenderMeshAsset → CanvasSceneObject → 原实例表 / GPU绘制",
       "parameters": {
         "yaw": 35,
@@ -255,7 +255,7 @@
       "group": "instances",
       "title": "1024个共享网格实例",
       "scene": "instances-1024",
-      "description": "1024个1m方块、1.5m中心间距；一份网格和材质，独立对象身份。观察原生产诊断，不代表HISM规模或效率已验收。",
+      "description": "1024个1m方块、1.5m中心间距；一份网格和材质，独立对象身份。观察原生产诊断，不代表HISM规模或效率已验收。 默认连续渲染，显示实测FPS、平均/最大帧间隔和长帧数，可暂停与重置统计。",
       "api": "RenderMeshAsset → CanvasSceneObject → 原实例表 / GPU绘制",
       "parameters": {
         "yaw": 35,

@@ -1,7 +1,7 @@
 {
   "source_state": "committed",
-  "source_commit": "b0713fba65291d383f3236e5fa14e566fe6855de",
-  "base_commit": "b0713fba65291d383f3236e5fa14e566fe6855de",
+  "source_commit": "f0dd9d82197f08878e5fd280e6eaacdb2b4fc3c9",
+  "base_commit": "f0dd9d82197f08878e5fd280e6eaacdb2b4fc3c9",
   "recipe": {
     "inputs": [
       {
@@ -137,7 +137,7 @@
       {
         "path": "scripts/oss_release/ci.py",
         "kind": "generator",
-        "sha256": "9d723934e59706b10b245e2104cb2c54cdad89c757fd1d4d0c27a67b80fa3f9d"
+        "sha256": "4e5db7b55c816e471bb957c35fe946f3a27ac549982543b5186c7b5d510168f7"
       },
       {
         "path": "scripts/oss_release/committed_snapshot.py",
@@ -288,7 +288,7 @@
       },
       "distribution": "git"
     },
-    "sha256": "1ea378a933da34d5e8b8be05eee4bc7c978c1a4f1a2a5a4231afd05b6a4a492c"
+    "sha256": "e1423d51e96a220f7964a9cec4d697197b07683f44fce294f3d107dcdd4e9338"
   },
   "repository": "xor-render",
   "mode": "release",
@@ -306,7 +306,7 @@
     "xor-terrain-streaming",
     "xor-xsl"
   ],
-  "files": 5258,
+  "files": 5260,
   "resources": [
     {
       "source": "crates/xor-asset/build.rs",
@@ -12525,8 +12525,8 @@
     {
       "source": "crates/xor-render/examples/web_scene/catalog.json",
       "path": "crates/xor-render/examples/web_scene/catalog.json",
-      "source_sha256": "95c4fe68d6ed449d383332fcb8733b7122ed7d574004a5ea689045b1f0ae9621",
-      "sha256": "95c4fe68d6ed449d383332fcb8733b7122ed7d574004a5ea689045b1f0ae9621",
+      "source_sha256": "966f34941ee78c83672e9d7a39fa81ba20376c5cb85e28090202a26ef12bc9e7",
+      "sha256": "966f34941ee78c83672e9d7a39fa81ba20376c5cb85e28090202a26ef12bc9e7",
       "transformed": false
     },
     {
@@ -12553,8 +12553,8 @@
     {
       "source": "crates/xor-render/examples/web_scene/index.html",
       "path": "crates/xor-render/examples/web_scene/index.html",
-      "source_sha256": "2bd4b857331753fbbd04ccfaa4a1a16340c403d624b838ac693d5eb2abf15646",
-      "sha256": "2bd4b857331753fbbd04ccfaa4a1a16340c403d624b838ac693d5eb2abf15646",
+      "source_sha256": "dfd6294807865876c7fda502b315568636bffa017ce3c6ec33e7906290599f40",
+      "sha256": "dfd6294807865876c7fda502b315568636bffa017ce3c6ec33e7906290599f40",
       "transformed": false
     },
     {
@@ -12567,8 +12567,8 @@
     {
       "source": "crates/xor-render/examples/web_scene/main.mjs",
       "path": "crates/xor-render/examples/web_scene/main.mjs",
-      "source_sha256": "8d48f64d82ea17f894df0ab41076454649bc1399361138d63eaba560415fca35",
-      "sha256": "8d48f64d82ea17f894df0ab41076454649bc1399361138d63eaba560415fca35",
+      "source_sha256": "981b3b4c0230e56460ce97fd9c29634374e0b95f48d0a016b41a71fae522305a",
+      "sha256": "981b3b4c0230e56460ce97fd9c29634374e0b95f48d0a016b41a71fae522305a",
       "transformed": false
     },
     {
@@ -12621,6 +12621,20 @@
       "transformed": false
     },
     {
+      "source": "crates/xor-render/examples/web_scene/performance.mjs",
+      "path": "crates/xor-render/examples/web_scene/performance.mjs",
+      "source_sha256": "7e8039c3c8f979599657919f5dbfd4f2a1bafdb5bd28ca03d1674fdb5ee30c1f",
+      "sha256": "7e8039c3c8f979599657919f5dbfd4f2a1bafdb5bd28ca03d1674fdb5ee30c1f",
+      "transformed": false
+    },
+    {
+      "source": "crates/xor-render/examples/web_scene/performance.test.mjs",
+      "path": "crates/xor-render/examples/web_scene/performance.test.mjs",
+      "source_sha256": "97cc4f7700791e7cc1eb2466d5cdbd77fcbe7059aa3bb9b4f18a4c6bb99180f1",
+      "sha256": "97cc4f7700791e7cc1eb2466d5cdbd77fcbe7059aa3bb9b4f18a4c6bb99180f1",
+      "transformed": false
+    },
+    {
       "source": "crates/xor-render/examples/web_scene/prepare_model_assets.py",
       "path": "crates/xor-render/examples/web_scene/prepare_model_assets.py",
       "source_sha256": "e6e0dffbff5886c72951d9465b0ee07d1d5e51144d8c05c83b9a0f17b62a61d9",
@@ -12644,8 +12658,8 @@
     {
       "source": "crates/xor-render/examples/web_scene/README.md",
       "path": "crates/xor-render/examples/web_scene/README.md",
-      "source_sha256": "c4d0d285f30342378d8accf7e77c3a07e219ea97035f4b9a9a9465106e5943ce",
-      "sha256": "c4d0d285f30342378d8accf7e77c3a07e219ea97035f4b9a9a9465106e5943ce",
+      "source_sha256": "5ab313ff94b12bfa8f2b7236e00217e84fd1149d3c661a78879a9af7ee4c76a0",
+      "sha256": "5ab313ff94b12bfa8f2b7236e00217e84fd1149d3c661a78879a9af7ee4c76a0",
       "transformed": false
     },
     {
@@ -44017,7 +44031,7 @@
     {
       "source": null,
       "path": ".github/workflows/ci.yml",
-      "sha256": "d12216a531b8a7917fad4979168bab43a25d65ce6d2deb6e15e2749aa12de028",
+      "sha256": "0290e50db7235c81c91a1f7e29f6e6e0b585001264dd6a886ef1b449adc0394b",
       "transformed": true
     },
     {
