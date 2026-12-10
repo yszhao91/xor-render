@@ -36,7 +36,7 @@ export function valuesFrom(read) {
 
 export function callSnippet(values, style, xsl, preset = 'lab', helpers = [false, false], aa = 'sampled-fxaa', comparison = true) {
   const quality = qualityPreset(aa);
-  const board = preset.startsWith('material-'), needsModel = preset === 'model' || preset === 'material-normal';
+  const board = preset.startsWith('material-') || preset.startsWith('instances-'), needsModel = preset === 'model' || preset === 'material-normal';
   const modelImport = needsModel ? "import { loadPreparedModel } from './model_asset.mjs';\n" : '';
   const source = needsModel ? 'await loadPreparedModel(scene); // 校验/传输解压后交原模型Owner，保作者材质'
     : board ? '// 材质测试场直接消费原材质/BSDF，无XSL覆盖。' : `scene.apply_xsl(${JSON.stringify(xsl)}); // 此次成功提交的源码，非未应用的编辑文本`;

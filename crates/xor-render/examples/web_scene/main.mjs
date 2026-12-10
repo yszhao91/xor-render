@@ -1,5 +1,5 @@
 import {attachNavigation} from './navigation.mjs';
-import {isBoard,knownScene,boardCamera,showMaterialPanel} from './material_panel.mjs';
+import {isInstances,isBoard,knownScene,boardCamera,showMaterialPanel} from './material_panel.mjs';
 import { fields, valuesFrom, callSnippet, qualityPreset } from './controls.mjs';
 import { initializeStudio, loadSourcePreset, applySource, activeSource, showDiagnostics } from './studio.mjs';
 import { loadPreparedModel, showModelReport } from './model_asset.mjs';
@@ -54,7 +54,7 @@ function setBusy(value) {
   form.setAttribute('aria-busy', String(value));
 }
 function defaults() {
-  const camera = preset.value === 'model' ? {yaw:35,pitch:15,distance:3.8} : isBoard(preset.value) ? boardCamera(preset.value) : {};
+  const camera = preset.value === 'model' ? {yaw:35,pitch:15,distance:3.8} : isInstances(preset.value) ? {yaw:35,pitch:40,distance:preset.value==='instances-64'?18:65} : isBoard(preset.value) ? boardCamera(preset.value) : {};
   for (const field of fields) { byId(field.id).value = example?.parameters?.[field.id] ?? camera[field.id] ?? field.value; output(field); }
   byId('comparison-enabled').checked = true;
   style.value = example?.style ?? 'shaded';
@@ -64,7 +64,7 @@ function defaults() {
 function panels() {
   const model = preset.value === 'model';
   byId('model-panel').hidden = !model; byId('xsl-panel').hidden = preset.value !== 'lab';
-  byId('material-panel').hidden = !isBoard(preset.value);
+  byId('material-panel').hidden = !isBoard(preset.value)&&!isInstances(preset.value);
   for (const group of document.querySelectorAll('[data-material="lab"]')) group.hidden = preset.value !== 'lab';
 }
 async function draw(operation = 'parameters') {
@@ -125,10 +125,10 @@ async function draw(operation = 'parameters') {
     byId('call-code').textContent = callSnippet(values, mode, activeSource(), preset.value, helpers, aa, byId('comparison-enabled').checked);
     byId('scene-description').textContent = preset.value === 'model'
       ? `ToyCar · 原GLB材质/纹理 · ${modelReport.receipt.model.triangles.toLocaleString('zh-CN')}三角`
-      : isBoard(preset.value) ? byId('example-title').textContent : 'XSL · 程序立方体与球体';
+      : isInstances(preset.value) ? '共享网格 · 64 / 1024实例' : isBoard(preset.value) ? byId('example-title').textContent : 'XSL · 程序立方体与球体';
     byId('pipeline-trace').textContent = preset.value === 'model'
       ? '原ModelImporter离线载荷 → 原资产/作者材质 → 按需PSO → HDR / IBL → GPU呈现'
-      : isBoard(preset.value) ? '同尺度对照网格 → 原材质/纹理 → 原BSDF / PSO → HDR / IBL → GPU呈现' : 'Python XSL → Naga / IR → 材质资产 → 按需PSO → HDR / IBL → GPU呈现';
+      : isInstances(preset.value) ? '唯一网格 / 共享材质 → 原实例表 / 可见性 → 原绘制 / HDR / IBL → GPU呈现' : isBoard(preset.value) ? '同尺度对照网格 → 原材质/纹理 → 原BSDF / PSO → HDR / IBL → GPU呈现' : 'Python XSL → Naga / IR → 材质资产 → 按需PSO → HDR / IBL → GPU呈现';
     canvas.dataset.scene = preset.value;
     byId('camera-center-description').textContent = preset.value === 'model' ? '相机看向[0,0,0] m。' : isBoard(preset.value) ? `相机看向测试场中心[0,${preset.value==='material-matrix'?4.175:2.25},0] m。` : '相机看向[0,0.5,0] m。';
     const query = new URLSearchParams(location.search); query.set('scene', preset.value);
@@ -176,7 +176,7 @@ const releaseNavigation=attachNavigation(canvas,{
   limits:Object.fromEntries(fields.slice(0,3).map(f=>[f.id,{min:f.min,max:f.max}])),
   read:()=>Object.fromEntries(['yaw','pitch','distance'].map(id=>[id,Number(byId(id).value)])),
   write:values=>{for(const id of ['yaw','pitch','distance']){byId(id).value=values[id];output(fields.find(f=>f.id===id));}},
-  reset:()=>preset.value==='model'?{yaw:35,pitch:15,distance:3.8}:isBoard(preset.value)?boardCamera(preset.value):Object.fromEntries(fields.slice(0,3).map(f=>[f.id,f.value])),
+  reset:()=>preset.value==='model'?{yaw:35,pitch:15,distance:3.8}:isInstances(preset.value)?{yaw:35,pitch:40,distance:preset.value==='instances-64'?18:65}:isBoard(preset.value)?boardCamera(preset.value):Object.fromEntries(fields.slice(0,3).map(f=>[f.id,f.value])),
   render:()=>void draw('navigation'),
 });
 window.addEventListener('pagehide',event=>{if(!event.persisted)releaseNavigation();});

@@ -24,7 +24,12 @@ pub(super) async fn run(
     .await?;
     if studio {
         let camera = if let Some(board) = board {
-            [0., 8., if board == "material-matrix" { 13. } else { 9. }]
+            match board {
+                "instances-64" => [35., 40., 18.],
+                "instances-1024" => [35., 40., 65.],
+                "material-matrix" => [0., 8., 13.],
+                _ => [0., 8., 9.],
+            }
         } else if model.is_some() {
             [35.0, 15.0, 3.8]
         } else {

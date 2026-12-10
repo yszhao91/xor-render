@@ -1,5 +1,7 @@
 //! 演示作者输入：复用XSL编译、HDR导入与原生产资产；不拥有第二套Shader/PSO缓存。
 use std::sync::Arc;
+#[path = "instances.rs"]
+mod instances;
 #[path = "material_board.rs"]
 mod material_board;
 #[path = "model.rs"]
@@ -9,6 +11,7 @@ enum Selection {
     #[default]
     Lab,
     Model,
+    Instances(usize),
     Board(material_board::Board),
 }
 use xor_render::{
@@ -59,6 +62,9 @@ impl StudioInputs {
         self.selection = match scene {
             "lab" => Selection::Lab,
             "model" if self.model.is_some() => Selection::Model,
+            name if instances::side(name).is_some() => {
+                Selection::Instances(instances::side(name).expect("已核场景"))
+            }
             "model" => return Err("须先加载真实模型payload".into()),
             name => Selection::Board(material_board::Board::parse(name).ok_or("未知展示场景")?),
         };
@@ -80,7 +86,7 @@ impl StudioInputs {
         match self.selection {
             Selection::Model => -0.5,
             Selection::Board(board) => board.center_y() - 0.5,
-            Selection::Lab => 0.,
+            Selection::Lab | Selection::Instances(_) => 0.,
         }
     }
     #[cfg(target_arch = "wasm32")]
@@ -91,6 +97,10 @@ impl StudioInputs {
                 "center_m":[0.,board.center_y(),0.],"materials":self.assets.materials.iter().map(|m|serde_json::json!({"key":m.key,"label":m.label,"surface":m.surface,"textures":m.textures})).collect::<Vec<_>>(),
                 "normal_source":(board==material_board::Board::Normal).then_some("Khronos ToyCar / 原法线槽、原mip与采样合同"),
                 "shared_meshes":self.assets.meshes.len()})
+        } else if let Selection::Instances(side) = self.selection {
+            serde_json::json!({"instances":side * side,"unique_meshes":self.assets.meshes.len(),
+                "materials":self.assets.materials.len(),"cube_edge_m":1.,"spacing_m":1.5,
+                "width_m":(side-1) as f32 * 1.5 + 1.,"scope":"作者目录计数；GPU结果见生产诊断，不代表HISM效率验收"})
         } else {
             serde_json::Value::Null
         }
@@ -154,6 +164,9 @@ impl StudioInputs {
     /// 参数改变只更新材质输入；程序Arc不变时不人为制造新Shader产物。
     pub fn bind(&mut self, scene: &mut CanvasSceneSnapshot) -> Result<(), String> {
         scene.environment = self.environment.clone();
+        if let Selection::Instances(side) = self.selection {
+            return instances::bind(side, scene, &mut self.assets);
+        }
         if let Selection::Board(board) = self.selection {
             return board.bind(
                 self.comparison_disabled,

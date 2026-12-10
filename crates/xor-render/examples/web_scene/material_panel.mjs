@@ -1,13 +1,22 @@
 // 材质测试场的标尺/实际作者输入投影，不实现着色或材料求值。
+export const isInstances = scene => ['instances-64','instances-1024'].includes(scene);
 export const isBoard = scene => scene.startsWith('material-');
-export const knownScene = scene => ['model','lab','material-matrix','material-normal','material-coat','material-transmission'].includes(scene);
+export const knownScene = scene => isInstances(scene) || ['model','lab','material-matrix','material-normal','material-coat','material-transmission'].includes(scene);
 export function boardCamera(scene) {
   return {yaw:0,pitch:8,distance:scene==='material-matrix'?13:9};
 }
 export function showMaterialPanel(renderer,scene) {
-  const panel=document.getElementById('material-panel');panel.hidden=!isBoard(scene);
+  const panel=document.getElementById('material-panel');panel.hidden=!isBoard(scene)&&!isInstances(scene);
   if(panel.hidden)return;
   const data=JSON.parse(renderer.material_report());
+  if(isInstances(scene)){
+    document.getElementById('comparison-toggle').hidden=true;
+    document.getElementById('material-scale').textContent=data.instances+'个1m方块，中心间距'+data.spacing_m+'m，占地'+data.width_m+' × '+data.width_m+'m。';
+    document.getElementById('material-note').textContent='同一网格、同一PBR材质、独立对象身份；拖动或缩放观察。这里是作者数据，实际GPU绘制见生产诊断；HISM收益仍需另验。';
+    document.getElementById('material-values').replaceChildren();
+    document.getElementById('material-receipt').textContent=JSON.stringify(data,null,2);
+    return;
+  }
   document.getElementById('comparison-toggle').hidden=scene==='material-matrix';
   document.getElementById('material-scale').textContent=scene==='material-matrix'
     ? '36个球：半径0.5m，中心间距1.35m。横向粗糙度0→1，纵向金属度0→1（从上至下）。'

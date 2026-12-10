@@ -6,11 +6,12 @@
 
 ## 按能力浏览
 
-左侧目录由`catalog.json`组织，7组19个独立URL；各例复用同一真实WASM/Renderer，带输入、用途、API和验收边界。`?example=pso-reuse`直接打开PSO实验。
+左侧目录由`catalog.json`组织，8组21个独立URL；各例复用同一真实WASM/Renderer，带输入、用途、API和验收边界。`?example=pso-reuse`直接打开PSO实验。
 
 | 分组 | 可执行案例 |
 | --- | --- |
 | 相机参数 | 轨道方位、俯仰、米制距离 |
+| 实例化与可见性 | 64 / 1024个共享网格方块 |
 | 几何与辅助 | 基础体、真实三角线框、网格/XYZ轴 |
 | 材质与模型 | ToyCar作者材质、金属度/粗糙度 |
 | 灯光与环境 | HDR间接光、太阳照度/方向 |
@@ -187,3 +188,11 @@ node scripts/oss_release/browser_check.mjs --serve --only renderer --port 8798 -
 公开入口为[yszhao91.github.io/xor-render/](https://yszhao91.github.io/xor-render/)，演示位于`demos/`。2026-12-04已完成旧有限场景的部署与浏览器验证；本轮HDR/XSL/PSO升级须另查对应提交的制品和运行回执。独立仓库先生成真实`pkg`，执行`cargo doc --no-deps -p xor-render --features wgpu-backend`，再用`python scripts/build_site.py --output _site`组装。组装不运行Cargo，要求真实Rustdoc，输出目录必须尚不存在。
 
 默认分支`.github/workflows/pages.yml`成功后部署，PR只构建；Pages Source使用GitHub Actions。构建、上传和浏览器实际显示分别核验；历史公开部署不能证明本轮新材质已在WebGPU通过，更不能推定全库能力完成。
+
+## 共享网格实例化（2026-12-10）
+
+`?example=instances-64`和`?example=instances-1024`进入8×8与32×32方块场景。每个方块边长1m、中心间距1.5m，实际占地11.5×11.5m或47.5×47.5m。只有一个24顶点/36索引网格和一份PBR材质，各对象保留自己的身份与变换。通过原实例表、可见性与绘制路径执行；示例不拥有第二套批处理、裁剪或空间树。
+
+拖动旋转、滚轮/双指缩放，Home复位。相机距离分别18m/65m，原远裁剪100m。实际作者目录与尺寸见参数收据；原生产诊断显示提交对象、网格上传、绘制工作和资源。作者实例数及CPU提交数都不是GPU裁剪后的可见数。复制JavaScript可在独立Canvas宿主运行，无模型下载或XSL依赖。原生同源入口为`cargo run -p xor-render --features wgpu-backend --example minimal_scene -- fresh.ppm --board instances-1024`，输出必须尚不存在。
+
+这两个案例用于共享资源与切换/重绘验证，不是ISM/HISM算法开关比较。HISM完整效率、大规模持续帧时、每实例custom data、植被风动/受光/LOD联动保持开放。
