@@ -1,7 +1,7 @@
 {
   "source_state": "committed",
-  "source_commit": "e369440539b50651c8fa246d138b0c8b90b2062d",
-  "base_commit": "e369440539b50651c8fa246d138b0c8b90b2062d",
+  "source_commit": "5f0b2dff8e091d980907c330e44a7b5b6259ee62",
+  "base_commit": "5f0b2dff8e091d980907c330e44a7b5b6259ee62",
   "recipe": {
     "inputs": [
       {
@@ -72,7 +72,7 @@
       {
         "path": "rcmg/crates/rcmg-curve/Cargo.toml",
         "kind": "manifest",
-        "sha256": "604623a7d7d189d4092a6d095d74cf71465b6db090b22af10acb71eb35222eeb"
+        "sha256": "d740c4ee6ce98d830a8e3b351698ce9e66d83e09e922c9d1efe0d089e05ab647"
       },
       {
         "path": "rcmg/crates/rcmg-game/Cargo.toml",
@@ -288,7 +288,7 @@
       },
       "distribution": "git"
     },
-    "sha256": "e1423d51e96a220f7964a9cec4d697197b07683f44fce294f3d107dcdd4e9338"
+    "sha256": "21db47411b69d40aa04d5d09c24eea021c977b0570c542c33bb126cf43bcad48"
   },
   "repository": "xor-render",
   "mode": "release",
@@ -12547,8 +12547,8 @@
     {
       "source": "crates/xor-render/examples/web_scene/browser.rs",
       "path": "crates/xor-render/examples/web_scene/browser.rs",
-      "source_sha256": "34378d30ebb253cd7e090ba95fcc615aac844a2f8965a2ed882883b9d6999549",
-      "sha256": "34378d30ebb253cd7e090ba95fcc615aac844a2f8965a2ed882883b9d6999549",
+      "source_sha256": "bb129009e053f25f84a18f3edea73496164229f759916859f01fde79a9261d4c",
+      "sha256": "bb129009e053f25f84a18f3edea73496164229f759916859f01fde79a9261d4c",
       "transformed": false
     },
     {
@@ -12666,8 +12666,8 @@
     {
       "source": "crates/xor-render/examples/web_scene/performance.test.mjs",
       "path": "crates/xor-render/examples/web_scene/performance.test.mjs",
-      "source_sha256": "97cc4f7700791e7cc1eb2466d5cdbd77fcbe7059aa3bb9b4f18a4c6bb99180f1",
-      "sha256": "97cc4f7700791e7cc1eb2466d5cdbd77fcbe7059aa3bb9b4f18a4c6bb99180f1",
+      "source_sha256": "94f2521af7b981d14b31aa85975357f4d08b0931b60fd569a26f238319b40ba6",
+      "sha256": "94f2521af7b981d14b31aa85975357f4d08b0931b60fd569a26f238319b40ba6",
       "transformed": false
     },
     {
@@ -12694,8 +12694,8 @@
     {
       "source": "crates/xor-render/examples/web_scene/README.md",
       "path": "crates/xor-render/examples/web_scene/README.md",
-      "source_sha256": "33d76877284d115ac766dd2425d90a52f28f3a5c366e5b3497d6da4dcc350a41",
-      "sha256": "33d76877284d115ac766dd2425d90a52f28f3a5c366e5b3497d6da4dcc350a41",
+      "source_sha256": "5b4419bab17453b632f6ed978845fce1e10a698f73f1e45afc9b606c37df8525",
+      "sha256": "5b4419bab17453b632f6ed978845fce1e10a698f73f1e45afc9b606c37df8525",
       "transformed": false
     },
     {
@@ -28738,8 +28738,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/shaders/local_light_brdf.wgsl",
       "path": "crates/xor-render/src/canvas_wgpu/scene/shaders/local_light_brdf.wgsl",
-      "source_sha256": "da6271ead245d0bfa6969cfdbdfaecc265d22ddf53b55d86ddbf7a74ed815bc6",
-      "sha256": "da6271ead245d0bfa6969cfdbdfaecc265d22ddf53b55d86ddbf7a74ed815bc6",
+      "source_sha256": "08d69b26943cc3ca4d9fcc45ad9c0c50ca64b66034b28b003e95e46959d99c94",
+      "sha256": "08d69b26943cc3ca4d9fcc45ad9c0c50ca64b66034b28b003e95e46959d99c94",
       "transformed": false
     },
     {
@@ -28948,8 +28948,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/shaders/scene_surface.wgsl",
       "path": "crates/xor-render/src/canvas_wgpu/scene/shaders/scene_surface.wgsl",
-      "source_sha256": "059be20b89d9f25e57325c7300e057f622d6954fff4761e7c23878ce9d70f930",
-      "sha256": "059be20b89d9f25e57325c7300e057f622d6954fff4761e7c23878ce9d70f930",
+      "source_sha256": "e7cdd21a38bcbe3799f3df571a963a5d4f4680f66b3c7f0447e0720be9bce0b2",
+      "sha256": "e7cdd21a38bcbe3799f3df571a963a5d4f4680f66b3c7f0447e0720be9bce0b2",
       "transformed": false
     },
     {

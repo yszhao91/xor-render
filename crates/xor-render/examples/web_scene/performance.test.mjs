@@ -48,3 +48,8 @@ test('正常忙帧不计为成功提交；真实渲染错误停止调度并保�
   fail=true;await f.step(1010);assert.equal(f.errors[0].message,'device failure');
   assert.equal(f.queue.size,0);assert.equal(f.reports.at(-1).state,'error');
 });
+
+test('低于45FPS也能在时间窗口内得到有效统计',()=>{
+  const window=new FrameWindow();for(let i=0;i<=20;i++)window.frame(i*100,1);
+  const r=window.snapshot();assert.equal(r.fps,10);assert.equal(r.samples,20);assert.equal(r.window_ms,2000);
+});

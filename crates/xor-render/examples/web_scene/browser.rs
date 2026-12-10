@@ -162,9 +162,17 @@ impl BrowserScene {
     pub fn capabilities(&self) -> String {
         let device = self.demo.context.device();
         let limits = device.limits();
+        let adapter = self.demo.context.adapter().get_info();
         format!(
-            "后端: {:?}\n颜色附件: {:?}\n已启用设备特性: {:?}\n最大二维纹理: {} px\n每阶段采样纹理: {}\n每阶段采样器: {}\n线框: 原 renderer 兼容性边线，不要求 POLYGON_MODE_LINE\n场景单位: 米；方向光: lx（原 renderer 以 10 000 lx 归一化直接光）",
-            self.demo.context.adapter().get_info().backend,
+            "实际适配器: {} / vendor 0x{:04x} / {:?}\n后端: {:?}\n颜色附件: {:?}\n已启用设备特性: {:?}\n最大二维纹理: {} px\n每阶段采样纹理: {}\n每阶段采样器: {}\n线框: 原 renderer 兼容性边线，不要求 POLYGON_MODE_LINE\n场景单位: 米；方向光: lx（原 renderer 以 10 000 lx 归一化直接光）",
+            if adapter.name.is_empty() {
+                "浏览器未提供型号"
+            } else {
+                &adapter.name
+            },
+            adapter.vendor,
+            adapter.device_type,
+            adapter.backend,
             self.render_format,
             device.features(),
             limits.max_texture_dimension_2d,

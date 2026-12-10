@@ -54,7 +54,8 @@ fn fs_scene(input: SceneOutput, @builtin(front_facing) front: bool) -> @location
     }
     lit += emissive;
     // 仅直接照明筛层；环境、发光与上面的unlit路径保持作者语义。
-    if (input.interaction_lighting.y & scene.directional_direction.mask) != 0u {
+    if (input.interaction_lighting.y & scene.directional_direction.mask) != 0u
+        && any(scene.directional_radiance.xyz > vec3<f32>(0.0)) {
         let directional = normalize(-scene.directional_direction.xyz);
         // 阴影比较对应真实接收三角形；贴图法线只参与BRDF，不能改变接收平面。
         let receiver_normal = shadow_receiver_normal(world_dx, world_dy, input.normal, normal, front);

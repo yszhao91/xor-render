@@ -203,6 +203,8 @@ node scripts/oss_release/browser_check.mjs --serve --only renderer --port 8798 -
 
 FPS来自已成功完成宿主render调用的实际间隔，包含浏览器调度与宿主开销，受显示刷新率约束；不是GPU完成计时或显示器实际呈现统计。GPU时间戳及不可用/待回读状态保持原生产诊断语义，不用CPU墙钟推算GPU帧时。长帧不作离群剔除；暂停、隐藏、切换输入不跨窗口混记。
 
+设备能力栏同时显示实际适配器信息（浏览器可能隐藏具体型号）。请求high-performance只表达偏好，不能证明使用独显；比较性能须固定实际适配器、相机、物理像素和AA配置，并记录同机其它GPU负载。4×完整逐样本着色与4×覆盖采样的片元成本不同，不能将切换质量后的帧率当作同画质优化。自动验收按有效时间窗口等待，不以90个间隔的门槛漏掉低于45FPS的场景。
+
 连续帧直接消费已提交场景，不每帧重新select/configure或重建作者资产；每次最多一个在途Promise。用户应用/导航等当前帧释放WASM借用后执行，诊断DOM最多约4Hz刷新。报错停测并保留原错误，不通过空转或重试吞掉正常输入错误。
 
 低层宿主可以复用独立的performance.mjs:createFrameLoop：提供异步frame回调（实际提交成功返回true，忙时false）、report回调和onError；通过setRunning/reset/dispose管理会话。它只负责浏览器宿主遥测及生命周期，GPU、空间算法与数值Owner不迁到JS。若宿主还有交互提交，调用observeFrame记录该次调用墙钟，避免只数连续循环而漏掉其它实际帧。
