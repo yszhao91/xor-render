@@ -13,6 +13,30 @@ pub(super) struct Case {
     pub radiance: [f32; 4],
 }
 
+/// 数值探针借用完整生产类型/光学合同，不能继续拼接扩展前的旧BRDF签名。
+fn probe_source() -> String {
+    [
+        include_str!("../shaders/material_parameters.wgsl"),
+        include_str!("../shaders/specular_parameters.wgsl"),
+        include_str!("../shaders/brdf.wgsl"),
+        include_str!("brdf_probe.wgsl"),
+    ]
+    .join("\n")
+}
+
+#[test]
+fn numerical_probe_tracks_the_actual_production_brdf_contract() {
+    let source = probe_source();
+    let module = wgpu::naga::front::wgsl::parse_str(&source)
+        .unwrap_or_else(|error| panic!("{}", error.emit_to_string(&source)));
+    wgpu::naga::valid::Validator::new(
+        wgpu::naga::valid::ValidationFlags::all(),
+        wgpu::naga::valid::Capabilities::all(),
+    )
+    .validate(&module)
+    .unwrap();
+}
+
 #[test]
 #[ignore = "真实GPU：生产GGX/相关Smith/Schlick及RGB，独立f64低粗糙度/掠射对照"]
 fn production_brdf_matches_independent_double_precision_equations() {
@@ -31,10 +55,7 @@ fn production_brdf_matches_independent_double_precision_equations() {
     });
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("production BRDF numerical probe"),
-        source: wgpu::ShaderSource::Wgsl(
-            (include_str!("../shaders/brdf.wgsl").to_owned() + include_str!("brdf_probe.wgsl"))
-                .into(),
-        ),
+        source: wgpu::ShaderSource::Wgsl(probe_source().into()),
     });
     let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some("BRDF actual compute"),

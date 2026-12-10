@@ -1,5 +1,5 @@
 //! 有限配方先整体准入，再checked创建并整体发布；没有Draw期间PSO expect补建。
-use super::super::{EnvironmentPipelineFlavor, ScenePipelines, bindings::layout};
+use super::super::{bindings::layout, EnvironmentPipelineFlavor, ScenePipelines};
 use super::*;
 use crate::canvas_wgpu::CanvasRenderError;
 impl ScenePipelines {
@@ -27,16 +27,16 @@ impl ScenePipelines {
                     .as_ref()
                     .is_none_or(|f| f.transparent.is_none());
         }
-        Ok(new
-            .iter()
-            .chain(&blend)
-            .any(|v| *v)
-            .then_some(MainLayerStage {
+        let untextured = self.requests_untextured(d);
+        Ok(
+            (untextured || new.iter().chain(&blend).any(|v| *v)).then_some(MainLayerStage {
                 new,
                 blend,
                 visible: self.visible.is_some(),
                 legacy: self.environment_flavor == EnvironmentPipelineFlavor::LegacyModes,
-            }))
+                untextured,
+            }),
+        )
     }
 }
 impl MainLayerStage {
@@ -73,21 +73,34 @@ impl MainLayerStage {
                 k & 64 != 0,
                 k & 128 != 0,
             );
-            let source = if k & 256 != 0 {
+            let source = if k == 0 {
+                super::untextured::compose(
+                    p.builtin_source
+                        .as_ref()
+                        .expect("标准内建源已获准")
+                        .to_string(),
+                )
+            } else if k & 256 != 0 {
                 super::super::super::wind::shader::compose(source)
             } else {
                 source
             };
+            let source = if k == 0 {
+                source
+            } else {
+                crate::canvas_wgpu::scene::pipeline::sampled_pbr::source(
+                    device,
+                    &crate::canvas_wgpu::scene::fog::source::finalize(&source),
+                    p.scene_msaa,
+                )
+            };
             let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some("Xor anisotropy/sheeen/actualAO main family"),
-                source: wgpu::ShaderSource::Wgsl(
-                    crate::canvas_wgpu::scene::pipeline::sampled_pbr::source(
-                        device,
-                        &crate::canvas_wgpu::scene::fog::source::finalize(&source),
-                        p.scene_msaa,
-                    )
-                    .into(),
-                ),
+                label: Some(if k == 0 {
+                    "Xor untextured builtin main family"
+                } else {
+                    "Xor anisotropy/sheeen/actualAO main family"
+                }),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
             });
             let material_layout = bindings::material_layout(
                 device,

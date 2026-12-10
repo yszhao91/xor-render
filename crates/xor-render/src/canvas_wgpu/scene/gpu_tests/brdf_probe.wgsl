@@ -19,5 +19,6 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             visibility_times_cosine(nv, nl, c.normal.w), 0.0);
     }
     results[id.x] = Result(terms, vec4<f32>(evaluate_light(c.base.xyz, n, v, l,
-        c.radiance.xyz, c.view.w, c.normal.w), 0.0));
+        c.radiance.xyz, c.view.w, c.normal.w,
+        SpecularSurface(vec3<f32>(0.04), vec3<f32>(1.0), false)), 0.0));
 }

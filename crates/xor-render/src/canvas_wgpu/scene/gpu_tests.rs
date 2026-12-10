@@ -57,6 +57,7 @@ mod material_delta;
 mod material_delta_contract;
 mod material_parameters;
 mod material_samplers;
+mod material_specialization;
 mod mirrored_frames;
 mod mirrored_reference;
 mod multi_draw;

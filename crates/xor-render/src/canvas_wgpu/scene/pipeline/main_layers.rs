@@ -5,6 +5,7 @@ pub(in crate::canvas_wgpu::scene) use bindings::material_layout as surface_mater
 mod demand;
 mod limits;
 pub(super) mod preparation;
+mod untextured;
 use super::{raster::SurfacePipelines, TransparentPipelines};
 pub(in crate::canvas_wgpu::scene) use demand::raster_mask;
 pub(in crate::canvas_wgpu) use demand::MainLayerDemand;
@@ -22,6 +23,7 @@ pub(in crate::canvas_wgpu::scene) struct MainLayerStage {
     blend: [bool; 512],
     visible: bool,
     legacy: bool,
+    untextured: bool,
 }
 pub(in crate::canvas_wgpu::scene) struct MainLayerCandidate([Option<MainLayerPart>; 512]);
 enum MainLayerPart {

@@ -62,6 +62,13 @@ impl SceneRenderer {
         } else if glass {
             self.pipelines.glass_surface(k & 3)
         } else {
+            if let Some(surface) = self
+                .pipelines
+                .untextured_surface(visible)
+                .filter(|_| k == 0 && key.untextured_builtin())
+            {
+                return surface;
+            }
             self.pipelines
                 .surface_for(key.coated(), key.specular_textured(), visible)
         }

@@ -29,6 +29,19 @@ pub(in crate::canvas_wgpu::scene) struct MaterialBindingKey {
 }
 
 impl MaterialBindingKey {
+    /// 仅证明五个基础采样槽没有作者资源；不推断同批Storage行的光学/Alpha参数。
+    pub(in crate::canvas_wgpu::scene) fn untextured_builtin(&self) -> bool {
+        self.textures.iter().all(Option::is_none)
+            && self.program.is_none()
+            && self.normal.is_none()
+            && self.control.is_none()
+            && !self.wind
+            && self.lightmap.is_none()
+            && !self.layers_active
+            && !self.glass_active
+            && !self.coated
+            && !self.specular_textured()
+    }
     /// 真实程序身份参与Storage和GPU兼容段，不能把不同专用PSO的row合成一个draw。
     pub(in crate::canvas_wgpu::scene) fn program_digest(&self) -> Option<[u8; 32]> {
         self.program

@@ -59,6 +59,8 @@ pub(super) use transparency::TransparentPipelines;
 pub(in crate::canvas_wgpu) struct ScenePipelines {
     /// 保留实际生产module，M1借用同一位置函数；不在每帧重编。
     pub(super) shader: wgpu::ShaderModule,
+    /// 标准内建模块的最终正文；专门化保留雾、覆盖与采样策略，专用reference布局不入选。
+    pub(super) builtin_source: Option<std::sync::Arc<str>>,
     /// 原同一Layout保活给M1缺槽工厂；没有另建布局或跨Renderer缓存。
     pub(super) scene_layout: wgpu::PipelineLayout,
     pub(super) scene_msaa: crate::production::SceneMsaaMode,

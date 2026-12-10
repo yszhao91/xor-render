@@ -166,6 +166,10 @@ impl ScenePipelines {
             ),
             // 与pipeline/3分支一致：Direct首次真实需求在原M1同批创建。
             surface: SurfacePipelines::empty(legacy),
+            builtin_source: final_source
+                .replace("\r\n", "\n")
+                .contains(&include_str!("../shaders/tangent_space.wgsl").replace("\r\n", "\n"))
+                .then(|| final_source.clone()),
             contours: super::contours::ContourPrograms::new(
                 legacy,
                 device.limits().max_inter_stage_shader_variables >= 11,

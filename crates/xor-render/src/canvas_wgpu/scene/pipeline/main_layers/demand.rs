@@ -12,6 +12,8 @@ pub(in crate::canvas_wgpu) struct MainLayerDemand {
     direct_surface_mask: u8,
     visible_surface_mask: u8,
     contour_slots: u32,
+    /// 基础无贴图消费者；不与Alpha、IOR或参数行值等同。
+    pub(super) untextured: bool,
 }
 impl Default for MainLayerDemand {
     fn default() -> Self {
@@ -22,6 +24,7 @@ impl Default for MainLayerDemand {
             direct_surface_mask: 0,
             visible_surface_mask: 0,
             contour_slots: 0,
+            untextured: false,
         }
     }
 }
@@ -47,6 +50,7 @@ impl MainLayerDemand {
             return self;
         }
         let mut result = self;
+        result.untextured = false; // 实际局部阴影由原32位照明族消费，不能预热未使用的0族。
         result.contour_slots = 0; // LocalShadow材质族暂保原LineList，不误用基础PSO。
         for i in (0..32)
             .chain(64..96)
@@ -89,6 +93,10 @@ impl MainLayerDemand {
                 }
             }
             let k = super::key(&b.material_key, false);
+            value.untextured |= k == 0
+                && b.material_key.untextured_builtin()
+                && b.material.surface.alpha_mode != RenderAlphaMode::Blend
+                && !b.primitive.is_authored_line();
             value.families[k] = true;
             value.blend[k] |= b.material.surface.alpha_mode == RenderAlphaMode::Blend;
             // 原Opaque/Coverage遍历同混合参数批，用无玻璃族逐row discard；GlassForward另消费带背景族。
@@ -128,6 +136,7 @@ impl MainLayerDemand {
                 value.blend[k] |= source.blend[i];
             }
             value.sheen |= source.sheen;
+            value.untextured |= offset == 0 && !probes && source.untextured;
             value.direct_surface_mask |= source.direct_surface_mask;
             if view.profile != RenderCanvasProfile::Cad {
                 value.visible_surface_mask |= source.direct_surface_mask;

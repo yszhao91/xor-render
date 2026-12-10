@@ -1,10 +1,10 @@
 //! 原联合数值准入与作者容量；只借一次计数投影，不持有GPU stage。
 use super::super::{
-    SceneProgramDemand,
     author_capacity::AuthorCapacities,
     budget::{CreationReceipt, Families},
+    SceneProgramDemand,
 };
-use crate::canvas_wgpu::{CanvasRenderError, scene::SceneRenderer};
+use crate::canvas_wgpu::{scene::SceneRenderer, CanvasRenderError};
 
 /// 本次原stage的栈上计数投影；不是第二份需求、预算或程序所有者。
 pub(super) struct StagedProgramCounts {
@@ -17,6 +17,7 @@ pub(super) struct StagedProgramCounts {
     pub ao_count: u32,
     pub sheen_count: u32,
     pub main_count: u32,
+    pub untextured_count: u32,
     pub wind_count: u32,
     pub wind_surface_count: u32,
     pub wind_reactive_count: u32,
@@ -36,7 +37,7 @@ impl SceneRenderer {
         counts: StagedProgramCounts,
         dynamic_count: impl FnOnce(&Self) -> u32,
         author_counts: impl FnOnce(&Self) -> [u32; 4],
-    ) -> Result<(CreationReceipt, AuthorCapacities), CanvasRenderError> {
+    ) -> Result<(CreationReceipt, AuthorCapacities, bool), CanvasRenderError> {
         let StagedProgramCounts {
             native_count,
             surface_count,
@@ -47,6 +48,7 @@ impl SceneRenderer {
             ao_count,
             sheen_count,
             main_count,
+            untextured_count,
             wind_count,
             wind_surface_count,
             wind_reactive_count,
@@ -55,37 +57,45 @@ impl SceneRenderer {
             probe_count,
             particle_count,
         } = counts;
+        let requested = self.requested_program_families(
+            demand,
+            surface_count,
+            temporal_count,
+            coating_count
+                + specular_count
+                + glass_count
+                + ao_count
+                + sheen_count
+                + main_count
+                + wind_count
+                + wind_surface_count
+                + wind_reactive_count
+                + local_count
+                + author_count
+                + probe_count
+                + particle_count
+                + native_count
+                + dynamic_count(self),
+        );
+        let with_untextured = requested.with_coating_pipelines(untextured_count);
+        let untextured = super::super::budget::ProgramBudget::fits(
+            prepared,
+            with_untextured,
+            legacy,
+            self.config.scene_optional_pipeline_limit,
+        );
         let receipt = self.program_budget.admit(
             prepared,
-            self.requested_program_families(
-                demand,
-                surface_count,
-                temporal_count,
-                coating_count
-                    + specular_count
-                    + glass_count
-                    + ao_count
-                    + sheen_count
-                    + main_count
-                    + wind_count
-                    + wind_surface_count
-                    + wind_reactive_count
-                    + local_count
-                    + author_count
-                    + probe_count
-                    + particle_count
-                    + native_count
-                    + dynamic_count(self),
-            ),
+            if untextured {
+                with_untextured
+            } else {
+                requested
+            },
             legacy,
             self.config.scene_optional_pipeline_limit,
         )?;
-        let [
-            surface_author,
-            dynamic_author,
-            wind_surface_author,
-            wind_reactive_author,
-        ] = author_counts(self);
+        let [surface_author, dynamic_author, wind_surface_author, wind_reactive_author] =
+            author_counts(self);
         let wind_author_counts = [wind_surface_author, wind_reactive_author];
         let author_total =
             author_count + surface_author + dynamic_author + wind_author_counts.iter().sum::<u32>();
@@ -106,6 +116,6 @@ impl SceneRenderer {
                 wind_author_counts[1],
             ],
         )?;
-        Ok((receipt, caps))
+        Ok((receipt, caps, untextured))
     }
 }

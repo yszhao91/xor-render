@@ -40,10 +40,11 @@ impl SceneRenderer {
         )?;
         let author_count = author_stage.as_ref().map_or(0, |s| s.pipeline_count());
         let (local_stage, local_count) = self.stage_local_shadow_programs(demand);
-        let main_stage = self
+        let mut main_stage = self
             .pipelines
             .stage_main_layers(device, demand.main_layers)?;
         let main_count = main_stage.as_ref().map_or(0, |s| s.pipeline_count());
+        let untextured_count = main_stage.as_ref().map_or(0, |s| s.untextured_count());
         let sheen_stage = self
             .environment
             .stage_sheen_programs_for_demand(demand.sheen);
@@ -132,7 +133,7 @@ impl SceneRenderer {
         let particle_count = particle_stage.as_ref().map_or(0, |s| s.pipeline_count());
         let prepared = self.prepared_program_families();
         let legacy = self.legacy_programs();
-        let (receipt, caps) = self.admit_staged_programs(
+        let (receipt, caps, untextured) = self.admit_staged_programs(
             demand,
             prepared,
             legacy,
@@ -145,6 +146,7 @@ impl SceneRenderer {
                 ao_count,
                 sheen_count,
                 main_count,
+                untextured_count,
                 wind_count,
                 wind_surface_count,
                 wind_reactive_count,
@@ -182,6 +184,10 @@ impl SceneRenderer {
                 ]
             },
         )?;
+        if let Some(stage) = &mut main_stage {
+            stage.admit_untextured(untextured);
+        }
+        main_stage = main_stage.filter(|stage| stage.pipeline_count() != 0);
         let author_capacity = caps.main;
         let probe_capacity = caps.probe;
         let surface_stage = surface_stage.map(|s| s.with_author_capacity(caps.surface));
