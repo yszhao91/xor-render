@@ -1,6 +1,6 @@
 // 目录只组织真实入口和作者输入，不实现另一份Renderer或相机数学。
 import {knownScene} from './material_panel.mjs';
-import {fields,qualityPreset} from './controls.mjs';
+import {fields,qualityPreset,exampleQuality} from './controls.mjs';
 export async function loadShowcase() {
   const response=await fetch(new URL('./catalog.json',import.meta.url));
   if(!response.ok)throw new Error(`示例目录HTTP ${response.status}`);
@@ -12,6 +12,8 @@ export async function loadShowcase() {
     ids.add(example.id);
     if(example.shader&&!['studio.xsl','checker.xsl','normals.xsl'].includes(example.shader))throw new Error('未知示例源码');
     if(example.aa)qualityPreset(example.aa);
+    if(example.default_aa)qualityPreset(example.default_aa);
+    if(example.aa&&example.default_aa)throw new Error('固定AA对照不能同时声明默认模式');
     for(const [name,value] of Object.entries(example.parameters??{})){
       const field=parameters.get(name);
       if(!field||!Number.isFinite(value)||value<field.min||value>field.max)throw new Error(`示例参数不合法：${name}`);
@@ -21,7 +23,7 @@ export async function loadShowcase() {
   const id=query.get('example')??(query.get('scene')==='lab'?'xsl-stripes':['material-','instances-','lighting-','post-'].some(prefix=>query.get('scene')?.startsWith(prefix))?query.get('scene'):'pbr-model');
   const selected=data.examples.find(e=>e.id===id);
   if(!selected)throw new Error(`没有示例：${id}`);
-  if(selected.aa&&query.has('aa')&&selected.aa!==query.get('aa'))throw new Error('example与aa参数冲突');
+  exampleQuality(selected,query);
   const navigation=document.getElementById('example-catalog');navigation.replaceChildren();
   for(const group of data.groups){
     const details=document.createElement('details');details.className='example-group';details.open=selected.group===group.id;

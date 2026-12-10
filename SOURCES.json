@@ -1,7 +1,7 @@
 {
   "source_state": "committed",
-  "source_commit": "5f0b2dff8e091d980907c330e44a7b5b6259ee62",
-  "base_commit": "5f0b2dff8e091d980907c330e44a7b5b6259ee62",
+  "source_commit": "b6dcfffd9efbd2c2287b5c4865298e7011a60c99",
+  "base_commit": "b6dcfffd9efbd2c2287b5c4865298e7011a60c99",
   "recipe": {
     "inputs": [
       {
@@ -12554,15 +12554,15 @@
     {
       "source": "crates/xor-render/examples/web_scene/catalog.json",
       "path": "crates/xor-render/examples/web_scene/catalog.json",
-      "source_sha256": "fe4c9a22d3bd57183c2455c207668700b872c34f762d2d6788adaac418398d82",
-      "sha256": "fe4c9a22d3bd57183c2455c207668700b872c34f762d2d6788adaac418398d82",
+      "source_sha256": "0ec410e33edb6c073fa10b806d3555d31a3d390cd984f0708159a298f79314fc",
+      "sha256": "0ec410e33edb6c073fa10b806d3555d31a3d390cd984f0708159a298f79314fc",
       "transformed": false
     },
     {
       "source": "crates/xor-render/examples/web_scene/controls.mjs",
       "path": "crates/xor-render/examples/web_scene/controls.mjs",
-      "source_sha256": "5767d1b3d05a6f7957a123e1d259bedf96e3014283956128f1180f03ce2392e7",
-      "sha256": "5767d1b3d05a6f7957a123e1d259bedf96e3014283956128f1180f03ce2392e7",
+      "source_sha256": "61db64b9cf7bb8df5c2ecd63f2f6de01350286e336787d6011206213e3c7d9a7",
+      "sha256": "61db64b9cf7bb8df5c2ecd63f2f6de01350286e336787d6011206213e3c7d9a7",
       "transformed": false
     },
     {
@@ -12582,8 +12582,8 @@
     {
       "source": "crates/xor-render/examples/web_scene/index.html",
       "path": "crates/xor-render/examples/web_scene/index.html",
-      "source_sha256": "d42484d037efe3c7b8bc3a092b8fcbcb562a669c64e6c1ac3379e90abd2d413b",
-      "sha256": "d42484d037efe3c7b8bc3a092b8fcbcb562a669c64e6c1ac3379e90abd2d413b",
+      "source_sha256": "f4eb3bd75d3a299af369b8c16f9e6449b2b5652afacf39a2e28a8675db49c6cc",
+      "sha256": "f4eb3bd75d3a299af369b8c16f9e6449b2b5652afacf39a2e28a8675db49c6cc",
       "transformed": false
     },
     {
@@ -12603,8 +12603,8 @@
     {
       "source": "crates/xor-render/examples/web_scene/main.mjs",
       "path": "crates/xor-render/examples/web_scene/main.mjs",
-      "source_sha256": "d7a928a6296677200ff0ac773a350056cca2d53a2c20b538f4c25a3c86541c41",
-      "sha256": "d7a928a6296677200ff0ac773a350056cca2d53a2c20b538f4c25a3c86541c41",
+      "source_sha256": "ccef2766e450751813b5fb147456245737b66c3735acfd0ce84a9039fcfa79d5",
+      "sha256": "ccef2766e450751813b5fb147456245737b66c3735acfd0ce84a9039fcfa79d5",
       "transformed": false
     },
     {
@@ -12666,8 +12666,8 @@
     {
       "source": "crates/xor-render/examples/web_scene/performance.test.mjs",
       "path": "crates/xor-render/examples/web_scene/performance.test.mjs",
-      "source_sha256": "94f2521af7b981d14b31aa85975357f4d08b0931b60fd569a26f238319b40ba6",
-      "sha256": "94f2521af7b981d14b31aa85975357f4d08b0931b60fd569a26f238319b40ba6",
+      "source_sha256": "7fd6fbb726d743e2a649a5ffa5fde4463fa48ede0afff8c2d7582e92571b08f6",
+      "sha256": "7fd6fbb726d743e2a649a5ffa5fde4463fa48ede0afff8c2d7582e92571b08f6",
       "transformed": false
     },
     {
@@ -12694,8 +12694,8 @@
     {
       "source": "crates/xor-render/examples/web_scene/README.md",
       "path": "crates/xor-render/examples/web_scene/README.md",
-      "source_sha256": "5b4419bab17453b632f6ed978845fce1e10a698f73f1e45afc9b606c37df8525",
-      "sha256": "5b4419bab17453b632f6ed978845fce1e10a698f73f1e45afc9b606c37df8525",
+      "source_sha256": "471ca5a5d31324097ec0d3e250aceb453283965932671ab074085a3837dff6a5",
+      "sha256": "471ca5a5d31324097ec0d3e250aceb453283965932671ab074085a3837dff6a5",
       "transformed": false
     },
     {
@@ -12708,8 +12708,8 @@
     {
       "source": "crates/xor-render/examples/web_scene/showcase.mjs",
       "path": "crates/xor-render/examples/web_scene/showcase.mjs",
-      "source_sha256": "a38a73493b4d34389424511718d2076b6387eec6b7730dea76f3499e6f368f74",
-      "sha256": "a38a73493b4d34389424511718d2076b6387eec6b7730dea76f3499e6f368f74",
+      "source_sha256": "902a23b1ffaa4d04f80fa344c216305d40c6a3acae25b9ab847353bd45d42706",
+      "sha256": "902a23b1ffaa4d04f80fa344c216305d40c6a3acae25b9ab847353bd45d42706",
       "transformed": false
     },
     {
@@ -12792,8 +12792,8 @@
     {
       "source": "crates/xor-render/README.md",
       "path": "crates/xor-render/README.md",
-      "source_sha256": "46287d06baa45bfd1b679b268a22b926508c8040f253ed51180f378c89b3a547",
-      "sha256": "46287d06baa45bfd1b679b268a22b926508c8040f253ed51180f378c89b3a547",
+      "source_sha256": "3b68b9718e9bfc41e1db664d82fc402ffa249905e23a8ea41ca4700f457f48be",
+      "sha256": "3b68b9718e9bfc41e1db664d82fc402ffa249905e23a8ea41ca4700f457f48be",
       "transformed": false
     },
     {
@@ -44132,7 +44132,7 @@
     {
       "source": null,
       "path": "README.md",
-      "sha256": "e13fd007a487d402ea4830167e609bcceedea35d3e3c3b9ac6a82cd1e9f29019",
+      "sha256": "7cf4f7ee791510d627386594b74a129ed713f88b398bc40f052f2d34a423d189",
       "transformed": true
     },
     {

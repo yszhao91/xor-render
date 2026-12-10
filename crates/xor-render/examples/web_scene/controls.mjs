@@ -3,12 +3,19 @@ const degrees = radians => radians * 180 / Math.PI;
 // 标签只描述生产配置；PBR/FXAA实现与设备能力检查仍在Rust。
 export function qualityPreset(name = 'sampled-fxaa') {
   const modes = {
-    coverage: {fxaa:false,sampled:false,label:'4×覆盖采样（旧路径对照）'},
-    fxaa: {fxaa:true,sampled:false,label:'4×覆盖采样 + FXAA'},
-    'sampled-fxaa': {fxaa:true,sampled:true,label:'内置PBR 4×逐样本着色 + FXAA'},
+    coverage: {fxaa:false,sampled:false,label:'标准4×MSAA（无FXAA）'},
+    fxaa: {fxaa:true,sampled:false,label:'标准4×MSAA + FXAA'},
+    'sampled-fxaa': {fxaa:true,sampled:true,label:'高质量4×完整逐样本着色 + FXAA'},
   };
   if (!Object.hasOwn(modes,name)) throw new Error('aa只能为coverage、fxaa或sampled-fxaa');
   return modes[name];
+}
+// URL显式选择优先；固定AA对照不能换模式。场景默认值与完整逐样本模式不是同一成本。
+export function exampleQuality(example, query = new URLSearchParams()) {
+  const requested=query.get('aa');
+  if(example.aa&&requested!==null&&requested!==example.aa)throw new Error('example与aa参数冲突');
+  const name=requested??example.aa??example.default_aa??'sampled-fxaa';
+  qualityPreset(name);return name;
 }
 export const fields = [
   {id: 'yaw', group: '轨道相机', label: '方位角', unit: '°', min: -180, max: 180, step: 'any', value: degrees(Math.atan2(4, 6))},

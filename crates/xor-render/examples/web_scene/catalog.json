@@ -252,7 +252,8 @@
         "yaw": 35,
         "pitch": 40,
         "distance": 18
-      }
+      },
+      "default_aa": "fxaa"
     },
     {
       "id": "instances-1024",
@@ -265,7 +266,8 @@
         "yaw": 35,
         "pitch": 40,
         "distance": 65
-      }
+      },
+      "default_aa": "fxaa"
     },
     {
       "id": "lighting-directional",
@@ -278,7 +280,8 @@
         "yaw": 35,
         "pitch": 22,
         "distance": 8
-      }
+      },
+      "default_aa": "fxaa"
     },
     {
       "id": "lighting-point",
@@ -291,7 +294,8 @@
         "yaw": 35,
         "pitch": 22,
         "distance": 8
-      }
+      },
+      "default_aa": "fxaa"
     },
     {
       "id": "lighting-spot",
@@ -304,7 +308,8 @@
         "yaw": 35,
         "pitch": 22,
         "distance": 8
-      }
+      },
+      "default_aa": "fxaa"
     },
     {
       "id": "lighting-point-shadow",
@@ -317,7 +322,8 @@
         "yaw": 35,
         "pitch": 22,
         "distance": 8
-      }
+      },
+      "default_aa": "fxaa"
     },
     {
       "id": "lighting-spot-shadow",
@@ -330,7 +336,8 @@
         "yaw": 35,
         "pitch": 22,
         "distance": 8
-      }
+      },
+      "default_aa": "fxaa"
     },
     {
       "id": "lighting-mixed",
@@ -343,7 +350,8 @@
         "yaw": 35,
         "pitch": 22,
         "distance": 8
-      }
+      },
+      "default_aa": "fxaa"
     },
     {
       "id": "post-bloom",
@@ -356,7 +364,8 @@
         "yaw": 35,
         "pitch": 22,
         "distance": 8
-      }
+      },
+      "default_aa": "fxaa"
     },
     {
       "id": "post-tonemap",
@@ -369,7 +378,8 @@
         "yaw": 35,
         "pitch": 22,
         "distance": 8
-      }
+      },
+      "default_aa": "fxaa"
     },
     {
       "id": "post-exposure",
@@ -382,7 +392,22 @@
         "yaw": 35,
         "pitch": 22,
         "distance": 8
-      }
+      },
+      "default_aa": "fxaa"
+    },
+    {
+      "id": "lighting-mixed-sampled",
+      "group": "sampling",
+      "scene": "lighting-mixed",
+      "title": "九灯 · 完整逐样本着色对照",
+      "description": "同一九灯场景，4个覆盖样本分别执行完整PBR/多灯计算，保留FXAA。与标准MSAA的画质、GPU开销及提交FPS分开比较。",
+      "api": "CanvasSceneLight → 原局部灯表 / 阴影 / PBR",
+      "parameters": {
+        "yaw": 35,
+        "pitch": 22,
+        "distance": 8
+      },
+      "aa": "sampled-fxaa"
     }
   ]
 }

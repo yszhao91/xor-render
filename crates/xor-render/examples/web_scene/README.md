@@ -6,7 +6,7 @@
 
 ## 按能力浏览
 
-左侧目录由`catalog.json`组织，9组30个独立URL；各例复用同一真实WASM/Renderer，带输入、用途、API和验收边界。`?example=pso-reuse`直接打开PSO实验。
+左侧目录由`catalog.json`组织，9组31个独立URL；各例复用同一真实WASM/Renderer，带输入、用途、API和验收边界。`?example=pso-reuse`直接打开PSO实验。
 
 | 分组 | 可执行案例 |
 | --- | --- |
@@ -212,6 +212,10 @@ FPS来自已成功完成宿主render调用的实际间隔，包含浏览器调�
 对照规范：[MDN rAF](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame)、[页面可见性](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API)、[WebGPU计时边界](https://webgpufundamentals.org/webgpu/lessons/webgpu-timing.html)。本地dev与公开Pages release须分别测量；短窗口不证明持续游戏场景性能达标。
 
 ## 独立灯光与HDR后处理
+
+灯光、实例和后处理测试场的目录入口默认使用标准4×MSAA＋FXAA：几何覆盖采样为4×，表面按像素着色。之前将完整逐样本模式无差别用于这些入口，覆盖4样本时会将完整PBR/多灯着色执行4次，造成明显GPU开销。`?example=lighting-mixed&aa=sampled-fxaa`和目录中的`lighting-mixed-sampled`保留原高质量对照；显式`aa`优先于场景默认。ToyCar、模型上的环境/太阳实验及材质案例保留原默认，固定AA对照仍拒绝冲突参数。
+
+两种模式都保留原光源、材质、阴影、后处理和实际像素尺寸，但细纹理/高光抗锯齿质量不同；模式切换不是同画质算法优化，也不代表完整性能达标。视口下方显示当前策略和成本，复制调用沿实际选择。库本身的默认配置未改，完整逐样本能力没有删除。
 
 lighting-directional/point/spot分别隔离原三种直接光源，HDR环境关闭；point-shadow/spot-shadow独立切换原局部阴影，保持光能与几何；lighting-mixed用九盏彩色Point/Spot验证原GPU灯表/Forward+消费。灯位标记为不投影的小球，范围用m、聚光输入为半角度。局部强度目前是原相对能量标尺（1000对应1，Shader原上限16），不是校准的lm/cd；物理单位、IES/cookie及面光/线光GPU路径仍开放，不把旧CPU AreaLight结构当成已接GPU。
 

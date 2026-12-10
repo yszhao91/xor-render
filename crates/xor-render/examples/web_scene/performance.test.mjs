@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import {strict as assert} from 'node:assert';
 import {FrameWindow,createFrameLoop} from './performance.mjs';
+import {exampleQuality,qualityPreset} from './controls.mjs';
+import {readFileSync} from 'node:fs';
 
 test('用实际间隔计帧率，保留长帧而非把刷新回调数当FPS',()=>{
   const window=new FrameWindow();
@@ -52,4 +54,20 @@ test('正常忙帧不计为成功提交；真实渲染错误停止调度并保�
 test('低于45FPS也能在时间窗口内得到有效统计',()=>{
   const window=new FrameWindow();for(let i=0;i<=20;i++)window.frame(i*100,1);
   const r=window.snapshot();assert.equal(r.fps,10);assert.equal(r.samples,20);assert.equal(r.window_ms,2000);
+});
+
+test('灯光性能示例默认标准MSAA，显式高质量请求优先且两者都保留FXAA',()=>{
+  const data=JSON.parse(readFileSync(new URL('./catalog.json',import.meta.url),'utf8'));
+  const mixed=data.examples.find(e=>e.id==='lighting-mixed');
+  assert.equal(exampleQuality(mixed),'fxaa');
+  assert.equal(exampleQuality(mixed,new URLSearchParams('aa=sampled-fxaa')),'sampled-fxaa');
+  for(const model of data.examples.filter(e=>e.scene==='model'&&!e.aa))assert.equal(exampleQuality(model),'sampled-fxaa');
+  assert.deepEqual([qualityPreset('fxaa').fxaa,qualityPreset('fxaa').sampled],[true,false]);
+  assert.deepEqual([qualityPreset('sampled-fxaa').fxaa,qualityPreset('sampled-fxaa').sampled],[true,true]);
+});
+
+test('固定AA对照拒绝冲突，未知策略不能偷偷回退；默认材质模型保留原高质量',()=>{
+  assert.throws(()=>exampleQuality({aa:'sampled-fxaa'},new URLSearchParams('aa=fxaa')),/冲突/);
+  assert.throws(()=>exampleQuality({},new URLSearchParams('aa=unknown')),/aa只能/);
+  assert.equal(exampleQuality({scene:'model'}),'sampled-fxaa');
 });

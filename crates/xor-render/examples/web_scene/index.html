@@ -26,6 +26,7 @@
 <section class="viewer" aria-label="真实渲染视口">
 <div class="example-intro"><h2 id="example-title">真实渲染示例</h2><p id="example-description"></p><p id="example-api" class="note"></p></div>
 <div class="stage"><canvas id="scene" tabindex="0" aria-describedby="navigation-help" width="960" height="540" aria-label="原场景渲染器的真实WebGPU输出">需要Canvas和WebGPU。</canvas><div class="caption"><span id="scene-description">等待真实场景…</span> · <span id="environment-caption">Poly Haven Studio Small 09</span> · <span id="tone-caption">ACES</span> · <span id="viewport-quality">等待物理像素与场景采样配置…</span></div></div>
+<p class="note" id="sampling-cost">正在读取采样策略…</p>
 <section id="performance-panel" aria-label="持续渲染性能" data-state="paused">
 <div class="actions"><button id="performance-toggle" type="button" aria-pressed="false">开始连续渲染</button><button id="performance-reset" type="button">重置统计</button><span id="performance-state">已暂停</span></div>
 <dl class="metrics"><div><dt>渲染提交 FPS</dt><dd id="frame-fps">—</dd></div><div><dt>平均帧间隔</dt><dd id="frame-ms">—</dd></div><div><dt>最大帧间隔</dt><dd id="frame-max">—</dd></div><div><dt>宿主提交墙钟</dt><dd id="frame-host">—</dd></div><div><dt>超过16.67 / 33.33ms</dt><dd id="frame-slow">—</dd></div></dl>

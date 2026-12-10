@@ -2,7 +2,7 @@ import {isBench,isPost,benchDefaults,benchOptions,showBenchPanel,installBenchCon
 import {attachPerformance} from './performance.mjs';
 import {attachNavigation} from './navigation.mjs';
 import {isInstances,isBoard,knownScene,boardCamera,showMaterialPanel} from './material_panel.mjs';
-import { fields, valuesFrom, callSnippet, qualityPreset } from './controls.mjs';
+import { fields, valuesFrom, callSnippet, qualityPreset, exampleQuality } from './controls.mjs';
 import { initializeStudio, loadSourcePreset, applySource, activeSource, showDiagnostics } from './studio.mjs';
 import { loadPreparedModel, showModelReport } from './model_asset.mjs';
 import { syncViewport, observeViewport } from './viewport.mjs';
@@ -103,7 +103,7 @@ async function draw(operation = 'parameters') {
     if (!catalogueReady) {
       example = await loadShowcase();
       if (initialQuery.has('example')) preset.value = example.scene;
-      if (example.aa) aa = example.aa;
+      aa = exampleQuality(example,initialQuery);
       defaults(); panels(); catalogueReady = true;
     }
     if (!knownScene(preset.value)) throw new Error('未知展示场景');
@@ -173,6 +173,9 @@ async function draw(operation = 'parameters') {
     canvas.dataset.result = 'submitted'; canvas.dataset.submitted = String(++submitted);
     committed = {values, mode, helpers,bench};
     byId('viewport-quality').textContent = `${canvas.width} × ${canvas.height}物理像素 · ${quality.label}`;
+    byId('sampling-cost').textContent=quality.sampled
+      ? '完整逐样本模式：覆盖4个样本时，每个样本执行完整材质和多灯着色，成本明显高于标准MSAA。用于纹理与高光的高质量对照。'
+      : '标准MSAA：几何覆盖仍为4×，表面按像素着色；光源、材质、阴影和后处理保持原场景。细小纹理/高光的抗锯齿质量与完整逐样本模式不同。';
     status.dataset.state = 'submitted';
     status.textContent = `操作 ${submitted} 已提交并呈现 · 累计 ${frames} 个真实帧 · 本次调用 ${elapsed.toFixed(1)} ms（CPU墙钟，非GPU帧时/FPS）。`;
     if (operation === 'viewport') status.textContent += ' 仅更新视口；未应用的面板编辑仍需点击应用。';
