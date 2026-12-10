@@ -32,6 +32,10 @@
     {
       "id": "sampling",
       "title": "采样与后处理"
+    },
+    {
+      "id": "post",
+      "title": "HDR与后处理"
     }
   ],
   "examples": [
@@ -261,6 +265,123 @@
         "yaw": 35,
         "pitch": 40,
         "distance": 65
+      }
+    },
+    {
+      "id": "lighting-directional",
+      "group": "lighting",
+      "scene": "lighting-directional",
+      "title": "独立方向光",
+      "description": "原方向光、PBR物体与接影地面；环境关闭，太阳角度/照度与光源开关对照。 持续FPS及原始诊断可见。",
+      "api": "CanvasSceneLight → 原局部灯表 / 阴影 / PBR",
+      "parameters": {
+        "yaw": 35,
+        "pitch": 22,
+        "distance": 8
+      }
+    },
+    {
+      "id": "lighting-point",
+      "group": "lighting",
+      "scene": "lighting-point",
+      "title": "点光源与范围",
+      "description": "实际Point灯、米制范围与原相对强度；光源开关隔离贡献。 持续FPS及原始诊断可见。",
+      "api": "CanvasSceneLight → 原局部灯表 / 阴影 / PBR",
+      "parameters": {
+        "yaw": 35,
+        "pitch": 22,
+        "distance": 8
+      }
+    },
+    {
+      "id": "lighting-spot",
+      "group": "lighting",
+      "scene": "lighting-spot",
+      "title": "聚光半角与衰减",
+      "description": "实际Spot灯、范围和半角；观察地面/背板上的锥形照明。 持续FPS及原始诊断可见。",
+      "api": "CanvasSceneLight → 原局部灯表 / 阴影 / PBR",
+      "parameters": {
+        "yaw": 35,
+        "pitch": 22,
+        "distance": 8
+      }
+    },
+    {
+      "id": "lighting-point-shadow",
+      "group": "lighting",
+      "scene": "lighting-point-shadow",
+      "title": "点光六面阴影",
+      "description": "原Point六面阴影请求，保留光能和几何，只切换阴影。 持续FPS及原始诊断可见。",
+      "api": "CanvasSceneLight → 原局部灯表 / 阴影 / PBR",
+      "parameters": {
+        "yaw": 35,
+        "pitch": 22,
+        "distance": 8
+      }
+    },
+    {
+      "id": "lighting-spot-shadow",
+      "group": "lighting",
+      "scene": "lighting-spot-shadow",
+      "title": "聚光阴影",
+      "description": "原Spot阴影和锥形照明，阴影开关独立于光强。 持续FPS及原始诊断可见。",
+      "api": "CanvasSceneLight → 原局部灯表 / 阴影 / PBR",
+      "parameters": {
+        "yaw": 35,
+        "pitch": 22,
+        "distance": 8
+      }
+    },
+    {
+      "id": "lighting-mixed",
+      "group": "lighting",
+      "scene": "lighting-mixed",
+      "title": "九灯混合与Forward+",
+      "description": "九盏实际Point/Spot、彩色重叠；GPU灯表路径不以四灯Uniform截断。 持续FPS及原始诊断可见。",
+      "api": "CanvasSceneLight → 原局部灯表 / 阴影 / PBR",
+      "parameters": {
+        "yaw": 35,
+        "pitch": 22,
+        "distance": 8
+      }
+    },
+    {
+      "id": "post-bloom",
+      "group": "post",
+      "scene": "post-bloom",
+      "title": "HDR与Bloom",
+      "description": "12/6倍HDR发光输入；切换真实Bloom Pass，调整阈值、软膝和强度。 持续FPS及原始诊断可见。",
+      "api": "PostProcessSettings → 原Uniform / FrameGraph / Tone",
+      "parameters": {
+        "yaw": 35,
+        "pitch": 22,
+        "distance": 8
+      }
+    },
+    {
+      "id": "post-tonemap",
+      "group": "post",
+      "scene": "post-tonemap",
+      "title": "ACES与Reinhard",
+      "description": "同一HDR场景、曝光与Bloom；切换原Tone算子，保持相机和材质。 持续FPS及原始诊断可见。",
+      "api": "PostProcessSettings → 原Uniform / FrameGraph / Tone",
+      "parameters": {
+        "yaw": 35,
+        "pitch": 22,
+        "distance": 8
+      }
+    },
+    {
+      "id": "post-exposure",
+      "group": "post",
+      "scene": "post-exposure",
+      "title": "曝光EV对照",
+      "description": "同一HDR输入，EV每增加1档提高曝光；空间长度与照度保持原合同。 持续FPS及原始诊断可见。",
+      "api": "PostProcessSettings → 原Uniform / FrameGraph / Tone",
+      "parameters": {
+        "yaw": 35,
+        "pitch": 22,
+        "distance": 8
       }
     }
   ]

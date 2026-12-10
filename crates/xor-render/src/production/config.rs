@@ -3,7 +3,9 @@
 #[path = "debug_view.rs"]
 mod debug_view;
 pub use debug_view::DebugViewMode;
+mod post;
 mod quality;
+pub use post::{PostProcessSettings, PostProcessSettingsError};
 pub use quality::{ShadowQuality, TonemapOperator};
 
 /// Bloom 配置。

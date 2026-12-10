@@ -1,3 +1,4 @@
+import {isBench,isPost,benchDefaults,benchOptions,showBenchPanel,installBenchControls} from './bench.mjs';
 import {attachPerformance} from './performance.mjs';
 import {attachNavigation} from './navigation.mjs';
 import {isInstances,isBoard,knownScene,boardCamera,showMaterialPanel} from './material_panel.mjs';
@@ -35,6 +36,7 @@ function controls() {
       group = document.createElement('fieldset'); group.className = 'group';
       const legend = document.createElement('legend'); legend.textContent = current = field.group;
       group.append(legend); byId('parameter-groups').append(group);
+      if(field.id==='sun-lux')group.dataset.light='sun';
       if (field.id.startsWith('cube-') || field.id.startsWith('sphere-')) group.dataset.material = 'lab';
     }
     const row = document.createElement('div'); row.className = 'control';
@@ -53,15 +55,16 @@ function edited() {
   status.dataset.state = 'edited';
 }
 function setBusy(value) {
-  busy = value; settings.disabled = value; redraw.disabled = value;
+  busy = value; byId('bench-settings').disabled=value; settings.disabled = value; redraw.disabled = value;
   byId('apply-xsl').disabled = value || preset.value !== 'lab';
   byId('xsl-source').disabled = value || preset.value !== 'lab';
   byId('run-pso').disabled = value; byId('comparison-enabled').disabled = value;
   form.setAttribute('aria-busy', String(value));
 }
 function defaults() {
-  const camera = preset.value === 'model' ? {yaw:35,pitch:15,distance:3.8} : isInstances(preset.value) ? {yaw:35,pitch:40,distance:preset.value==='instances-64'?18:65} : isBoard(preset.value) ? boardCamera(preset.value) : {};
+  const camera = preset.value === 'model' ? {yaw:35,pitch:15,distance:3.8} : isBench(preset.value) ? {yaw:35,pitch:22,distance:8} : isInstances(preset.value) ? {yaw:35,pitch:40,distance:preset.value==='instances-64'?18:65} : isBoard(preset.value) ? boardCamera(preset.value) : {};
   for (const field of fields) { byId(field.id).value = example?.parameters?.[field.id] ?? camera[field.id] ?? field.value; output(field); }
+  benchDefaults(preset.value);
   byId('comparison-enabled').checked = true;
   style.value = example?.style ?? 'shaded';
   byId('helper-grid').checked = example?.helpers?.[0] ?? false;
@@ -69,6 +72,8 @@ function defaults() {
 }
 function panels() {
   const model = preset.value === 'model';
+  byId('bench-panel').hidden=!isBench(preset.value);
+  for(const group of document.querySelectorAll('[data-light="sun"]'))group.hidden=isBench(preset.value)&&preset.value!=='lighting-directional';
   byId('model-panel').hidden = !model; byId('xsl-panel').hidden = preset.value !== 'lab';
   byId('material-panel').hidden = !isBoard(preset.value)&&!isInstances(preset.value);
   for (const group of document.querySelectorAll('[data-material="lab"]')) group.hidden = preset.value !== 'lab';
@@ -131,6 +136,9 @@ async function draw(operation = 'parameters') {
     const helpers = ['viewport','navigation'].includes(operation) && committed ? committed.helpers
       : [byId('helper-grid').checked, byId('helper-axes').checked];
     if(isBoard(preset.value)) renderer.set_material_comparison(byId('comparison-enabled').checked);
+    const bench=['viewport','navigation'].includes(operation)&&committed?committed.bench:benchOptions(preset.value);
+    if(isBench(preset.value))renderer.configure_lighting(new Float32Array(bench.light.values),bench.light.enabled,bench.light.shadows);
+    renderer.configure_post(new Float32Array(bench.post.values),bench.post.operator,bench.post.enabled);
     renderer.set_helpers(...helpers);
     syncViewport(canvas, renderer.max_texture_dimension_2d());
     const start = performance.now();
@@ -147,21 +155,23 @@ async function draw(operation = 'parameters') {
     const diagnostics = operation === 'pso'
       ? await runPsoExperiment(renderer, values, mode, activeSource(), render) : await render();
     const elapsed = performance.now() - start;
-    showMaterialPanel(renderer,preset.value);
-    byId('call-code').textContent = callSnippet(values, mode, activeSource(), preset.value, helpers, aa, byId('comparison-enabled').checked);
+    showMaterialPanel(renderer,preset.value);showBenchPanel(renderer,preset.value);
+    byId('call-code').textContent = callSnippet(values, mode, activeSource(), preset.value, helpers, aa, byId('comparison-enabled').checked,isBench(preset.value)?bench:null);
     byId('scene-description').textContent = preset.value === 'model'
       ? `ToyCar · 原GLB材质/纹理 · ${modelReport.receipt.model.triangles.toLocaleString('zh-CN')}三角`
-      : isInstances(preset.value) ? '共享网格 · 64 / 1024实例' : isBoard(preset.value) ? byId('example-title').textContent : 'XSL · 程序立方体与球体';
+      : isBench(preset.value) ? (isPost(preset.value)?'HDR后处理实验':'独立灯光实验') : isInstances(preset.value) ? '共享网格 · 64 / 1024实例' : isBoard(preset.value) ? byId('example-title').textContent : 'XSL · 程序立方体与球体';
     byId('pipeline-trace').textContent = preset.value === 'model'
       ? '原ModelImporter离线载荷 → 原资产/作者材质 → 按需PSO → HDR / IBL → GPU呈现'
-      : isInstances(preset.value) ? '唯一网格 / 共享材质 → 原实例表 / 可见性 → 原绘制 / HDR / IBL → GPU呈现' : isBoard(preset.value) ? '同尺度对照网格 → 原材质/纹理 → 原BSDF / PSO → HDR / IBL → GPU呈现' : 'Python XSL → Naga / IR → 材质资产 → 按需PSO → HDR / IBL → GPU呈现';
+      : isBench(preset.value) ? '原Light / PBR → HDR → Bloom / Tone / FXAA → GPU呈现' : isInstances(preset.value) ? '唯一网格 / 共享材质 → 原实例表 / 可见性 → 原绘制 / HDR / IBL → GPU呈现' : isBoard(preset.value) ? '同尺度对照网格 → 原材质/纹理 → 原BSDF / PSO → HDR / IBL → GPU呈现' : 'Python XSL → Naga / IR → 材质资产 → 按需PSO → HDR / IBL → GPU呈现';
+    byId('environment-caption').textContent=isBench(preset.value)?'隔离光源 · HDR环境关闭':'Poly Haven Studio Small 09';
+    byId('tone-caption').textContent=bench.post.operator==='aces'?'ACES':'Reinhard';
     canvas.dataset.scene = preset.value;
     byId('camera-center-description').textContent = preset.value === 'model' ? '相机看向[0,0,0] m。' : isBoard(preset.value) ? `相机看向测试场中心[0,${preset.value==='material-matrix'?4.175:2.25},0] m。` : '相机看向[0,0.5,0] m。';
     const query = new URLSearchParams(location.search); query.set('scene', preset.value);
     if (!example) query.delete('example');
     history.replaceState(null, '', `?${query}`);
     canvas.dataset.result = 'submitted'; canvas.dataset.submitted = String(++submitted);
-    committed = {values, mode, helpers};
+    committed = {values, mode, helpers,bench};
     byId('viewport-quality').textContent = `${canvas.width} × ${canvas.height}物理像素 · ${quality.label}`;
     status.dataset.state = 'submitted';
     status.textContent = `操作 ${submitted} 已提交并呈现 · 累计 ${frames} 个真实帧 · 本次调用 ${elapsed.toFixed(1)} ms（CPU墙钟，非GPU帧时/FPS）。`;
@@ -182,6 +192,7 @@ async function draw(operation = 'parameters') {
   }
 }
 controls();
+installBenchControls(edited,()=>void draw('bench'));
 preset.value = new URLSearchParams(location.search).get('scene') ?? 'model';
 defaults(); panels();
 form.addEventListener('submit', event => { event.preventDefault(); void draw(); });
@@ -203,7 +214,7 @@ const releaseNavigation=attachNavigation(canvas,{
   limits:Object.fromEntries(fields.slice(0,3).map(f=>[f.id,{min:f.min,max:f.max}])),
   read:()=>Object.fromEntries(['yaw','pitch','distance'].map(id=>[id,Number(byId(id).value)])),
   write:values=>{for(const id of ['yaw','pitch','distance']){byId(id).value=values[id];output(fields.find(f=>f.id===id));}},
-  reset:()=>preset.value==='model'?{yaw:35,pitch:15,distance:3.8}:isInstances(preset.value)?{yaw:35,pitch:40,distance:preset.value==='instances-64'?18:65}:isBoard(preset.value)?boardCamera(preset.value):Object.fromEntries(fields.slice(0,3).map(f=>[f.id,f.value])),
+  reset:()=>preset.value==='model'?{yaw:35,pitch:15,distance:3.8}:isBench(preset.value)?{yaw:35,pitch:22,distance:8}:isInstances(preset.value)?{yaw:35,pitch:40,distance:preset.value==='instances-64'?18:65}:isBoard(preset.value)?boardCamera(preset.value):Object.fromEntries(fields.slice(0,3).map(f=>[f.id,f.value])),
   render:()=>void draw('navigation'),
 });
 window.addEventListener('pagehide',event=>{if(!event.persisted)releaseNavigation();});

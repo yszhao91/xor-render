@@ -128,6 +128,32 @@ impl BrowserScene {
         serde_json::to_string(&self.demo.material_report()).map_err(js)
     }
 
+    /// 灯光示例只投影原CanvasSceneLight，范围m、聚光半角度；强度沿原相对标尺。
+    pub fn configure_lighting(
+        &mut self,
+        values: &[f32],
+        enabled: bool,
+        shadows: bool,
+    ) -> Result<(), JsValue> {
+        self.demo
+            .configure_lighting(values, enabled, shadows)
+            .map_err(js)
+    }
+    /// 原Owner热更新曝光/Bloom/色调映射，不重新创建设备或Renderer。
+    pub fn configure_post(
+        &mut self,
+        values: &[f32],
+        operator: &str,
+        enabled: bool,
+    ) -> Result<(), JsValue> {
+        self.demo
+            .configure_post(values, operator, enabled)
+            .map_err(js)
+    }
+    /// 当前真实场景灯及后处理参数，不是页面预设推断。
+    pub fn lighting_report(&self) -> Result<String, JsValue> {
+        serde_json::to_string(&self.demo.lighting_report()).map_err(js)
+    }
     pub fn diagnostics(&self) -> Result<String, JsValue> {
         self.demo.diagnostics_json().map_err(js)
     }

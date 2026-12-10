@@ -1,6 +1,7 @@
 //! 用实际生产编译器验证future分支、原错误、完整参数/batch缓存身份；不证明GPU已执行。
 mod cache;
 mod combinations;
+mod post_settings;
 use super::*;
 use crate::production::{
     EnvironmentBatchGraphPlan, EnvironmentBatchScope, EnvironmentGraphAccess, EnvironmentGraphRole,

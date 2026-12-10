@@ -6,6 +6,9 @@ use xor_render::{
     canvas_wgpu::{WgpuCanvasAttachments, WgpuCanvasRenderer},
     production::ProductionRendererConfig,
 };
+#[cfg(target_arch = "wasm32")]
+#[path = "bench.rs"]
+mod bench;
 #[path = "../shared/environment_ready.rs"]
 mod environment_ready;
 #[path = "frame.rs"]
@@ -158,7 +161,8 @@ impl Demo {
     }
 
     pub fn studio_ready(&self) -> bool {
-        self.inputs.assets.environments.is_empty()
+        self.renderer.scene_snapshot().environment.mode
+            != xor_render::canvas_scene::EnvironmentMode::HdrIbl
             || environment_ready::hdr_ready(&self.renderer.diagnostics().environment)
     }
 

@@ -6,7 +6,7 @@
 
 ## 按能力浏览
 
-左侧目录由`catalog.json`组织，8组21个独立URL；各例复用同一真实WASM/Renderer，带输入、用途、API和验收边界。`?example=pso-reuse`直接打开PSO实验。
+左侧目录由`catalog.json`组织，9组30个独立URL；各例复用同一真实WASM/Renderer，带输入、用途、API和验收边界。`?example=pso-reuse`直接打开PSO实验。
 
 | 分组 | 可执行案例 |
 | --- | --- |
@@ -208,3 +208,11 @@ FPS来自已成功完成宿主render调用的实际间隔，包含浏览器调�
 低层宿主可以复用独立的performance.mjs:createFrameLoop：提供异步frame回调（实际提交成功返回true，忙时false）、report回调和onError；通过setRunning/reset/dispose管理会话。它只负责浏览器宿主遥测及生命周期，GPU、空间算法与数值Owner不迁到JS。若宿主还有交互提交，调用observeFrame记录该次调用墙钟，避免只数连续循环而漏掉其它实际帧。
 
 对照规范：[MDN rAF](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame)、[页面可见性](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API)、[WebGPU计时边界](https://webgpufundamentals.org/webgpu/lessons/webgpu-timing.html)。本地dev与公开Pages release须分别测量；短窗口不证明持续游戏场景性能达标。
+
+## 独立灯光与HDR后处理
+
+lighting-directional/point/spot分别隔离原三种直接光源，HDR环境关闭；point-shadow/spot-shadow独立切换原局部阴影，保持光能与几何；lighting-mixed用九盏彩色Point/Spot验证原GPU灯表/Forward+消费。灯位标记为不投影的小球，范围用m、聚光输入为半角度。局部强度目前是原相对能量标尺（1000对应1，Shader原上限16），不是校准的lm/cd；物理单位、IES/cookie及面光/线光GPU路径仍开放，不把旧CPU AreaLight结构当成已接GPU。
+
+post-bloom/tonemap/exposure共用12/6倍HDR发光场景，提供Bloom真实Pass开关、阈值/软膝/强度、EV和ACES/Reinhard。PostProcessSettings是原Production配置Owner的可热更新子集，复用BloomConfig和数值域，typed错误区分非有限/越界；无效请求保留旧值。原FrameGraph复用键增加Bloom拓扑，关闭后实际不编码Bloom Pass，下一帧附件/预算/旧读者仍沿原计划；不重建Renderer或Device。光照关闭不等于发光标记不可见，Bloom/发光也不等于GI或面积光照。
+
+相机/视口更新沿最近提交的灯光与后处理选项，不泄露未应用的面板编辑。离开后处理场景恢复原默认后处理参数，避免污染其它示例。复制JavaScript包含当前真实配置调用；原生/WASM复用同一灯光作者夹具。更多后处理、天空/体积及完整参考画质保持原规划开放。

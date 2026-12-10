@@ -48,6 +48,10 @@ pub(super) fn compile_with_draw_count(
     auxiliary: &std::sync::Arc<crate::production::AuxiliaryGraphLayout>,
 ) -> Result<SceneFrameGraphPlan, ProductionGraphError> {
     let compatible = same_shadow_owners
+        && current
+            .passes()
+            .contains(&crate::production::ProductionPass::BloomExtract)
+            == config.bloom.enabled
         && current.auxiliary_outputs_layout() == auxiliary
         && current.draw_count_layout() == draw_count
         && current.shadow_caster_layout() == casters

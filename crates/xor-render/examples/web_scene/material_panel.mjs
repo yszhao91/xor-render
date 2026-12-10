@@ -1,7 +1,8 @@
+import {isBench} from './bench.mjs';
 // 材质测试场的标尺/实际作者输入投影，不实现着色或材料求值。
 export const isInstances = scene => ['instances-64','instances-1024'].includes(scene);
 export const isBoard = scene => scene.startsWith('material-');
-export const knownScene = scene => isInstances(scene) || ['model','lab','material-matrix','material-normal','material-coat','material-transmission'].includes(scene);
+export const knownScene = scene => isBench(scene) || isInstances(scene) || ['model','lab','material-matrix','material-normal','material-coat','material-transmission'].includes(scene);
 export function boardCamera(scene) {
   return {yaw:0,pitch:8,distance:scene==='material-matrix'?13:9};
 }

@@ -13,7 +13,8 @@ pub use super::assets::{
     RenderTextureValidationError,
 };
 pub use super::config::{
-    BloomConfig, DebugViewMode, ProductionRendererConfig, ShadowQuality, TonemapOperator,
+    BloomConfig, DebugViewMode, PostProcessSettings, PostProcessSettingsError,
+    ProductionRendererConfig, ShadowQuality, TonemapOperator,
 };
 pub use super::diagnostics::{FrameAttachmentPoolDiagnostics, SharedSurfaceDiagnostics};
 pub use super::diagnostics::{

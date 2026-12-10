@@ -18,7 +18,7 @@ export async function loadShowcase() {
     }
   }
   const query=new URLSearchParams(location.search);
-  const id=query.get('example')??(query.get('scene')==='lab'?'xsl-stripes':['material-','instances-'].some(prefix=>query.get('scene')?.startsWith(prefix))?query.get('scene'):'pbr-model');
+  const id=query.get('example')??(query.get('scene')==='lab'?'xsl-stripes':['material-','instances-','lighting-','post-'].some(prefix=>query.get('scene')?.startsWith(prefix))?query.get('scene'):'pbr-model');
   const selected=data.examples.find(e=>e.id===id);
   if(!selected)throw new Error(`没有示例：${id}`);
   if(selected.aa&&query.has('aa')&&selected.aa!==query.get('aa'))throw new Error('example与aa参数冲突');

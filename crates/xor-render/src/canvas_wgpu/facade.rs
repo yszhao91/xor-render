@@ -7,6 +7,7 @@ mod cpu_preparation;
 mod environment;
 mod environment_preparation;
 pub(super) mod lightmap;
+mod post_settings;
 mod resource_diagnostics;
 mod simulation;
 mod texture_encoding;

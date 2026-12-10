@@ -2,19 +2,19 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Xor Render · HDR / XSL / PSO 实验室</title>
+<title>Xor Render · 渲染能力实验室</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath stroke='%2375beff' stroke-width='3' d='m3 3 10 10M3 13 13 3'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./studio.css">
 </head>
 <body>
 <a class="skip" href="#scene">跳至真实渲染视口</a>
-<header><a class="brand" href="../">Xor Render</a><span>HDR / XSL / PSO 实验室</span><nav aria-label="项目导航"><a href="../api/xor_render/index.html">Rust API</a><a href="https://github.com/yszhao91/xor-render">源码与能力说明</a><a href="https://yszhao91.github.io/xor-ui/demos/">UI 实验室</a></nav></header>
+<header><a class="brand" href="../">Xor Render</a><span>灯光 / 材质 / 后处理</span><nav aria-label="项目导航"><a href="../api/xor_render/index.html">Rust API</a><a href="https://github.com/yszhao91/xor-render">源码与能力说明</a><a href="https://yszhao91.github.io/xor-ui/demos/">UI 实验室</a></nav></header>
 <div id="pipeline-trace" class="pipeline" aria-label="真实调用链">准备原模型/材质或XSL → 原资产 → 按需PSO → HDR / IBL → GPU呈现</div>
 <main class="layout">
 <form id="controls" aria-label="场景参数">
 <h1>能力示例 <small id="example-count"></small></h1><nav id="example-catalog" aria-label="渲染能力示例">正在载入目录…</nav>
 <h2 class="inputs-heading">场景输入</h2><fieldset id="settings" disabled>
-<label for="scene-preset">展示场景</label><select id="scene-preset"><option value="model">ToyCar · 真实材质模型</option><option value="instances-64">实例化 · 64个共享方块</option><option value="instances-1024">实例化 · 1024个共享方块</option><option value="lab">XSL · 程序几何实验室</option><option value="material-matrix">材质 · 金属度/粗糙度矩阵</option><option value="material-normal">材质 · 法线对照</option><option value="material-coat">材质 · 涂层对照</option><option value="material-transmission">材质 · 透射对照</option></select>
+<label for="scene-preset">展示场景</label><select id="scene-preset"><option value="model">ToyCar · 真实材质模型</option><option value="instances-64">实例化 · 64个共享方块</option><option value="instances-1024">实例化 · 1024个共享方块</option><option value="lighting-directional">独立方向光</option><option value="lighting-point">点光源</option><option value="lighting-spot">聚光灯</option><option value="lighting-point-shadow">点光六面阴影</option><option value="lighting-spot-shadow">聚光阴影</option><option value="lighting-mixed">九灯混合</option><option value="post-bloom">Bloom辉光</option><option value="post-tonemap">色调映射</option><option value="post-exposure">曝光EV</option><option value="lab">XSL · 程序几何实验室</option><option value="material-matrix">材质 · 金属度/粗糙度矩阵</option><option value="material-normal">材质 · 法线对照</option><option value="material-coat">材质 · 涂层对照</option><option value="material-transmission">材质 · 透射对照</option></select>
 <div id="parameter-groups"></div>
 <label for="display-style">显示模式</label>
 <select id="display-style"><option value="shaded">PBR 着色</option><option value="wireframe">网格线框</option><option value="shaded-edges">着色 + 三角边线</option></select>
@@ -25,7 +25,7 @@
 </form>
 <section class="viewer" aria-label="真实渲染视口">
 <div class="example-intro"><h2 id="example-title">真实渲染示例</h2><p id="example-description"></p><p id="example-api" class="note"></p></div>
-<div class="stage"><canvas id="scene" tabindex="0" aria-describedby="navigation-help" width="960" height="540" aria-label="原场景渲染器的真实WebGPU输出">需要Canvas和WebGPU。</canvas><div class="caption"><span id="scene-description">等待真实场景…</span> · Poly Haven Studio Small 09 · ACES · <span id="viewport-quality">等待物理像素与场景采样配置…</span></div></div>
+<div class="stage"><canvas id="scene" tabindex="0" aria-describedby="navigation-help" width="960" height="540" aria-label="原场景渲染器的真实WebGPU输出">需要Canvas和WebGPU。</canvas><div class="caption"><span id="scene-description">等待真实场景…</span> · <span id="environment-caption">Poly Haven Studio Small 09</span> · <span id="tone-caption">ACES</span> · <span id="viewport-quality">等待物理像素与场景采样配置…</span></div></div>
 <section id="performance-panel" aria-label="持续渲染性能" data-state="paused">
 <div class="actions"><button id="performance-toggle" type="button" aria-pressed="false">开始连续渲染</button><button id="performance-reset" type="button">重置统计</button><span id="performance-state">已暂停</span></div>
 <dl class="metrics"><div><dt>渲染提交 FPS</dt><dd id="frame-fps">—</dd></div><div><dt>平均帧间隔</dt><dd id="frame-ms">—</dd></div><div><dt>最大帧间隔</dt><dd id="frame-max">—</dd></div><div><dt>宿主提交墙钟</dt><dd id="frame-host">—</dd></div><div><dt>超过16.67 / 33.33ms</dt><dd id="frame-slow">—</dd></div></dl>
@@ -33,6 +33,21 @@
 <details><summary>帧率原始统计</summary><pre id="performance-receipt"></pre></details>
 </section>
 <p id="navigation-help" class="note">拖动旋转 · 滚轮缩放 · 双击复位；触控单指旋转、双指缩放。聚焦画布后可用方向键、＋/－和Home。</p>
+<section id="bench-panel" hidden><h2>灯光 / 后处理输入</h2><fieldset id="bench-settings">
+<div id="light-controls"><label><input id="light-enabled" type="checkbox" checked>启用实际光源</label><div id="local-light-controls">
+<label>原局部强度（1000=1相对能量）<output id="light-power-value"></output><input id="light-power" type="range" min="0" max="16000" step="100" value="4000"></label>
+<label>范围 m<output id="light-range-value"></output><input id="light-range" type="range" min="0.1" max="30" step="0.1" value="6"></label>
+<label id="spot-control">聚光半角 °<output id="light-cone-value"></output><input id="light-cone" type="range" min="1" max="89" step="1" value="30"></label>
+<label id="shadow-control"><input id="light-shadows" type="checkbox" checked>启用原局部阴影（512px）</label></div></div>
+<div id="post-controls"><label><input id="post-enabled" type="checkbox" checked>启用真实Bloom Pass</label>
+<label>曝光 EV<output id="post-exposure-value"></output><input id="post-exposure" type="range" min="-12" max="12" step="0.1" value="0"></label>
+<label>线性HDR阈值<output id="post-threshold-value"></output><input id="post-threshold" type="range" min="0" max="32" step="0.1" value="1"></label>
+<label>软膝<output id="post-knee-value"></output><input id="post-knee" type="range" min="0.001" max="8" step="0.001" value="0.5"></label>
+<label>Bloom强度<output id="post-intensity-value"></output><input id="post-intensity" type="range" min="0" max="4" step="0.01" value="0.6"></label>
+<label>色调映射<select id="post-operator"><option value="aces">ACES</option><option value="reinhard">Reinhard</option></select></label></div>
+<button id="apply-bench" type="button">应用灯光 / 后处理参数</button></fieldset>
+<p class="note">场景长度m，关闭HDR环境以隔离光源；小球只标示灯的位置。局部强度沿原相对标尺，尚非校准lm/cd。发光面和Bloom不等于区域光照或全局光照。面积光GPU、物理单位与其它后处理仍须独立补齐。</p>
+<details><summary>原场景灯光和后处理收据</summary><pre id="bench-receipt"></pre></details></section>
 <section id="material-panel" hidden><h2>材质测试场</h2><p id="material-scale" class="note"></p><p id="material-note" class="note"></p><label id="comparison-toggle"><input id="comparison-enabled" type="checkbox" checked> 启用被比较特性（关闭可与基准对照）</label><div id="material-values" class="material-values"></div><details><summary>实际材质参数与来源</summary><pre id="material-receipt"></pre></details></section>
 <p id="status" role="status" aria-live="polite" data-state="busy">正在初始化真实渲染器…</p>
 <div class="actions"><button id="draw" disabled type="button">重绘 / 重试</button><a href="./assets/README.md">HDR 来源 / CC0</a></div>
@@ -54,7 +69,7 @@
 <button id="apply-xsl" class="primary" disabled type="button">编译并应用 XSL</button>
 <p id="xsl-help" class="note">候选语法/类型失败保留上次程序和画面。IR验证成功与GPU管线创建分别发生，以下收据仅代表前者。</p>
 <details><summary>最近一次 XSL 编译收据</summary><pre id="program-receipt">等待原编译器…</pre></details>
-</section><h2>本页验收边界</h2><p class="note">两个场景共用原Renderer、HDR和PSO链。模型、材质族、纹理、阴影、后处理、全局光照、大场景和持续帧时仍逐项验收；正常出图不能代替参考画质和性能对照。</p>
+</section><h2>本页验收边界</h2><p class="note">各场景共用原Renderer、HDR和PSO链。模型、材质族、纹理、阴影、后处理、全局光照、大场景和持续帧时仍逐项验收；正常出图不能代替参考画质和性能对照。</p>
 <a href="./README.md">运行方式与完整接入</a>
 </aside>
 </main><script type="module" src="./main.mjs"></script>

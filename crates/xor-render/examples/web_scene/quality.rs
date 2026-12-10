@@ -9,6 +9,7 @@ pub(crate) fn config(
     sample_shading: bool,
 ) -> ProductionRendererConfig {
     ProductionRendererConfig {
+        default_directional_light_when_empty: false,
         scene_msaa: if sample_shading {
             SceneMsaaMode::Msaa4xSampleShading
         } else {
