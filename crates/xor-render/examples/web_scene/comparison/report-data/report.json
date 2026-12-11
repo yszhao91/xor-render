@@ -1,0 +1,2846 @@
+{
+  "schema": "xor-render-comparison-report/1",
+  "date": "2026-12-11",
+  "cases": [
+    "lighting-directional",
+    "lighting-mixed",
+    "instances-64",
+    "instances-1024",
+    "material-matrix",
+    "material-normal",
+    "lighting-spot-shadow"
+  ],
+  "images": {
+    "lighting-directional": {
+      "xor": "images/web-xor-lighting-directional.png",
+      "three": "images/web-three-lighting-directional.png",
+      "app_xor": "images/app-xor-lighting-directional.png",
+      "app_ue": "images/app-ue-lighting-directional.png"
+    },
+    "lighting-mixed": {
+      "xor": "images/web-xor-lighting-mixed.png",
+      "three": "images/web-three-lighting-mixed.png",
+      "app_xor": "images/app-xor-lighting-mixed.png",
+      "app_ue": "images/app-ue-lighting-mixed.png"
+    },
+    "instances-64": {
+      "xor": "images/web-xor-instances-64.png",
+      "three": "images/web-three-instances-64.png",
+      "app_xor": "images/app-xor-instances-64.png",
+      "app_ue": "images/app-ue-instances-64.png"
+    },
+    "instances-1024": {
+      "xor": "images/web-xor-instances-1024.png",
+      "three": "images/web-three-instances-1024.png",
+      "app_xor": "images/app-xor-instances-1024.png",
+      "app_ue": "images/app-ue-instances-1024.png"
+    },
+    "material-matrix": {
+      "xor": "images/web-xor-material-matrix.png",
+      "three": "images/web-three-material-matrix.png",
+      "app_xor": "images/app-xor-material-matrix.png",
+      "app_ue": "images/app-ue-material-matrix.png"
+    },
+    "material-normal": {
+      "xor": "images/web-xor-material-normal.png",
+      "three": "images/web-three-material-normal.png",
+      "app_xor": "images/app-xor-material-normal.png",
+      "app_ue": "images/app-ue-material-normal.png"
+    },
+    "lighting-spot-shadow": {
+      "xor": "images/web-xor-lighting-spot-shadow.png",
+      "three": "images/web-three-lighting-spot-shadow.png",
+      "app_xor": "images/app-xor-lighting-spot-shadow.png",
+      "app_ue": "images/app-ue-lighting-spot-shadow.png"
+    }
+  },
+  "web": {
+    "rows": [
+      {
+        "case": "lighting-directional",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 164.5274212368728,
+        "interval_ms": {
+          "count": 1974,
+          "mean": 6.078014184397163,
+          "p50": 6.099999999976717,
+          "p95": 6.7999999999883585,
+          "p99": 7.900000000023283,
+          "max": 13.699999999953434,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1974,
+          "mean": 0.8952380952381012,
+          "p50": 0.8999999999650754,
+          "p95": 1.2999999999883585,
+          "p99": 1.599999999976717,
+          "max": 2,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 132,
+          "mean": 3.556817454545455,
+          "p50": 3.407872,
+          "p95": 4.9152,
+          "p99": 6.094848,
+          "max": 6.094848,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "lighting-directional",
+        "engine": "three",
+        "width": 1280,
+        "height": 720,
+        "fps": 164.9038061131007,
+        "interval_ms": {
+          "count": 1980,
+          "mean": 6.064141414141414,
+          "p50": 6.099999999976717,
+          "p95": 6.599999999976717,
+          "p99": 7.2000000000116415,
+          "max": 11.900000000023283,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1980,
+          "mean": 0.6940404040404393,
+          "p50": 0.7000000000116415,
+          "p95": 1,
+          "p99": 1.2999999999883585,
+          "max": 1.8999999999650754,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 132,
+          "mean": 2.9883423030303065,
+          "p50": 2.818048,
+          "p95": 4.784128,
+          "p99": 5.24288,
+          "max": 5.24288,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "lighting-directional",
+        "engine": "three",
+        "width": 1280,
+        "height": 720,
+        "fps": 165.00275004583426,
+        "interval_ms": {
+          "count": 1980,
+          "mean": 6.060505050505045,
+          "p50": 6.099999999976717,
+          "p95": 6.7000000000116415,
+          "p99": 7.599999999976717,
+          "max": 9.799999999988358,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1980,
+          "mean": 0.552727272728431,
+          "p50": 0.5999999999767169,
+          "p95": 0.8000000000465661,
+          "p99": 1,
+          "max": 1.400000000023283,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 132,
+          "mean": 2.921316848484851,
+          "p50": 2.818048,
+          "p95": 4.25984,
+          "p99": 5.373952,
+          "max": 5.373952,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "lighting-directional",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 163.68179925031237,
+        "interval_ms": {
+          "count": 1965,
+          "mean": 6.10941475826972,
+          "p50": 6.099999999976717,
+          "p95": 6.899999999965075,
+          "p99": 9.099999999976717,
+          "max": 13,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1965,
+          "mean": 0.9189821882961963,
+          "p50": 0.8999999999650754,
+          "p95": 1.3999999999650754,
+          "p99": 1.6999999999534339,
+          "max": 2.099999999976717,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 131,
+          "mean": 3.8261017404580184,
+          "p50": 3.735552,
+          "p95": 5.177344,
+          "p99": 6.356992,
+          "max": 6.422528,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "lighting-mixed",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 81.50339597483229,
+        "interval_ms": {
+          "count": 978,
+          "mean": 12.269427402862986,
+          "p50": 12.099999999976717,
+          "p95": 22.20000000001164,
+          "p99": 24.899999999965075,
+          "max": 28.399999999965075,
+          "over_16_67ms": 177,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 978,
+          "mean": 0.9405930470344316,
+          "p50": 0.8999999999650754,
+          "p95": 1.5,
+          "p99": 1.8000000000465661,
+          "max": 2.199999999953434,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 65,
+          "mean": 10.063304861538462,
+          "p50": 9.764864,
+          "p95": 12.910592,
+          "p99": 14.352384,
+          "max": 14.352384,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "lighting-mixed",
+        "engine": "three",
+        "width": 1280,
+        "height": 720,
+        "fps": 122.9658530078697,
+        "interval_ms": {
+          "count": 1475,
+          "mean": 8.132338983050856,
+          "p50": 8,
+          "p95": 11.100000000034925,
+          "p99": 13.200000000011642,
+          "max": 19.099999999976717,
+          "over_16_67ms": 6,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1475,
+          "mean": 0.6105084745767053,
+          "p50": 0.5999999999767169,
+          "p95": 0.9000000000232831,
+          "p99": 1.2999999999883585,
+          "max": 2,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 98,
+          "mean": 6.805044244897962,
+          "p50": 6.684672,
+          "p95": 8.781824,
+          "p99": 10.944512,
+          "max": 10.944512,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "lighting-mixed",
+        "engine": "three",
+        "width": 1280,
+        "height": 720,
+        "fps": 128.40382628403876,
+        "interval_ms": {
+          "count": 1541,
+          "mean": 7.7879299156391655,
+          "p50": 7.7000000000116415,
+          "p95": 10.900000000023283,
+          "p99": 14.799999999988358,
+          "max": 19,
+          "over_16_67ms": 5,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1541,
+          "mean": 0.6487994808566924,
+          "p50": 0.6000000000349246,
+          "p95": 1,
+          "p99": 1.2000000000116415,
+          "max": 1.7000000000116415,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 103,
+          "mean": 6.594321398058251,
+          "p50": 6.356992,
+          "p95": 8.126464,
+          "p99": 9.961472,
+          "max": 10.092544,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "lighting-mixed",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 83.2110458911421,
+        "interval_ms": {
+          "count": 998,
+          "mean": 12.017635270541058,
+          "p50": 11.900000000023283,
+          "p95": 21.20000000001164,
+          "p99": 24.099999999976717,
+          "max": 30.5,
+          "over_16_67ms": 178,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 998,
+          "mean": 0.9609218436854501,
+          "p50": 0.9000000000232831,
+          "p95": 1.5,
+          "p99": 1.8999999999650754,
+          "max": 2.800000000046566,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 66,
+          "mean": 9.782737454545455,
+          "p50": 9.633792,
+          "p95": 11.79648,
+          "p99": 13.1072,
+          "max": 13.1072,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "instances-64",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 164.9367742365422,
+        "interval_ms": {
+          "count": 1980,
+          "mean": 6.062929292929311,
+          "p50": 6.099999999976717,
+          "p95": 7.099999999976717,
+          "p99": 8,
+          "max": 13.099999999976717,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1980,
+          "mean": 0.7505050505050505,
+          "p50": 0.7000000000116415,
+          "p95": 1.2000000000116415,
+          "p99": 1.5,
+          "max": 2.400000000023283,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 132,
+          "mean": 2.8920242424242457,
+          "p50": 2.818048,
+          "p95": 4.063232,
+          "p99": 5.111808,
+          "max": 5.24288,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "instances-64",
+        "engine": "three",
+        "width": 1280,
+        "height": 720,
+        "fps": 164.9161676147953,
+        "interval_ms": {
+          "count": 1980,
+          "mean": 6.0636868686868866,
+          "p50": 6.099999999976717,
+          "p95": 7.100000000034925,
+          "p99": 8.100000000034925,
+          "max": 9.200000000011642,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1980,
+          "mean": 0.47979797979909694,
+          "p50": 0.40000000002328306,
+          "p95": 0.8999999999650754,
+          "p99": 1.099999999976717,
+          "max": 3.599999999976717,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 132,
+          "mean": 2.503276606060606,
+          "p50": 2.359296,
+          "p95": 4.063232,
+          "p99": 4.9152,
+          "max": 5.111808,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "instances-64",
+        "engine": "three",
+        "width": 1280,
+        "height": 720,
+        "fps": 164.99808432309956,
+        "interval_ms": {
+          "count": 1981,
+          "mean": 6.060676426047457,
+          "p50": 6.099999999976717,
+          "p95": 6.400000000023283,
+          "p99": 6.600000000034925,
+          "max": 6.900000000023283,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1981,
+          "mean": 0.6261988894490089,
+          "p50": 0.6000000000349246,
+          "p95": 0.8000000000465661,
+          "p99": 1,
+          "max": 1.7000000000116415,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 132,
+          "mean": 2.2828373333333314,
+          "p50": 2.228224,
+          "p95": 2.94912,
+          "p99": 3.145728,
+          "max": 3.145728,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "instances-64",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 164.83974145398847,
+        "interval_ms": {
+          "count": 1979,
+          "mean": 6.066498231430003,
+          "p50": 6.099999999976717,
+          "p95": 6.7000000000116415,
+          "p99": 7.5,
+          "max": 17.20000000001164,
+          "over_16_67ms": 1,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1979,
+          "mean": 1.0079838302159814,
+          "p50": 1,
+          "p95": 1.400000000023283,
+          "p99": 1.8000000000465661,
+          "max": 2.7000000000116415,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 132,
+          "mean": 2.6919408484848497,
+          "p50": 2.686976,
+          "p95": 3.2768,
+          "p99": 3.538944,
+          "max": 5.505024,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "instances-1024",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 164.95515620311392,
+        "interval_ms": {
+          "count": 1979,
+          "mean": 6.062253663466403,
+          "p50": 6.099999999976717,
+          "p95": 6.600000000034925,
+          "p99": 7.199999999953434,
+          "max": 11.900000000023283,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1979,
+          "mean": 0.9794340576044333,
+          "p50": 1,
+          "p95": 1.3000000000465661,
+          "p99": 1.599999999976717,
+          "max": 2.3999999999650754,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 132,
+          "mean": 2.9962860606060606,
+          "p50": 3.014656,
+          "p95": 3.473408,
+          "p99": 3.60448,
+          "max": 4.063232,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "instances-1024",
+        "engine": "three",
+        "width": 1280,
+        "height": 720,
+        "fps": 165.00604494100972,
+        "interval_ms": {
+          "count": 1979,
+          "mean": 6.060384032339566,
+          "p50": 6.099999999976717,
+          "p95": 6.600000000034925,
+          "p99": 7.100000000034925,
+          "max": 8.299999999988358,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1979,
+          "mean": 0.6064173825161165,
+          "p50": 0.6000000000349246,
+          "p95": 0.8999999999650754,
+          "p99": 1,
+          "max": 1.400000000023283,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 132,
+          "mean": 2.8468441212121234,
+          "p50": 2.818048,
+          "p95": 4.325376,
+          "p99": 5.177344,
+          "max": 5.701632,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "instances-1024",
+        "engine": "three",
+        "width": 1280,
+        "height": 720,
+        "fps": 162.02392456099477,
+        "interval_ms": {
+          "count": 1945,
+          "mean": 6.1719280205655345,
+          "p50": 6.099999999976717,
+          "p95": 7.300000000046566,
+          "p99": 9.900000000023283,
+          "max": 23.199999999953434,
+          "over_16_67ms": 2,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1945,
+          "mean": 0.4548586118262163,
+          "p50": 0.40000000002328306,
+          "p95": 0.9000000000232831,
+          "p99": 1.099999999976717,
+          "max": 1.400000000023283,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 129,
+          "mean": 2.9902705116279082,
+          "p50": 2.818048,
+          "p95": 5.24288,
+          "p99": 7.340032,
+          "max": 10.223616,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "instances-1024",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 160.28339237341115,
+        "interval_ms": {
+          "count": 1923,
+          "mean": 6.238949557982319,
+          "p50": 6.099999999976717,
+          "p95": 8.20000000006985,
+          "p99": 10.29999999993015,
+          "max": 19.600000000093132,
+          "over_16_67ms": 2,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1923,
+          "mean": 0.9882995319807344,
+          "p50": 0.9000000000232831,
+          "p95": 1.5,
+          "p99": 2,
+          "max": 2.700000000069849,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 128,
+          "mean": 3.416064,
+          "p50": 3.145728,
+          "p95": 5.308416,
+          "p99": 8.060928,
+          "max": 8.84736,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "material-matrix",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 88.67627326293717,
+        "interval_ms": {
+          "count": 1064,
+          "mean": 11.276973684210482,
+          "p50": 10.400000000023283,
+          "p95": 19.900000000023283,
+          "p99": 41.20000000006985,
+          "max": 54.5,
+          "over_16_67ms": 95,
+          "over_33_33ms": 20
+        },
+        "host_ms": {
+          "count": 1064,
+          "mean": 1.1315789473687492,
+          "p50": 1,
+          "p95": 2,
+          "p99": 3.700000000069849,
+          "max": 7.400000000023283,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 71,
+          "mean": 10.171925633802816,
+          "p50": 9.109504,
+          "p95": 25.427968,
+          "p99": 36.503552,
+          "max": 36.503552,
+          "over_16_67ms": 4,
+          "over_33_33ms": 1
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "material-matrix",
+        "engine": "three",
+        "width": 1280,
+        "height": 720,
+        "fps": 148.77161434268314,
+        "interval_ms": {
+          "count": 1787,
+          "mean": 6.721712367095665,
+          "p50": 6.199999999953434,
+          "p95": 10.599999999976717,
+          "p99": 16.800000000046566,
+          "max": 24.599999999976717,
+          "over_16_67ms": 20,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1787,
+          "mean": 0.6757694459986724,
+          "p50": 0.6000000000931323,
+          "p95": 1,
+          "p99": 1.400000000023283,
+          "max": 2.099999999976717,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 119,
+          "mean": 4.94053324369748,
+          "p50": 4.063232,
+          "p95": 10.223616,
+          "p99": 11.403264,
+          "max": 15.925248,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "material-matrix",
+        "engine": "three",
+        "width": 1280,
+        "height": 720,
+        "fps": 34.39272982878961,
+        "interval_ms": {
+          "count": 411,
+          "mean": 29.07591240875901,
+          "p50": 11.699999999953434,
+          "p95": 82.89999999990687,
+          "p99": 97.40000000002328,
+          "max": 163.40000000002328,
+          "over_16_67ms": 184,
+          "over_33_33ms": 160
+        },
+        "host_ms": {
+          "count": 411,
+          "mean": 0.8111922141128285,
+          "p50": 0.7000000000698492,
+          "p95": 1.3000000000465661,
+          "p99": 1.6000000000931323,
+          "max": 3.099999999976717,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 28,
+          "mean": 23.288685714285712,
+          "p50": 7.405568,
+          "p95": 72.41728,
+          "p99": 77.66016,
+          "max": 77.66016,
+          "over_16_67ms": 13,
+          "over_33_33ms": 9
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "material-matrix",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 83.37706256195007,
+        "interval_ms": {
+          "count": 1001,
+          "mean": 11.993706293706246,
+          "p50": 11,
+          "p95": 22.300000000046566,
+          "p99": 31,
+          "max": 39.59999999997672,
+          "over_16_67ms": 141,
+          "over_33_33ms": 5
+        },
+        "host_ms": {
+          "count": 1001,
+          "mean": 1.0809190809172202,
+          "p50": 1,
+          "p95": 1.6999999999534339,
+          "p99": 2.300000000046566,
+          "max": 4.400000000023283,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 67,
+          "mean": 10.589443820895521,
+          "p50": 9.109504,
+          "p95": 21.62688,
+          "p99": 34.07872,
+          "max": 34.07872,
+          "over_16_67ms": 5,
+          "over_33_33ms": 1
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "material-normal",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 128.65058534349873,
+        "interval_ms": {
+          "count": 1544,
+          "mean": 7.772992227979275,
+          "p50": 7.300000000046566,
+          "p95": 12.900000000023283,
+          "p99": 16.70000000006985,
+          "max": 25.300000000046566,
+          "over_16_67ms": 16,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1544,
+          "mean": 1.0577072538826777,
+          "p50": 1,
+          "p95": 1.599999999976717,
+          "p99": 2.5,
+          "max": 5.200000000069849,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 103,
+          "mean": 5.867062679611651,
+          "p50": 5.177344,
+          "p95": 9.633792,
+          "p99": 10.551296,
+          "max": 11.010048,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "material-normal",
+        "engine": "three",
+        "width": 1280,
+        "height": 720,
+        "fps": 156.0900077420638,
+        "interval_ms": {
+          "count": 1875,
+          "mean": 6.406560000000025,
+          "p50": 6.099999999976717,
+          "p95": 9.400000000023283,
+          "p99": 12.5,
+          "max": 20.800000000046566,
+          "over_16_67ms": 7,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1875,
+          "mean": 0.5350933333327994,
+          "p50": 0.5,
+          "p95": 0.9000000000232831,
+          "p99": 1.2999999999301508,
+          "max": 6.900000000023283,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 125,
+          "mean": 3.8204866559999995,
+          "p50": 3.2768,
+          "p95": 6.815744,
+          "p99": 9.109504,
+          "max": 11.075584,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "material-normal",
+        "engine": "three",
+        "width": 1280,
+        "height": 720,
+        "fps": 153.6193007156118,
+        "interval_ms": {
+          "count": 1844,
+          "mean": 6.5095986984816,
+          "p50": 6.099999999976717,
+          "p95": 10,
+          "p99": 13.099999999976717,
+          "max": 29.70000000006985,
+          "over_16_67ms": 3,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1844,
+          "mean": 0.8790672451216417,
+          "p50": 0.7999999999301508,
+          "p95": 1.599999999976717,
+          "p99": 2.300000000046566,
+          "max": 4.5,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 123,
+          "mean": 3.881009951219513,
+          "p50": 3.538944,
+          "p95": 6.815744,
+          "p99": 8.51968,
+          "max": 9.109504,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "material-normal",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 140.40613620645092,
+        "interval_ms": {
+          "count": 1685,
+          "mean": 7.122195845697343,
+          "p50": 6.899999999906868,
+          "p95": 11.400000000023283,
+          "p99": 15.20000000006985,
+          "max": 23.699999999953434,
+          "over_16_67ms": 6,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1685,
+          "mean": 0.908961424335163,
+          "p50": 0.8000000000465661,
+          "p95": 1.5,
+          "p99": 1.900000000023283,
+          "max": 15.79999999993015,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 113,
+          "mean": 5.52184297345133,
+          "p50": 4.9152,
+          "p95": 8.781824,
+          "p99": 10.354688,
+          "max": 10.616832,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "lighting-spot-shadow",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 116.03094158442319,
+        "interval_ms": {
+          "count": 1392,
+          "mean": 8.61839080459765,
+          "p50": 8.300000000046566,
+          "p95": 14.800000000046566,
+          "p99": 19.100000000093132,
+          "max": 24.900000000023283,
+          "over_16_67ms": 34,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1392,
+          "mean": 0.9870689655169905,
+          "p50": 0.8000000000465661,
+          "p95": 1.900000000023283,
+          "p99": 2.6000000000931323,
+          "max": 3.199999999953434,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 93,
+          "mean": 7.144128688172039,
+          "p50": 6.684672,
+          "p95": 12.058624,
+          "p99": 20.578304,
+          "max": 20.578304,
+          "over_16_67ms": 2,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "lighting-spot-shadow",
+        "engine": "three",
+        "width": 1280,
+        "height": 720,
+        "fps": 157.90702327752922,
+        "interval_ms": {
+          "count": 1894,
+          "mean": 6.332840549102441,
+          "p50": 6.099999999976717,
+          "p95": 9.20000000006985,
+          "p99": 13.099999999976717,
+          "max": 24.099999999976717,
+          "over_16_67ms": 3,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1894,
+          "mean": 0.606071805701062,
+          "p50": 0.5,
+          "p95": 1.1000000000931323,
+          "p99": 1.400000000023283,
+          "max": 2,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 127,
+          "mean": 4.048783118110239,
+          "p50": 3.801088,
+          "p95": 6.88128,
+          "p99": 8.716288,
+          "max": 8.978432,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "lighting-spot-shadow",
+        "engine": "three",
+        "width": 1280,
+        "height": 720,
+        "fps": 159.5926429041688,
+        "interval_ms": {
+          "count": 1915,
+          "mean": 6.26595300261099,
+          "p50": 6.099999999976717,
+          "p95": 8.400000000023283,
+          "p99": 12.599999999976717,
+          "max": 26.699999999953434,
+          "over_16_67ms": 1,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1915,
+          "mean": 0.5676762402078317,
+          "p50": 0.5,
+          "p95": 1,
+          "p99": 1.400000000023283,
+          "max": 2,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 128,
+          "mean": 4.125184000000002,
+          "p50": 3.735552,
+          "p95": 6.619136,
+          "p99": 8.060928,
+          "max": 8.192,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "lighting-spot-shadow",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 112.1059426144172,
+        "interval_ms": {
+          "count": 1346,
+          "mean": 8.920133729569093,
+          "p50": 8.800000000046566,
+          "p95": 15.300000000046566,
+          "p99": 18.79999999993015,
+          "max": 24.29999999993015,
+          "over_16_67ms": 30,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1346,
+          "mean": 0.9524517087655053,
+          "p50": 0.8999999999068677,
+          "p95": 1.599999999976717,
+          "p99": 2.200000000069849,
+          "max": 2.699999999953434,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 89,
+          "mean": 7.3643318651685385,
+          "p50": 6.750208,
+          "p95": 10.81344,
+          "p99": 14.024704,
+          "max": 14.024704,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      }
+    ],
+    "focused": [
+      {
+        "case": "lighting-mixed",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 68.81652263855047,
+        "interval_ms": {
+          "count": 825,
+          "mean": 14.531393939393968,
+          "p50": 14.20000000006985,
+          "p95": 28.400000000023283,
+          "p99": 32.90000000002328,
+          "max": 36.5,
+          "over_16_67ms": 276,
+          "over_33_33ms": 7
+        },
+        "host_ms": {
+          "count": 825,
+          "mean": 1.5162424242410413,
+          "p50": 1.3000000000465661,
+          "p95": 2.900000000023283,
+          "p99": 4,
+          "max": 5,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 55,
+          "mean": 10.817014690909092,
+          "p50": 10.616832,
+          "p95": 14.811136,
+          "p99": 15.859712,
+          "max": 15.859712,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "lighting-mixed",
+        "engine": "three",
+        "width": 1280,
+        "height": 720,
+        "fps": 120.2458285037652,
+        "interval_ms": {
+          "count": 1442,
+          "mean": 8.316296809986115,
+          "p50": 7.5,
+          "p95": 14.100000000093132,
+          "p99": 18.699999999953434,
+          "max": 27.79999999993015,
+          "over_16_67ms": 30,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1442,
+          "mean": 0.6490984743407892,
+          "p50": 0.5,
+          "p95": 1.400000000023283,
+          "p99": 2.099999999976717,
+          "max": 3.200000000069849,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 96,
+          "mean": 7.039658666666665,
+          "p50": 6.684672,
+          "p95": 10.878976,
+          "p99": 13.500416,
+          "max": 13.500416,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "lighting-mixed",
+        "engine": "three",
+        "width": 1280,
+        "height": 720,
+        "fps": 140.46020294249936,
+        "interval_ms": {
+          "count": 1686,
+          "mean": 7.119454329774628,
+          "p50": 6.800000000046566,
+          "p95": 9.900000000023283,
+          "p99": 13.300000000046566,
+          "max": 19.400000000023283,
+          "over_16_67ms": 5,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1686,
+          "mean": 0.4455516014230456,
+          "p50": 0.40000000002328306,
+          "p95": 0.7000000000698492,
+          "p99": 1,
+          "max": 1.6999999999534339,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 113,
+          "mean": 5.982914831858412,
+          "p50": 5.57056,
+          "p95": 7.929856,
+          "p99": 8.912896,
+          "max": 9.240576,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "lighting-mixed",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 84.47341841887814,
+        "interval_ms": {
+          "count": 1012,
+          "mean": 11.838043478260847,
+          "p50": 11.599999999976717,
+          "p95": 21.300000000046566,
+          "p99": 26.599999999976717,
+          "max": 30.900000000023283,
+          "over_16_67ms": 184,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1012,
+          "mean": 1.0909090909073653,
+          "p50": 1.099999999976717,
+          "p95": 1.8000000000465661,
+          "p99": 2.400000000023283,
+          "max": 3.200000000069849,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 67,
+          "mean": 9.817684059701492,
+          "p50": 9.764864,
+          "p95": 12.320768,
+          "p99": 14.942208,
+          "max": 14.942208,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "material-matrix",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 100.76595460948003,
+        "interval_ms": {
+          "count": 1209,
+          "mean": 9.92398676592223,
+          "p50": 9.79999999993015,
+          "p95": 17.400000000023283,
+          "p99": 20.699999999953434,
+          "max": 26.599999999976717,
+          "over_16_67ms": 84,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1209,
+          "mean": 0.8776674937958328,
+          "p50": 0.8000000000465661,
+          "p95": 1.5,
+          "p99": 1.900000000023283,
+          "max": 4.699999999953434,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 81,
+          "mean": 7.8238656790123455,
+          "p50": 7.471104,
+          "p95": 9.633792,
+          "p99": 11.599872,
+          "max": 11.599872,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "material-matrix",
+        "engine": "three",
+        "width": 1280,
+        "height": 720,
+        "fps": 164.9939616041311,
+        "interval_ms": {
+          "count": 1981,
+          "mean": 6.06082786471479,
+          "p50": 6,
+          "p95": 7,
+          "p99": 7.599999999976717,
+          "max": 10.099999999976717,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1981,
+          "mean": 0.5010600706696033,
+          "p50": 0.5,
+          "p95": 0.7999999999301508,
+          "p99": 1,
+          "max": 1.599999999976717,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 132,
+          "mean": 3.6724984242424266,
+          "p50": 3.60448,
+          "p95": 5.177344,
+          "p99": 5.701632,
+          "max": 5.767168,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "material-matrix",
+        "engine": "three",
+        "width": 1280,
+        "height": 720,
+        "fps": 164.40135918448837,
+        "interval_ms": {
+          "count": 1974,
+          "mean": 6.082674772036509,
+          "p50": 6,
+          "p95": 7.099999999976717,
+          "p99": 7.900000000023283,
+          "max": 13.600000000093132,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1974,
+          "mean": 0.5051671732525509,
+          "p50": 0.5,
+          "p95": 0.7999999999301508,
+          "p99": 1.099999999976717,
+          "max": 3.3999999999068677,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 131,
+          "mean": 3.759064916030535,
+          "p50": 3.60448,
+          "p95": 5.57056,
+          "p99": 6.094848,
+          "max": 6.750208,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "material-matrix",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 105.60533444467598,
+        "interval_ms": {
+          "count": 1267,
+          "mean": 9.46921862667719,
+          "p50": 9.20000000006985,
+          "p95": 15.800000000046566,
+          "p99": 19.400000000023283,
+          "max": 24.600000000093132,
+          "over_16_67ms": 47,
+          "over_33_33ms": 0
+        },
+        "host_ms": {
+          "count": 1267,
+          "mean": 0.7773480662969827,
+          "p50": 0.6999999999534339,
+          "p95": 1.3999999999068677,
+          "p99": 1.6999999999534339,
+          "max": 2.5,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 85,
+          "mean": 7.546663152941178,
+          "p50": 6.946816,
+          "p95": 9.371648,
+          "p99": 12.845056,
+          "max": 12.845056,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      }
+    ],
+    "high_resolution": [
+      {
+        "case": "lighting-mixed",
+        "engine": "xor",
+        "width": 1920,
+        "height": 1080,
+        "fps": 39.44855424801776,
+        "interval_ms": {
+          "count": 473,
+          "mean": 25.34947145877339,
+          "p50": 24.100000000093132,
+          "p95": 39.700000000186265,
+          "p99": 48.39999999990687,
+          "max": 54.39999999990687,
+          "over_16_67ms": 401,
+          "over_33_33ms": 103
+        },
+        "host_ms": {
+          "count": 473,
+          "mean": 1.1367864693459873,
+          "p50": 1.1000000000931323,
+          "p95": 1.6999999997206032,
+          "p99": 2.3999999999068677,
+          "max": 3.5,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 32,
+          "mean": 24.188928000000008,
+          "p50": 23.068672,
+          "p95": 33.357824,
+          "p99": 38.01088,
+          "max": 38.01088,
+          "over_16_67ms": 32,
+          "over_33_33ms": 2
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "lighting-mixed",
+        "engine": "three",
+        "width": 1920,
+        "height": 1080,
+        "fps": 3.8131884321729412,
+        "interval_ms": {
+          "count": 44,
+          "mean": 262.2477272727252,
+          "p50": 15.800000000279397,
+          "p95": 1006,
+          "p99": 1006.0999999996275,
+          "max": 1006.0999999996275,
+          "over_16_67ms": 15,
+          "over_33_33ms": 11
+        },
+        "host_ms": {
+          "count": 44,
+          "mean": 0.6613636363551698,
+          "p50": 0.6000000000931323,
+          "p95": 1,
+          "p99": 1.3999999999068677,
+          "max": 1.3999999999068677,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 3,
+          "mean": 14.745600000000001,
+          "p50": 14.614528,
+          "p95": 17.36704,
+          "p99": 17.36704,
+          "max": 17.36704,
+          "over_16_67ms": 1,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": "异常长间隔，未删除；原因未定位"
+      },
+      {
+        "case": "lighting-mixed",
+        "engine": "three",
+        "width": 1920,
+        "height": 1080,
+        "fps": 52.936076561407496,
+        "interval_ms": {
+          "count": 635,
+          "mean": 18.890708661416735,
+          "p50": 18,
+          "p95": 32.10000000009313,
+          "p99": 39.10000000009313,
+          "max": 44.299999999813735,
+          "over_16_67ms": 410,
+          "over_33_33ms": 27
+        },
+        "host_ms": {
+          "count": 635,
+          "mean": 0.8754330708762617,
+          "p50": 0.8000000002793968,
+          "p95": 1.2999999998137355,
+          "p99": 1.8000000002793968,
+          "max": 5.2000000001862645,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 42,
+          "mean": 17.037799619047615,
+          "p50": 16.842752,
+          "p95": 21.364736,
+          "p99": 26.935296,
+          "max": 26.935296,
+          "over_16_67ms": 22,
+          "over_33_33ms": 0
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      },
+      {
+        "case": "lighting-mixed",
+        "engine": "xor",
+        "width": 1920,
+        "height": 1080,
+        "fps": 33.759002400640696,
+        "interval_ms": {
+          "count": 405,
+          "mean": 29.621728395061268,
+          "p50": 28.600000000093132,
+          "p95": 49.5,
+          "p99": 58.10000000009313,
+          "max": 78.89999999990687,
+          "over_16_67ms": 359,
+          "over_33_33ms": 131
+        },
+        "host_ms": {
+          "count": 405,
+          "mean": 1.3846913580242315,
+          "p50": 1.2999999998137355,
+          "p95": 2.3999999999068677,
+          "p99": 3.1000000000931323,
+          "max": 8.300000000279397,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": {
+          "count": 27,
+          "mean": 27.054231703703703,
+          "p50": 25.100288,
+          "p95": 38.731776,
+          "p99": 44.367872,
+          "max": 44.367872,
+          "over_16_67ms": 27,
+          "over_33_33ms": 2
+        },
+        "adapter": {
+          "vendor": "intel",
+          "architecture": "gen-12lp",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 8,
+          "subgroupMaxSize": 16,
+          "isFallbackAdapter": false
+        },
+        "browser": "158.0.8127.108",
+        "system_foreground": "not_instrumented",
+        "anomaly": null
+      }
+    ],
+    "hardware": "Intel UHD / Gen12LP，Chrome 158.0.8127.108，DPR 1",
+    "scope": "提交完成FPS与抽样GPU Pass跨度；原批次未记录系统前台，不作为稳定帧率排名。"
+  },
+  "app": {
+    "rows": [
+      {
+        "case": "lighting-directional",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 843.9230131231279,
+        "interval_ms": {
+          "count": 10128,
+          "mean": 1.1849422097156397,
+          "p50": 1.1015,
+          "p95": 2.0501,
+          "p99": 3.3511,
+          "max": 7.3609,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "lighting-directional",
+        "engine": "ue",
+        "width": 1280,
+        "height": 720,
+        "fps": 546.9157020597892,
+        "interval_ms": {
+          "count": 6564,
+          "mean": 1.8284353443022547,
+          "p50": 1.7332,
+          "p95": 2.6288,
+          "p99": 3.3074,
+          "max": 5.6447,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "lighting-directional",
+        "engine": "ue",
+        "width": 1280,
+        "height": 720,
+        "fps": 531.531882222942,
+        "interval_ms": {
+          "count": 6374,
+          "mean": 1.881354690931911,
+          "p50": 1.819,
+          "p95": 2.5251,
+          "p99": 2.9819,
+          "max": 6.044,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "lighting-directional",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 893.7084897048925,
+        "interval_ms": {
+          "count": 10726,
+          "mean": 1.118933087823979,
+          "p50": 1.0671,
+          "p95": 1.8441,
+          "p99": 2.6129,
+          "max": 6.2101,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "lighting-mixed",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 619.6812825097803,
+        "interval_ms": {
+          "count": 7437,
+          "mean": 1.6137327820357672,
+          "p50": 1.5416,
+          "p95": 2.6044,
+          "p99": 3.3788,
+          "max": 4.6717,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "lighting-mixed",
+        "engine": "ue",
+        "width": 1280,
+        "height": 720,
+        "fps": 352.05220934264554,
+        "interval_ms": {
+          "count": 4224,
+          "mean": 2.840487784090909,
+          "p50": 2.7994,
+          "p95": 3.5755,
+          "p99": 4.0352,
+          "max": 4.7388,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "lighting-mixed",
+        "engine": "ue",
+        "width": 1280,
+        "height": 720,
+        "fps": 320.46580012669824,
+        "interval_ms": {
+          "count": 3842,
+          "mean": 3.1204577824049977,
+          "p50": 3.0695,
+          "p95": 3.8112,
+          "p99": 4.1904,
+          "max": 10.218,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "lighting-mixed",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 714.4233172898754,
+        "interval_ms": {
+          "count": 8570,
+          "mean": 1.3997303500583431,
+          "p50": 1.2761,
+          "p95": 2.6391,
+          "p99": 4.0298,
+          "max": 7.0507,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "instances-64",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 744.4434825106101,
+        "interval_ms": {
+          "count": 8936,
+          "mean": 1.3432853178155773,
+          "p50": 1.2692,
+          "p95": 2.3707,
+          "p99": 3.8082,
+          "max": 6.3361,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "instances-64",
+        "engine": "ue",
+        "width": 1280,
+        "height": 720,
+        "fps": 524.1926151394083,
+        "interval_ms": {
+          "count": 6285,
+          "mean": 1.9076957040572793,
+          "p50": 1.8758,
+          "p95": 2.2953,
+          "p99": 2.5227,
+          "max": 8.0105,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "instances-64",
+        "engine": "ue",
+        "width": 1280,
+        "height": 720,
+        "fps": 372.2879365784779,
+        "interval_ms": {
+          "count": 4465,
+          "mean": 2.6860929451287796,
+          "p50": 2.7838,
+          "p95": 3.4528,
+          "p99": 3.7447,
+          "max": 4.8187,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "instances-64",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 733.3622126487484,
+        "interval_ms": {
+          "count": 8797,
+          "mean": 1.363582664544731,
+          "p50": 1.2755,
+          "p95": 2.219,
+          "p99": 2.9699,
+          "max": 6.194,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "instances-1024",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 704.7578874153567,
+        "interval_ms": {
+          "count": 8457,
+          "mean": 1.4189270072129596,
+          "p50": 1.4061,
+          "p95": 2.3127,
+          "p99": 3.0795,
+          "max": 9.9733,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "instances-1024",
+        "engine": "ue",
+        "width": 1280,
+        "height": 720,
+        "fps": 402.50900673340425,
+        "interval_ms": {
+          "count": 4825,
+          "mean": 2.484416455958549,
+          "p50": 2.4521,
+          "p95": 3.0372,
+          "p99": 3.3844,
+          "max": 8.508,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "instances-1024",
+        "engine": "ue",
+        "width": 1280,
+        "height": 720,
+        "fps": 366.3248859648134,
+        "interval_ms": {
+          "count": 4395,
+          "mean": 2.729817269624573,
+          "p50": 2.7016,
+          "p95": 3.3936,
+          "p99": 3.8015,
+          "max": 5.2666,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "instances-1024",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 531.1706323943969,
+        "interval_ms": {
+          "count": 6365,
+          "mean": 1.8826342026708565,
+          "p50": 1.7702,
+          "p95": 2.7783,
+          "p99": 3.4253,
+          "max": 14.0903,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "material-matrix",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 538.8952160135078,
+        "interval_ms": {
+          "count": 6472,
+          "mean": 1.8556483158220025,
+          "p50": 1.7869,
+          "p95": 2.7395,
+          "p99": 3.3803,
+          "max": 9.8966,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "material-matrix",
+        "engine": "ue",
+        "width": 1280,
+        "height": 720,
+        "fps": 319.61041618776926,
+        "interval_ms": {
+          "count": 3829,
+          "mean": 3.128809166884304,
+          "p50": 3.0924,
+          "p95": 3.6872,
+          "p99": 4.0298,
+          "max": 6.8136,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "material-matrix",
+        "engine": "ue",
+        "width": 1280,
+        "height": 720,
+        "fps": 323.6800289221992,
+        "interval_ms": {
+          "count": 3881,
+          "mean": 3.0894708064931717,
+          "p50": 3.0584,
+          "p95": 3.6864,
+          "p99": 4.1069,
+          "max": 10.7645,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "material-matrix",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 768.0161111823905,
+        "interval_ms": {
+          "count": 9213,
+          "mean": 1.3020560186692716,
+          "p50": 1.2597,
+          "p95": 2.1074,
+          "p99": 3.1384,
+          "max": 6.23,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "material-normal",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 664.8134463954067,
+        "interval_ms": {
+          "count": 7976,
+          "mean": 1.504181369107322,
+          "p50": 1.396,
+          "p95": 2.5512,
+          "p99": 3.3739,
+          "max": 6.3175,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "material-normal",
+        "engine": "ue",
+        "width": 1280,
+        "height": 720,
+        "fps": 370.81644573436716,
+        "interval_ms": {
+          "count": 4450,
+          "mean": 2.69675202247191,
+          "p50": 2.6671,
+          "p95": 3.3359,
+          "p99": 3.6417,
+          "max": 5.131,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "material-normal",
+        "engine": "ue",
+        "width": 1280,
+        "height": 720,
+        "fps": 359.137066091318,
+        "interval_ms": {
+          "count": 4307,
+          "mean": 2.784452217320641,
+          "p50": 2.7494,
+          "p95": 3.3641,
+          "p99": 3.7232,
+          "max": 5.8727,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "material-normal",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 628.9136036729489,
+        "interval_ms": {
+          "count": 7546,
+          "mean": 1.5900435197455605,
+          "p50": 1.5075,
+          "p95": 2.6314,
+          "p99": 3.352,
+          "max": 4.7043,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "lighting-spot-shadow",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 636.085282273576,
+        "interval_ms": {
+          "count": 7631,
+          "mean": 1.572116236404141,
+          "p50": 1.5273,
+          "p95": 2.6368,
+          "p99": 3.399,
+          "max": 4.9579,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "lighting-spot-shadow",
+        "engine": "ue",
+        "width": 1280,
+        "height": 720,
+        "fps": 445.20377903363453,
+        "interval_ms": {
+          "count": 5344,
+          "mean": 2.2461624251497008,
+          "p50": 2.1965,
+          "p95": 2.8708,
+          "p99": 3.2959,
+          "max": 4.9158,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "lighting-spot-shadow",
+        "engine": "ue",
+        "width": 1280,
+        "height": 720,
+        "fps": 366.1439433556076,
+        "interval_ms": {
+          "count": 4395,
+          "mean": 2.7311663026166095,
+          "p50": 2.6251,
+          "p95": 3.6978,
+          "p99": 4.0982,
+          "max": 6.0156,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      },
+      {
+        "case": "lighting-spot-shadow",
+        "engine": "xor",
+        "width": 1280,
+        "height": 720,
+        "fps": 503.0944137962215,
+        "interval_ms": {
+          "count": 6040,
+          "mean": 1.987698476821192,
+          "p50": 2.0449,
+          "p95": 2.6787,
+          "p99": 3.1514,
+          "max": 7.1638,
+          "over_16_67ms": 0,
+          "over_33_33ms": 0
+        },
+        "gpu_span_ms": null,
+        "system_foreground": "checked_200ms",
+        "capture_scope": "application Present intervals only"
+      }
+    ],
+    "rejected": [
+      {
+        "case": "lighting-mixed",
+        "engine": "xor",
+        "reason": "RuntimeError('采样窗口焦点/尺寸改变，保留CSV但拒收')"
+      },
+      {
+        "case": "instances-64",
+        "engine": "xor",
+        "reason": "RuntimeError('采样窗口焦点/尺寸改变，保留CSV但拒收')"
+      },
+      {
+        "case": "lighting-spot-shadow",
+        "engine": "xor",
+        "reason": "RuntimeError('采样窗口焦点/尺寸改变，保留CSV但拒收')"
+      },
+      {
+        "case": "lighting-spot-shadow",
+        "engine": "xor",
+        "reason": "RuntimeError('采样窗口焦点/尺寸改变，保留CSV但拒收')"
+      },
+      {
+        "case": "lighting-spot-shadow",
+        "engine": "xor",
+        "reason": "RuntimeError('游戏不在前台，拒绝可能受节流的结果')"
+      },
+      {
+        "case": "lighting-spot-shadow",
+        "engine": "xor",
+        "reason": "RuntimeError('采样窗口焦点/尺寸改变，保留CSV但拒收')"
+      }
+    ],
+    "hardware": "RTX 3070 Laptop / DX12，驱动610.88，Windows26300.10248",
+    "scope": "Xor Release最小原生窗口 / UE5.9 Development独立程序；共同PresentMon应用Present间隔，显示/GPU时间未测。"
+  },
+  "optimization": {
+    "status": "no_verified_gain",
+    "items": [
+      "已完成同场景A/B/B/A：全程操作系统前台、1280×720、同一Intel Gen12LP、普通4×MSAA。固定Schlick五次幂乘法链候选通过147组实际GPU/f64校验，最大相对误差5.61e-7。",
+      "主PBR Pass两轮均值：原实现7.9907ms，候选7.9739ms；约0.2%差异不足以证明收益。候选已撤回，发布的生产Shader保持原实现。",
+      "未通过的两次窗口采样保留为环境拒收，不作为优化成绩。后续优先分解片元程序、材质专门化和完整GPU帧/呈现等待；不以降低AA或画质换成绩。"
+    ],
+    "experiment": {
+      "sequence": [
+        "baseline",
+        "candidate",
+        "candidate",
+        "baseline"
+      ],
+      "system_foreground": "qualified_entire_sequence",
+      "duration_s": 37.02326720000019,
+      "rows": [
+        {
+          "variant": "baseline",
+          "case": "lighting-mixed",
+          "fps": 86.63638728265227,
+          "interval_ms": {
+            "count": 433,
+            "mean": 11.542494226328804,
+            "p50": 11.799999998882413,
+            "p95": 20.600000001490116,
+            "p99": 23.09999999962747,
+            "max": 24.09999999962747,
+            "over_16_67ms": 60,
+            "over_33_33ms": 0
+          },
+          "hdr_ms": {
+            "count": 28,
+            "mean": 7.955602285714286,
+            "p50": 7.929856,
+            "p95": 9.371648,
+            "p99": 9.371648,
+            "max": 9.371648,
+            "over_16_67ms": 0,
+            "over_33_33ms": 0
+          },
+          "adapter": [
+            {
+              "vendor": "intel",
+              "architecture": "gen-12lp",
+              "device": "",
+              "description": "",
+              "subgroupMinSize": 8,
+              "subgroupMaxSize": 16,
+              "isFallbackAdapter": false
+            }
+          ],
+          "pso_created": 0,
+          "vertex_bytes": 0,
+          "index_bytes": 0
+        },
+        {
+          "variant": "candidate",
+          "case": "lighting-mixed",
+          "fps": 87.82283393683666,
+          "interval_ms": {
+            "count": 439,
+            "mean": 11.386560364462996,
+            "p50": 11.599999999627471,
+            "p95": 19.800000000745058,
+            "p99": 23.40000000037253,
+            "max": 24.100000001490116,
+            "over_16_67ms": 59,
+            "over_33_33ms": 0
+          },
+          "hdr_ms": {
+            "count": 29,
+            "mean": 7.812343172413793,
+            "p50": 7.602176,
+            "p95": 8.978432,
+            "p99": 9.306112,
+            "max": 9.306112,
+            "over_16_67ms": 0,
+            "over_33_33ms": 0
+          },
+          "adapter": [
+            {
+              "vendor": "intel",
+              "architecture": "gen-12lp",
+              "device": "",
+              "description": "",
+              "subgroupMinSize": 8,
+              "subgroupMaxSize": 16,
+              "isFallbackAdapter": false
+            }
+          ],
+          "pso_created": 0,
+          "vertex_bytes": 0,
+          "index_bytes": 0
+        },
+        {
+          "variant": "candidate",
+          "case": "lighting-mixed",
+          "fps": 86.71390433368147,
+          "interval_ms": {
+            "count": 432,
+            "mean": 11.532175925926788,
+            "p50": 11.699999999254942,
+            "p95": 22.100000001490116,
+            "p99": 23.40000000037253,
+            "max": 24.299999998882413,
+            "over_16_67ms": 66,
+            "over_33_33ms": 0
+          },
+          "hdr_ms": {
+            "count": 29,
+            "mean": 8.135503448275863,
+            "p50": 8.257536,
+            "p95": 8.912896,
+            "p99": 8.978432,
+            "max": 8.978432,
+            "over_16_67ms": 0,
+            "over_33_33ms": 0
+          },
+          "adapter": [
+            {
+              "vendor": "intel",
+              "architecture": "gen-12lp",
+              "device": "",
+              "description": "",
+              "subgroupMinSize": 8,
+              "subgroupMaxSize": 16,
+              "isFallbackAdapter": false
+            }
+          ],
+          "pso_created": 0,
+          "vertex_bytes": 0,
+          "index_bytes": 0
+        },
+        {
+          "variant": "baseline",
+          "case": "lighting-mixed",
+          "fps": 85.560642104651,
+          "interval_ms": {
+            "count": 428,
+            "mean": 11.687616822427294,
+            "p50": 11.900000000372529,
+            "p95": 19.699999999254942,
+            "p99": 22.700000001117587,
+            "max": 26.09999999962747,
+            "over_16_67ms": 40,
+            "over_33_33ms": 0
+          },
+          "hdr_ms": {
+            "count": 28,
+            "mean": 8.02581942857143,
+            "p50": 8.192,
+            "p95": 8.650752,
+            "p99": 8.978432,
+            "max": 8.978432,
+            "over_16_67ms": 0,
+            "over_33_33ms": 0
+          },
+          "adapter": [
+            {
+              "vendor": "intel",
+              "architecture": "gen-12lp",
+              "device": "",
+              "description": "",
+              "subgroupMinSize": 8,
+              "subgroupMaxSize": 16,
+              "isFallbackAdapter": false
+            }
+          ],
+          "pso_created": 0,
+          "vertex_bytes": 0,
+          "index_bytes": 0
+        }
+      ],
+      "production_change": "reverted",
+      "artifacts": [
+        {
+          "variant": "baseline",
+          "sha256": "9b71ea9356d65a66d7c649b9cb4c9294d5dafdb6c385b358114176045c8488c6"
+        },
+        {
+          "variant": "candidate",
+          "sha256": "b1a32dcd38d36263676d4fb7080538fef9cbb36e6a4ea7b24d76e049768d1bf1"
+        }
+      ]
+    }
+  },
+  "findings": [
+    "Web九灯的主要GPU成本位于HDR/PBR，稳定帧PSO创建与几何上传均为0；不能归因于逐帧编译PSO。",
+    "材质矩阵及1080p出现宿主长间隔，全部慢轮次保留。仅页面焦点不足以证明系统前台，后续正式记录需补系统窗口证据。",
+    "原生七场景未出现同样的普遍低帧率，但重复轮次有明显波动；这些最小静态场景不证明完整游戏或CAD规模的持续性能。",
+    "不同BRDF、灯衰减、ACES、背景、阴影过滤及UE退化面导入差异仍在；这是同输入成本诊断，尚非像素相同的画质排名。"
+  ],
+  "conditions": [
+    "1280×720，普通4×MSAA，固定相机与相同原始数组。",
+    "关闭IBL、Bloom、FXAA、GI、动态分辨率、光追与运动模糊；阴影例使用512局部阴影。",
+    "Xor内部m；UE导入边界只转换一次m→cm及坐标轴。",
+    "范围仅为本页7组共同静态场景。"
+  ],
+  "sources": [
+    {
+      "name": "web-formal-720",
+      "sha256": "2c2a5b2dc04a0a48d97fe192743ec14c7ab8dbe7f71e91140d28320b5056e7b7"
+    },
+    {
+      "name": "web-focused-720",
+      "sha256": "39b882a79b8d2eda8000c07c27f1ec7d0454021ff9c811a462c3e527b2a26a00"
+    },
+    {
+      "name": "web-formal-1080",
+      "sha256": "f968c305f49b5a23602d12c4021b97d8b43be26f44213ef6e84e50f340d92177"
+    },
+    {
+      "name": "desktop-formal-720-v3",
+      "sha256": "da530f650103696d5b098a78621a577239c6461f423b626797f490da67de0016"
+    },
+    {
+      "name": "desktop-final-shadow",
+      "sha256": "11829bfaf0a3b92d7070c70c8e34febf75c246738885508b0832a0eef199d6c0"
+    }
+  ]
+}

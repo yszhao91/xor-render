@@ -3,6 +3,8 @@
 mod arguments;
 #[path = "native_scene_benchmark/device.rs"]
 mod device;
+#[path = "shared/frame_statistics.rs"]
+mod frame_statistics;
 #[path = "production_baseline/gpu_span.rs"]
 mod gpu_span;
 #[path = "web_scene/lighting.rs"]

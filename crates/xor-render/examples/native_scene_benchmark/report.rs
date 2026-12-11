@@ -1,4 +1,5 @@
 //! 完成延迟与CPU/GPU分开报告；离屏吞吐和GPU等效FPS均不是显示器呈现FPS。
+use super::frame_statistics::distribution;
 use serde::Serialize;
 use serde_json::{json, Value};
 use xor_render::production::GpuFrameTiming;
@@ -12,20 +13,6 @@ pub(crate) struct Sample {
     pub completion_ms: f64,
     pub gpu_encoded_ms: f64,
     pub gpu: Option<GpuFrameTiming>,
-}
-
-pub(crate) fn distribution(mut values: Vec<f64>) -> Value {
-    values.sort_by(f64::total_cmp);
-    let n = values.len();
-    let q = |f: f64| {
-        values[((n as f64 * f).ceil() as usize)
-            .saturating_sub(1)
-            .min(n - 1)]
-    };
-    json!({"count":n,"mean":values.iter().sum::<f64>()/n as f64,
-        "p50":q(0.5),"p95":q(0.95),"p99":q(0.99),"max":values[n-1],
-        "over_16_67ms":values.iter().filter(|v|**v>1000./60.).count(),
-        "over_33_33ms":values.iter().filter(|v|**v>1000./30.).count()})
 }
 
 pub(crate) fn summarize(samples: &[Sample], seconds: f64) -> Value {

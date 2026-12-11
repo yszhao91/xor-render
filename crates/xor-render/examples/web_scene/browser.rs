@@ -2,6 +2,9 @@
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
+#[path = "browser_creation.rs"]
+mod creation;
+
 #[wasm_bindgen]
 pub struct BrowserScene {
     demo: super::host::Demo,
@@ -28,64 +31,67 @@ pub async fn create_scene_with_aa(
     geometric_aa: bool,
     sample_shading: bool,
 ) -> Result<BrowserScene, JsValue> {
-    let instance = super::host::instance();
-    let surface = instance
-        .instance()
-        .create_surface(wgpu::SurfaceTarget::Canvas(canvas))
-        .map_err(js)?;
-    let context = super::host::context(instance, Some(&surface))
-        .await
-        .map_err(js)?;
-    let caps = surface.get_capabilities(context.adapter());
-    let format = caps
-        .formats
-        .iter()
-        .copied()
-        .find(wgpu::TextureFormat::is_srgb)
-        .or_else(|| caps.formats.first().copied())
-        .ok_or_else(|| js("没有可呈现的颜色格式"))?;
-    let alpha_mode = caps
-        .alpha_modes
-        .first()
-        .copied()
-        .ok_or_else(|| js("没有可呈现的透明模式"))?;
-    // Web Canvas 使用 Unorm 存储，显式 sRGB 视图与原生示例保持同一线性色彩输出。
-    let render_format = format.add_srgb_suffix();
-    let scope = xor_gpu::GpuErrorScope::begin(context.device());
-    let blit = xor_gpu::GpuTextureBlit::new(context.device(), render_format);
-    scope.finish().await.map_err(js)?;
-    let demo = super::host::Demo::new(
-        context,
-        render_format,
+    creation::create(
+        canvas,
         super::host::quality::config(fxaa, geometric_aa, sample_shading),
     )
     .await
-    .map_err(js)?;
-    Ok(BrowserScene {
-        demo,
-        surface,
-        render_format,
-        target: None,
-        blit,
-        configured: false,
-        config: wgpu::SurfaceConfiguration {
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            format,
-            width: 640,
-            height: 360,
-            present_mode: wgpu::PresentMode::Fifo,
-            alpha_mode,
-            view_formats: (render_format != format)
-                .then_some(render_format)
-                .into_iter()
-                .collect(),
-            desired_maximum_frame_latency: 2,
-        },
-    })
+}
+
+/// 比较专用的显式共同质量；关闭Bloom/FXAA，只在阴影案例启用原Low阴影。
+#[wasm_bindgen]
+pub async fn create_comparison_scene(
+    canvas: HtmlCanvasElement,
+    shadows: bool,
+) -> Result<BrowserScene, JsValue> {
+    let mut config = super::host::quality::config(false, false, false);
+    config.bloom.enabled = false;
+    config.shadow_quality = if shadows {
+        xor_render::production::ShadowQuality::Low
+    } else {
+        xor_render::production::ShadowQuality::Disabled
+    };
+    creation::create(canvas, config).await
+}
+
+/// 比较宿主的纯CPU相机投影；复用原SceneConfig，target_y使用m，不创建GPU设备。
+#[wasm_bindgen]
+pub fn comparison_camera(
+    values: &[f32],
+    width: u32,
+    height: u32,
+    target_y: f32,
+) -> Result<String, JsValue> {
+    if width == 0 || height == 0 || !target_y.is_finite() {
+        return Err(js("相机尺寸/米制目标高程非法"));
+    }
+    let config = super::scene::SceneConfig::checked(values, "shaded").map_err(js)?;
+    let mut request = config.request(width, height);
+    let camera = &mut request
+        .view_camera
+        .as_mut()
+        .ok_or_else(|| js("缺相机"))?
+        .camera;
+    let target = camera.target.as_mut().ok_or_else(|| js("缺目标点"))?;
+    camera.position[1] += target_y - target[1];
+    target[1] = target_y;
+    serde_json::to_string(camera).map_err(js)
 }
 
 #[wasm_bindgen]
 impl BrowserScene {
+    /// 仅在切换/退出宿主时排空已提交工作；连续渲染不逐帧等待GPU。
+    pub async fn wait_for_idle(&mut self) -> Result<(), JsValue> {
+        self.demo
+            .context
+            .wait_for_submitted_work()
+            .await
+            .map_err(js)
+    }
+    /// 明确关闭环境照明，或恢复原Preview/已加载HDR；不改作者灯或另造环境资源。
+    pub fn set_environment_enabled(&mut self, enabled: bool) -> Result<(), JsValue> {
+        self.demo.set_environment_enabled(enabled).map_err(js)
+    }
     /// 更新下一帧配置，不触发绘制。10 个 f32 的顺序与范围见 SceneConfig::checked。
     /// 调用者须等待 render Promise 结束后再配置；无效值不会修改原场景。
     pub fn configure(&mut self, parameters: &[f32], display_style: &str) -> Result<(), JsValue> {

@@ -45,3 +45,6 @@ LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
 ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+# three.js 比较例程
+
+同场景比较网页固定使用three.js r187（0.187.0）官方WebGPU/core/TSL模块，源自 https://github.com/mrdoob/three.js/tree/r187 。仅用于对照宿主，不是xor-render运行时依赖。原MIT许可证完整保留于`examples/web_scene/comparison/vendor/three/LICENSE.txt`，文件长度与SHA256见同目录`manifest.json`。私有比较项目复用此唯一适配入口，不维护另一份three.js实现。

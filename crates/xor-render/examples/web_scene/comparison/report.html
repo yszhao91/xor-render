@@ -1,0 +1,14 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Xor 渲染同平台性能报告</title><link rel="stylesheet" href="./style.css"></head><body>
+<header><a class="brand" href="../">xor-render</a><span>同平台实测</span><nav><a href="./">实时对比demo</a><a href="./README.md">方法与复现</a><a href="./report-data/measurements.json.gz">全部数值</a></nav></header>
+<main class="report"><h1>7组场景，分别比较Web与App</h1><p id="report-state">正在加载已记录的数据…</p><p id="report-error" role="alert"></p>
+<div class="report-links"><a href="#web">Web / three.js</a><a href="#app">原生App / UE</a><a href="#screenshots">对应场景截图</a><a href="#findings">不足与优化</a><a href="#method">条件与边界</a></div>
+<section id="web"><h2>Web：Xor / three.js WebGPU</h2><p id="web-hardware"></p><p id="web-scope" class="note"></p><div id="web-table"></div>
+<details><summary>同输入复测与1080p全部轮次</summary><div id="web-extra"></div></details></section>
+<section id="app"><h2>App：Xor原生窗口 / UE独立程序</h2><p id="app-hardware"></p><p id="app-scope" class="note"></p><div id="app-table"></div><p id="app-rejected" class="note"></p></section>
+<section id="screenshots"><h2>每组比较的真实画面</h2><p class="note">Web与App分开显示。这里保留原渲染输出，没有为对手调亮/调暗截图。点击场景名可进入同输入的实时对比。</p><div id="atlas"></div></section>
+<section id="findings"><h2>发现的不足与优化证据</h2><p id="optimization-state"></p><ul id="findings-list"></ul><div id="optimization-details"></div><p><a href="./report-data/optimization-samples.json.gz">优化实验逐帧与GPU数值</a>（未保留生产代码改动）</p></section>
+<section id="method"><h2>测量条件</h2><ul id="conditions"></ul><p>GPU数据是抽样首个Pass开始到末个Pass结束的跨度，非显示完成时间。App的Present速率不等于显示刷新率。Windows26300的PresentMon全跟踪未产生CSV，已显式限定为共同应用Present采集；缺失显示/GPU字段保持未测。</p>
+<p>UE采用Forward+MSAA的共同子集，未把默认Lumen/TSR成本混入排名。官方UE glTF导入会删重复位置退化三角形，立方体拓扑保持相同；球体可见几何与范围相同，GPU索引数仍不完全一致。</p>
+<p><a href="./report-data/report.json">下载结构化报告</a> · <a href="./report-data/measurements.json.gz">下载逐帧数值</a> · <a href="https://github.com/GameTechDev/PresentMon/issues/748">PresentMon上游问题</a></p></section>
+</main><footer>本报告只覆盖这7组共同静态场景，不将离屏吞吐、网页提交速率、应用Present与显示FPS混用。</footer><script type="module" src="./report.mjs"></script></body></html>

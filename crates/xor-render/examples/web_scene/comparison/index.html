@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Xor / three.js 同场景对比</title><link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three/webgpu":"./vendor/three/three.webgpu.js"}}</script></head>
+<body><header><a class="brand" href="../">xor-render</a><span>同场景渲染对比</span><nav><a href="./report.html">实测报告</a><a href="./README.md">方法与复现</a><a href="https://github.com/yszhao91/xor-render">源码</a></nav></header>
+<main class="workbench"><aside><h1>7组共同输入</h1><nav id="cases" aria-label="对比场景"></nav>
+<p class="note">Web：Xor WebGPU / three.js WebGPU。App：Xor 原生窗口 / UE 独立程序，结果见报告。</p>
+<p class="note">每次只运行一个引擎。共用原始几何、材质输入、纹理、相机和普通4×MSAA。BRDF、ACES及阴影过滤仍有差异。</p></aside>
+<section class="viewer"><div class="intro"><h2 id="case-title">正在加载对比场景</h2><p id="case-description"></p></div>
+<fieldset id="settings"><legend>实时预览</legend><div class="toolbar">
+<label>引擎 <select id="engine"><option value="xor">Xor</option><option value="three">three.js r187</option></select></label>
+<label>渲染像素 <select id="resolution"><option value="720p">1280 × 720</option><option value="1080p">1920 × 1080</option><option value="native">按显示像素</option></select></label>
+<label>观看曝光 <input id="exposure" type="range" min="-4" max="4" step="0.25" value="0"><output id="exposure-value">0 EV</output></label>
+<button id="reset" type="button">复位机位与曝光</button></div></fieldset>
+<div class="stage"><canvas id="scene" width="1280" height="720" tabindex="0" aria-label="当前引擎的实时渲染输出"></canvas></div>
+<div class="caption"><span id="active-engine">Xor</span><span id="extent">1280 × 720</span><span>4×MSAA · ACES · 无IBL/Bloom/FXAA</span></div>
+<p class="note">拖动旋转、滚轮/双指缩放、方向键调整、Home复位。长度使用m。公平测试会恢复原机位与0 EV，并锁定预览输入。</p>
+<dl class="metrics"><div><dt>当前提交完成速率</dt><dd id="fps">—</dd></div><div><dt>平均帧间隔</dt><dd id="ms">—</dd></div><div><dt>最大帧间隔</dt><dd id="max">—</dd></div><div><dt>当前状态</dt><dd id="state">加载中</dd></div></dl>
+<div class="toolbar"><button id="compare" type="button" disabled>开始串行公平对比</button><button id="cancel" type="button" disabled>取消测试</button><button id="download" type="button" disabled>下载本次JSON</button></div>
+<p id="status" role="status">正在创建真实WebGPU设备…</p>
+<p class="note">测试顺序为 Xor / three.js / three.js / Xor，每轮预热后采样8秒。请保持页面可见。这里的FPS是浏览器提交完成间隔，不是显示器呈现FPS；本地会话不替代报告中的设备验收。</p>
+<div class="table-wrap"><table><caption>本次会话的全部轮次</caption><thead><tr><th>轮次</th><th>引擎</th><th>提交FPS</th><th>P50 / P95 / P99 ms</th><th>GPU Pass跨度 P50</th></tr></thead><tbody id="rounds"></tbody></table></div>
+<details><summary>原始会话收据</summary><pre id="benchmark-receipt">尚未运行</pre></details>
+</section></main><script type="module" src="./main.mjs"></script></body></html>

@@ -8,6 +8,7 @@
     "crates/xor-render/LICENSE-MIT",
     "crates/xor-render/THIRD_PARTY_NOTICES.md",
     "crates/xor-render/examples/web_scene/assets/LICENSE-CC0.txt",
+    "crates/xor-render/examples/web_scene/comparison/vendor/three/LICENSE.txt",
     "vendor/naga/LICENSE.APACHE",
     "vendor/naga/LICENSE.MIT",
     "vendor/naga_oil/LICENSE-APACHE",

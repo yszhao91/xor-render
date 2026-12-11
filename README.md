@@ -8,6 +8,8 @@ Rust 场景渲染合同与 wgpu 实现。宿主提供作者场景、资产和输
 
 **当前为 0.1 实验阶段。** Rust/WASM 接入按具体路径逐项验收，没有稳定 API、全平台性能、3A 画质或 crates.io 发布承诺。在线演示地址为 [yszhao91.github.io/xor-render/](https://yszhao91.github.io/xor-render/)，各提交的构建和部署结果见仓库 Actions；真实浏览器范围及限制单列如下。
 
+[7组实时对比demo](https://yszhao91.github.io/xor-render/demos/comparison/) · [Web / three.js 与 App / UE 实测报告、全部场景截图](https://yszhao91.github.io/xor-render/demos/comparison/report.html) · [方法与边界](crates/xor-render/examples/web_scene/comparison/README.md)
+
 ## 能力目录与职责
 
 `xor-render` 是综合渲染引擎的公开门面与当前生产实现，独立仓库是多包 workspace。基本场景也必须验证正确性、画质和实际帧时；模块数量不能证明性能或成熟度。各Owner需要在同一真实链上接受验证。

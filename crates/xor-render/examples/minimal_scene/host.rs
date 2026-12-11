@@ -85,6 +85,23 @@ pub(super) struct Demo {
 }
 
 impl Demo {
+    /// 示例显式环境开关；在原候选上校验再发布，资产/修订仍归原Owner。
+    #[cfg(target_arch = "wasm32")]
+    pub fn set_environment_enabled(&mut self, enabled: bool) -> Result<(), String> {
+        let mut candidate = self.inputs.clone();
+        candidate.environment.mode = if !enabled {
+            xor_render::canvas_scene::EnvironmentMode::Disabled
+        } else if candidate.environment.asset_key.is_some() {
+            xor_render::canvas_scene::EnvironmentMode::HdrIbl
+        } else {
+            xor_render::canvas_scene::EnvironmentMode::Preview
+        };
+        candidate
+            .environment
+            .validate()
+            .map_err(|error| error.to_string())?;
+        self.publish(candidate, self.config, self.helpers)
+    }
     pub async fn new(
         context: Arc<GpuContext>,
         format: wgpu::TextureFormat,

@@ -13,6 +13,8 @@ def index_page(config, commit):
     limitations = "".join(f"<li>{escape(value)}</li>" for value in config["limitations"])
     identity = f"构建提交 {commit[:12]}" if commit else "本地构建 · 未作为线上发布验收"
     catalog = '<p><a href="./demos/catalog.html">全部示例、数据结构分类与完成进度 →</a></p>' if config["owner"] == "rcmg" else ''
+    if config["owner"] == "xor-render":
+        catalog = '<p><a href="./demos/comparison/">7组同场景实时对比 →</a> · <a href="./demos/comparison/report.html">Web / three.js 与 App / UE 实测报告、全部截图 →</a></p>'
     return f'''<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{escape(config["owner"])} · Rust 与 Web</title><link rel="stylesheet" href="./site.css">
