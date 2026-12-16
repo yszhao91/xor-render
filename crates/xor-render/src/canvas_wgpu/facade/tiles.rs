@@ -1,16 +1,14 @@
 //! Ready 内容切面发布走原世界源事务，不创建第二场景库、GPU 缓存或 PSO。
 use crate::canvas::RenderCanvasRequest;
-use crate::canvas_scene::CanvasProjection;
 use crate::canvas_tiles::{CanvasTileOptions, CanvasTileScene, CanvasTileUpdate};
 use crate::canvas_wgpu::WgpuCanvasRenderer;
 use crate::canvas_world::CanvasWorldFrame;
-use rcmg_spatial::tile_hierarchy::{TileProjection, TileView};
 use std::collections::{HashMap, HashSet};
 
 impl WgpuCanvasRenderer {
     /// 冷发布：视点/层次切面/Ready 集合变化时调用；稳定帧仍用原 render_world 入口。
     /// Ready 声明由资产 Owner 保证完整依赖，本边界额外阻止缺网格时退化为基础几何。
-    /// 多视图取细化并集；本阶段保守遍历，最终视锥/遮挡仍由既有 GPU 可见性链处理。
+    /// 多视图取细化并集。相机关注仅对请求排序，最终裁剪仍由 GPU 负责。
     pub fn set_tiled_world_scene(
         &mut self,
         source: CanvasTileScene<'_>,
@@ -58,7 +56,7 @@ impl WgpuCanvasRenderer {
                 }
             }
         }
-        let views = requests
+        let (views, focus): (Vec<_>, Vec<_>) = requests
             .iter()
             .map(|request| {
                 let camera = request
@@ -69,29 +67,17 @@ impl WgpuCanvasRenderer {
                     .ok_or("瓦片选择需要显式世界相机")?;
                 // 即使资源尚未就绪，也不能把非法相机当作正常加载中。
                 frame.local_camera(camera).map_err(|e| e.to_string())?;
-                let projection = match camera.projection {
-                    CanvasProjection::Perspective {
-                        vertical_fov_degrees,
-                        ..
-                    } => TileProjection::Perspective {
-                        vertical_fov_radians: f64::from(vertical_fov_degrees).to_radians(),
-                    },
-                    CanvasProjection::Orthographic { vertical_size, .. } => {
-                        TileProjection::Orthographic {
-                            vertical_size: f64::from(vertical_size),
-                        }
-                    }
-                };
-                Ok(TileView {
-                    position: camera.position,
-                    height_pixels: request.rect.height,
-                    projection,
-                    maximum_error_pixels: options.maximum_error_pixels,
-                })
+                camera.tile_view(
+                    [request.rect.width, request.rect.height],
+                    options.maximum_error_pixels,
+                )
             })
-            .collect::<Result<Vec<_>, String>>()?;
-        let selection = source.hierarchy.select(
+            .collect::<Result<Vec<_>, String>>()?
+            .into_iter()
+            .unzip();
+        let selection = source.hierarchy.select_focused(
             &views,
+            &focus,
             options.budget,
             |tile| contents.contains_key(&tile),
             |_, _| true,
