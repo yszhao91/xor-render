@@ -20,6 +20,7 @@ pub(super) fn required_extensions(json: &serde_json::Value) -> XorResult<()> {
                         | "KHR_materials_volume"
                         | "KHR_materials_anisotropy"
                         | "KHR_materials_sheen"
+                        | "KHR_materials_emissive_strength"
                 )
             ) {
                 return Err(XorError::message("Static模型不支持此required扩展"));

@@ -2,6 +2,7 @@
 use super::{fixture as f, *};
 mod encoding;
 mod golden;
+mod plane;
 mod resources;
 
 #[test]

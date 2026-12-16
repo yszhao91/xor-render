@@ -113,8 +113,10 @@ pub fn material_from_model(
             metallic: source.metallic_factor,
             roughness: source.roughness_factor,
             emissive_color: source.emissive_factor,
-            // glTF因子已经包含发光幅度；零因子使用规范的零强度表示。
-            emissive_strength: f32::from(source.emissive_factor.iter().any(|value| *value > 0.0)),
+            // 核心颜色与扩展乘数分别保存，贴图在线性空间参与一次运算。
+            emissive_strength: source.emissive_strength.unwrap_or_else(|| {
+                f32::from(source.emissive_factor.iter().any(|value| *value > 0.0))
+            }),
             normal_scale: source.normal_scale,
             occlusion_strength: source.occlusion_strength,
             double_sided: source.double_sided,

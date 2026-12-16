@@ -42,6 +42,15 @@ pub(super) fn validate(
         }
     }
     for material in value["materials"].as_array().expect("上面已验证") {
+        if let Some(bits) = material.get("emissive_strength") {
+            let value = bits
+                .as_u64()
+                .and_then(|i| u32::try_from(i).ok())
+                .map(f32::from_bits);
+            if version < 14 || !value.is_some_and(|v| v.is_finite() && v >= 0.0) {
+                return Err(fail("自发光强度需要 Model14 的有限非负位值"));
+            }
+        }
         for key in ["anisotropy", "sheen"] {
             if material
                 .get(key)

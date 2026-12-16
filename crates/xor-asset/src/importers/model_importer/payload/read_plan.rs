@@ -16,7 +16,7 @@ pub(super) fn plan(bytes: &[u8], limits: ModelImportLimits) -> XorResult<ModelRe
         return Err(fail("不支持的version/截断头"));
     }
     let version = u16::from_le_bytes(bytes[8..10].try_into().expect("头已检查"));
-    if !matches!(version, 2..=13) {
+    if !matches!(version, 2..=14) {
         return Err(fail("不支持的version/截断头"));
     }
     let json_len = u64::from_le_bytes(bytes[10..18].try_into().expect("头已检查"));

@@ -1,4 +1,4 @@
-//! XORMDL20-v2/v3/v4/v5/v6/v7/v8：小metadata与无padding的typed二进制bank；旧JSON必须重新Cook。
+//! XORMDL20-v2 至 v14：小metadata与无padding的typed二进制bank；旧JSON必须重新Cook。
 use super::*;
 use sha2::{Digest, Sha256};
 mod decode;

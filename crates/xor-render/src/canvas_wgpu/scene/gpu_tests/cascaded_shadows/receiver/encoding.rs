@@ -3,6 +3,9 @@ use super::*;
 pub(super) fn source(variant: &str) -> String {
     let mut source =
         crate::canvas_wgpu::scene::pipeline::test_cascade_shader_source(false, false, true);
+    if variant == "plane" {
+        source.push_str(plane::PROBE);
+    }
     source.push_str(r#"
 @vertex fn receiver_probe_vertex(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
     let corners = array<vec2<f32>,3>(vec2(-1.0,-1.0),vec2(3.0,-1.0),vec2(-1.0,3.0));
@@ -28,7 +31,7 @@ pub(super) fn source(variant: &str) -> String {
 pub(super) fn read(
     ctx: &Arc<GpuContext>,
     input: &resources::ReceiverInputs,
-    _variant: &str,
+    variant: &str,
     label: &str,
 ) -> Vec<u32> {
     let device = ctx.device();
@@ -48,7 +51,11 @@ pub(super) fn read(
         },
         fragment: Some(wgpu::FragmentState {
             module: &input.shader,
-            entry_point: Some("receiver_probe_fragment"),
+            entry_point: Some(if variant == "plane" {
+                "plane_read"
+            } else {
+                "receiver_probe_fragment"
+            }),
             compilation_options: Default::default(),
             targets: &[Some(wgpu::ColorTargetState {
                 format: wgpu::TextureFormat::R32Float,
@@ -69,6 +76,7 @@ pub(super) fn read(
     );
     let view = target.create_view(&Default::default());
     let mut encoder = device.create_command_encoder(&Default::default());
+    let writer = (variant == "plane").then(|| plane::writer(device, &input.shader));
     for layer in 0..input.texture.depth_or_array_layers() {
         let depth = input.texture.create_view(&wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::D2),
@@ -76,7 +84,7 @@ pub(super) fn read(
             array_layer_count: Some(1),
             ..Default::default()
         });
-        let _pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("受控深度常量层"),
             color_attachments: &[],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
@@ -91,6 +99,10 @@ pub(super) fn read(
             occlusion_query_set: None,
             multiview_mask: None,
         });
+        if let Some(pipeline) = &writer {
+            pass.set_pipeline(pipeline);
+            pass.draw(0..3, 0..1);
+        }
     }
     {
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {

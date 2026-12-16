@@ -61,6 +61,8 @@ pub(super) struct Material {
     pub textures: [Option<ModelTextureReference>; 5],
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clearcoat: Option<Clearcoat>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emissive_strength: Option<u32>,
     pub factors: [u32; 12],
     pub double_sided: bool,
     pub alpha_mode: super::super::super::MaterialAlphaMode,

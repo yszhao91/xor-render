@@ -45,6 +45,7 @@ fn source() -> MaterialData {
         base_color_factor: [0.25, 0.5, 0.75, 0.8],
         metallic_factor: 0.2,
         roughness_factor: 0.0,
+        emissive_strength: None,
         emissive_factor: [0.3, 0.2, 0.1],
         double_sided: true,
         alpha_mode: MaterialAlphaMode::Mask,
@@ -123,4 +124,20 @@ fn model_mask_probability_mapping_keeps_actual_cutoff_factor_and_explicit_mode()
         .as_ref()
         .unwrap()
         .contains("color-alpha-area-v3"));
+}
+
+#[test]
+fn emitted_multiplier_is_independent_of_rgb_and_respects_scene_limit() {
+    for value in [0.0, 1.65, 128.0, 129.0] {
+        let mut source = source();
+        source.emissive_strength = Some(value);
+        let result = material_from_model("model#material:7", 9, &source, |r| r.asset_key("model"));
+        if value > 128.0 {
+            assert!(result.is_err());
+        } else {
+            let m = result.unwrap();
+            assert_eq!(m.surface.emissive_color, source.emissive_factor);
+            assert_eq!(m.surface.emissive_strength, value);
+        }
+    }
 }

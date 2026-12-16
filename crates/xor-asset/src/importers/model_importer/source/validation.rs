@@ -22,6 +22,7 @@ pub(super) fn parse(bytes: &[u8]) -> XorResult<gltf::Gltf> {
                     | "KHR_materials_volume"
                     | "KHR_materials_anisotropy"
                     | "KHR_materials_sheen"
+                    | "KHR_materials_emissive_strength"
             )
         })
         .map(|(i, name)| {

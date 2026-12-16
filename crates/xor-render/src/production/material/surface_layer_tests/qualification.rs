@@ -25,6 +25,7 @@ fn source() -> MaterialData {
         base_color_factor: [0.5; 4],
         metallic_factor: 0.0,
         roughness_factor: 0.4,
+        emissive_strength: None,
         emissive_factor: [0.0; 3],
         normal_scale: 1.0,
         occlusion_strength: 1.0,

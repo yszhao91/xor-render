@@ -38,6 +38,7 @@ impl Material {
                 m.occlusion_texture,
                 m.emissive_texture,
             ],
+            emissive_strength: m.emissive_strength.map(f32::to_bits),
             factors: [
                 m.base_color_factor[0],
                 m.base_color_factor[1],
@@ -77,6 +78,7 @@ impl Material {
             base_color_factor: [f[0], f[1], f[2], f[3]],
             metallic_factor: f[4],
             roughness_factor: f[5],
+            emissive_strength: self.emissive_strength.map(f32::from_bits),
             emissive_factor: [f[6], f[7], f[8]],
             alpha_cutoff: f[9],
             normal_scale: f[10],

@@ -26,6 +26,9 @@ pub struct MaterialData {
     pub base_color_factor: [f32; 4],
     pub metallic_factor: f32,
     pub roughness_factor: f32,
+    /// glTF 自发光乘数，无量纲。缺省沿用核心材质合同，显式零保留。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emissive_strength: Option<f32>,
     pub emissive_factor: [f32; 3],
     pub double_sided: bool,
     pub alpha_mode: crate::MaterialAlphaMode,

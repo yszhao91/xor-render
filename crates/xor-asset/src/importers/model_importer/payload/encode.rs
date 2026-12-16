@@ -167,7 +167,13 @@ pub fn encode_model_payload(model: &ModelData, limits: ModelImportLimits) -> Xor
             .iter()
             .flat_map(MaterialData::texture_references)
     };
-    let version = if references().any(|r| {
+    let version = if model
+        .materials
+        .iter()
+        .any(|m| m.emissive_strength.is_some())
+    {
+        14u16
+    } else if references().any(|r| {
         matches!(
             r.recipe,
             crate::TextureMipRecipe::Color {

@@ -40,6 +40,7 @@ pub(super) fn collect(
             base_color_factor: [1.0; 4],
             metallic_factor: 1.0,
             roughness_factor: 1.0,
+            emissive_strength: None,
             emissive_factor: [0.0; 3],
             double_sided: false,
             alpha_mode: super::super::MaterialAlphaMode::Opaque,
@@ -133,6 +134,7 @@ pub(super) fn data(
         base_color_factor: p.base_color_factor(),
         metallic_factor: p.metallic_factor(),
         roughness_factor: p.roughness_factor(),
+        emissive_strength: material_extensions::emissive_strength(raw)?,
         emissive_factor: m.emissive_factor(),
         double_sided: m.double_sided(),
         alpha_mode: match m.alpha_mode() {
@@ -156,6 +158,8 @@ pub(super) fn validate(m: &MaterialData) -> XorResult<()> {
         || ![m.metallic_factor, m.roughness_factor, m.occlusion_strength]
             .iter()
             .all(|v| v.is_finite() && (0.0..=1.0).contains(v))
+        || m.emissive_strength
+            .is_some_and(|v| !v.is_finite() || v < 0.0)
         || !m.normal_scale.is_finite()
         || !m.alpha_cutoff.is_finite()
         || m.alpha_cutoff < 0.0
