@@ -1,7 +1,7 @@
 //! 月球量级坐标的真实 GPU 内容切换：RGB/HDR/深度/法线/查询与显式参考场景一致。
 use super::*;
 use crate::canvas_tiles::{CanvasTileContent, CanvasTileOptions, CanvasTileScene};
-use xor_terrain_streaming::hierarchy::{TileHierarchy, TileNode};
+use xor_terrain_streaming::tileset::ImportedTileset;
 
 #[test]
 #[ignore = "真实 GPU：层次瓦片 Ready 切换及失败保帧"]
@@ -27,19 +27,19 @@ fn tiled_world_gpu_keeps_coverage_during_loading_and_eviction() {
     let world = support::world(&local, origin);
     let mut base = world.clone();
     base.objects.clear();
-    let tree = TileHierarchy::new(
-        (0..3)
-            .map(|i| TileNode {
-                center: origin,
-                radius: 2.,
-                geometric_error: if i == 0 { 100. } else { 0. },
-                content: Some(format!("{i}.glb")),
-                children: if i == 0 { vec![1, 2] } else { vec![] },
-            })
-            .collect(),
-        0,
-    )
-    .unwrap();
+    // 由资产边界构建层次，验证实例位置、就绪索引和渲染所用类型一致。
+    let sphere = serde_json::json!({"sphere":[origin[0],origin[1],origin[2],2.0]});
+    let manifest = serde_json::json!({
+        "asset":{"version":"1.1"},"geometricError":100,
+        "root":{"boundingVolume":sphere,"geometricError":100,"refine":"REPLACE",
+            "content":{"uri":"0.glb"},"children":[
+            {"boundingVolume":sphere,"geometricError":0,"content":{"uri":"1.glb"}},
+            {"boundingVolume":sphere,"geometricError":0,"content":{"uri":"2.glb"}}]}
+    });
+    let tree = ImportedTileset::from_json(&serde_json::to_vec(&manifest).unwrap())
+        .unwrap()
+        .hierarchy;
+    assert_eq!(tree.nodes()[0].center, origin);
     let frame = CanvasWorldFrame::new(origin, 1e-6).unwrap();
     let views = support::world_requests(&support::requests(&local), origin);
     let config = support::config(SceneMsaaMode::Msaa4x, 2);

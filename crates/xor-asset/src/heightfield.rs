@@ -12,18 +12,17 @@ mod site;
 mod surface;
 pub use brush::{HeightfieldBrushMode, HeightfieldBrushRecipe, HeightfieldBrushResult};
 pub use codec::{
-    decode_heightfield_payload, encode_heightfield_payload, encoded_heightfield_payload_byte_len,
-    probe_heightfield_payload, HeightfieldProbe,
+    HeightfieldProbe, decode_heightfield_payload, encode_heightfield_payload,
+    encoded_heightfield_payload_byte_len, probe_heightfield_payload,
 };
-pub use earthwork::HeightfieldEarthwork;
 pub use erosion::{
-    erode_heightfield, HeightfieldErosionLimits, HeightfieldErosionPlan,
-    HeightfieldErosionProgress, HeightfieldErosionRecipe, HeightfieldErosionResult,
-    HeightfieldErosionStatistics, HeightfieldHydraulicErosion, HeightfieldThermalErosion,
+    HeightfieldErosionLimits, HeightfieldErosionPlan, HeightfieldErosionProgress,
+    HeightfieldErosionRecipe, HeightfieldErosionResult, HeightfieldErosionStatistics,
+    HeightfieldHydraulicErosion, HeightfieldThermalErosion, erode_heightfield,
 };
 pub use importer::HeightfieldCookImporter;
 pub use material_frame::{
-    generated_heightfield_grid_vertex, HeightfieldGridVertex, HeightfieldMaterialFrameSample,
+    HeightfieldGridVertex, HeightfieldMaterialFrameSample, generated_heightfield_grid_vertex,
 };
 pub use noise::{HeightfieldLandforms, HeightfieldNoiseRecipe, HeightfieldValley};
 pub use payload::{HeightfieldLimits, HeightfieldPayload};

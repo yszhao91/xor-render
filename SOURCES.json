@@ -1,7 +1,7 @@
 {
   "source_state": "committed",
-  "source_commit": "038cff491fd67e7f835b0a3c30410b8104ce0186",
-  "base_commit": "038cff491fd67e7f835b0a3c30410b8104ce0186",
+  "source_commit": "ad8de16a684fb222a1a596c396ae7a6de03201a7",
+  "base_commit": "ad8de16a684fb222a1a596c396ae7a6de03201a7",
   "recipe": {
     "inputs": [
       {
@@ -12,7 +12,7 @@
       {
         "path": "crates/xor-asset/Cargo.toml",
         "kind": "manifest",
-        "sha256": "645ae940f971395a8e2f4ab6f215f0e32c6c1ab036b9191aec6fd0ac9e37925c"
+        "sha256": "204f98a6f4843ab450d789f1357b0f53cd801907b026073f1b0cd9d18c8c2f5b"
       },
       {
         "path": "crates/xor-base/Cargo.toml",
@@ -37,12 +37,12 @@
       {
         "path": "crates/xor-render/Cargo.toml",
         "kind": "manifest",
-        "sha256": "7ce46bf577830262c4163b2fc198d98614cbd5742d51deb0da9837c5fbaf2b0b"
+        "sha256": "41dd91ff3fcc38a8013e9e4875e56258bc6942730ef11571b42480c5a2d11fc3"
       },
       {
         "path": "crates/xor-terrain-streaming/Cargo.toml",
         "kind": "manifest",
-        "sha256": "26098ba9340b3fb765598b91aeee3b6c16253ea8c760d796a42ce5ed6049d3bd"
+        "sha256": "11e84aa378ddedd3595933d269eb31a929d248e922e87df778ddd30dc225470a"
       },
       {
         "path": "crates/xor-xsl/Cargo.toml",
@@ -57,37 +57,37 @@
       {
         "path": "rcmg/Cargo.toml",
         "kind": "workspace",
-        "sha256": "6150cc9062ebcb06af3eefa34f04f15a3da1975ce82cb22260af30588694f39c"
+        "sha256": "d60c3e7875f17b3c3af4e7157ec8a8d87a78fed8079c794f025aa60e66baa258"
       },
       {
         "path": "rcmg/crates/rcmg-calculus/Cargo.toml",
         "kind": "manifest",
-        "sha256": "6bea3b96b7783f3b3c054b286a16f02128d9f6da88ff9fccb74fcbc93b2734d5"
+        "sha256": "999ffb63695351b0dc1eebb425810aaa2bf45a86212c53d2a974fea23e06c433"
       },
       {
         "path": "rcmg/crates/rcmg-core/Cargo.toml",
         "kind": "manifest",
-        "sha256": "b95c2ab221557b76a093a309d79387e6816932aaefcbe00036b74dca95f236f0"
+        "sha256": "20dddcd3168666f9101bca034595a18f39de2efb204b58d54365dc6da68d7b97"
       },
       {
         "path": "rcmg/crates/rcmg-curve/Cargo.toml",
         "kind": "manifest",
-        "sha256": "d740c4ee6ce98d830a8e3b351698ce9e66d83e09e922c9d1efe0d089e05ab647"
+        "sha256": "07bccdb32a21c65e165d0bbe51d1f6db18e2c598c590e017c392a1916bb871da"
       },
       {
         "path": "rcmg/crates/rcmg-game/Cargo.toml",
         "kind": "manifest",
-        "sha256": "845f6cc2108e36e4723cc48ee203f13f9673233809046fff5a8d392d12644b03"
+        "sha256": "ca6476e2b29d49a7836e8705eb96e349d2856d4389e083b5f391855fe16d4fb1"
       },
       {
         "path": "rcmg/crates/rcmg-geometry/Cargo.toml",
         "kind": "manifest",
-        "sha256": "93db54be8134285fbd105c3f3df0ace243ca1f5b0fd8c43b48b6005ca8073dc9"
+        "sha256": "24782a475f9f143aba12963a42c8ce48bd3d6d7a38e72bc9e26f1dffe0ccbfd8"
       },
       {
         "path": "rcmg/crates/rcmg-linalg/Cargo.toml",
         "kind": "manifest",
-        "sha256": "2bac50aabcdc4d97f32d6f813d7b72c2cab7ab1e45dff6f1ae2906dc6934b20d"
+        "sha256": "d3d0c9a24fafa6fd2acbc779b54aa2b0a8715e5f05d0315334946533661ed343"
       },
       {
         "path": "rcmg/crates/rcmg-mesh/Cargo.toml",
@@ -102,7 +102,7 @@
       {
         "path": "rcmg/crates/rcmg-scalar/Cargo.toml",
         "kind": "manifest",
-        "sha256": "f9978d836076e4b12d8189ff6fe3a5bc8e7ef9dd3a377cda282391d986835eba"
+        "sha256": "710cf2302c2720555241c0eae8a76b75669006ece67a9a40b9ad4aaaddbc12b6"
       },
       {
         "path": "rcmg/crates/rcmg-simd/Cargo.toml",
@@ -112,7 +112,7 @@
       {
         "path": "rcmg/crates/rcmg-spatial/Cargo.toml",
         "kind": "manifest",
-        "sha256": "d4a2e0f14e9eaaed29626690357ce33a3fdf37826c052e9b38fdcfd9ccf47b29"
+        "sha256": "dd599c61b6767a4e6f4a05dfddf1cb5c27713a58007fc25b3c1b14710fc4ae50"
       },
       {
         "path": "rcmg/crates/rcmg-stats/Cargo.toml",
@@ -122,7 +122,7 @@
       {
         "path": "rcmg/crates/rcmg-traits/Cargo.toml",
         "kind": "manifest",
-        "sha256": "858424015a75d2e046ac05879edcd924a03610f098bd65f4aa4ce969ab74eb94"
+        "sha256": "33620b34c2b38f1a69df7a7dddc6055d96053496d8ed2b13a4bbce44381c8cd1"
       },
       {
         "path": "scripts/export_open_source.py",
@@ -142,7 +142,12 @@
       {
         "path": "scripts/oss_release/ci.py",
         "kind": "generator",
-        "sha256": "1f262d7f310ab77ad46a8472daa21f20af1b088a6d99c7a2d04fd3e1a8e1c2aa"
+        "sha256": "b16570ccc5487e00b05b555e0857aa17728aec116d7cb252ecd701c9a557aca1"
+      },
+      {
+        "path": "scripts/oss_release/ci_platform.py",
+        "kind": "generator",
+        "sha256": "3346b88b446c202958dd0704acc4b0abd9480d7853b6334dc49297f23885df7d"
       },
       {
         "path": "scripts/oss_release/committed_snapshot.py",
@@ -152,7 +157,7 @@
       {
         "path": "scripts/oss_release/documentation.py",
         "kind": "generator",
-        "sha256": "c368e4dcc50e0698eade0c11338ebaa6d64ad2b4fa6fb59e2793f9062b83d575"
+        "sha256": "75a9afb8f618b15024bd6985b4a298663b624611b5e0937e022ac360ececb288"
       },
       {
         "path": "scripts/oss_release/export.py",
@@ -167,7 +172,7 @@
       {
         "path": "scripts/oss_release/inventory.py",
         "kind": "generator",
-        "sha256": "d7593e1519c94444a13078fef3d7388a27c557c98142cc011ee7f62f4375059d"
+        "sha256": "0c4ae9291cca0ae5d57d904e97a684e5fc8401650a773c60d5304dc87748f258"
       },
       {
         "path": "scripts/oss_release/legal.py",
@@ -190,14 +195,19 @@
         "sha256": "e858e76e59855344e502dcbae86962e33ed40c3f7cce7732bf9b18470bc30115"
       },
       {
+        "path": "scripts/oss_release/npm_api.py",
+        "kind": "generator",
+        "sha256": "f4f24c14a26c1409882e7e0661b1a12001f7147304223b836ccf8509634f52b3"
+      },
+      {
         "path": "scripts/oss_release/npm_package.py",
         "kind": "generator",
-        "sha256": "fbf455fc77838f49670de3ef5a28edd5afb9c2a40d6b120e286abb2bbcff7a1c"
+        "sha256": "4b387d2e0f28d5fe647200dcc5e2e1511c972207212ca99b714e792652952900"
       },
       {
         "path": "scripts/oss_release/npm_workflow.py",
         "kind": "generator",
-        "sha256": "3124122870e12ccba44b650398aa9c747f90ed1ff22014d79a7992000fe899b1"
+        "sha256": "a96982b5c489e569d453395a461875933869e39eb2f4399b8dad9b5a3cbd1bb1"
       },
       {
         "path": "scripts/oss_release/package_licenses.py",
@@ -207,7 +217,7 @@
       {
         "path": "scripts/oss_release/pages_workflow.py",
         "kind": "generator",
-        "sha256": "117626ed7cc0d417f8fe5ac11e1ccf44ac3c9ae23ac6cf7392d85babdca5be81"
+        "sha256": "e45f209340dc9b2be8879073a6871bb595a03a866be504f5f0feed58217bd03d"
       },
       {
         "path": "scripts/oss_release/provenance.py",
@@ -217,7 +227,7 @@
       {
         "path": "scripts/oss_release/publishing.py",
         "kind": "generator",
-        "sha256": "51e4e921546ef64a5de30665660528aacbd7ae4218ce1fe874e7198c48f54b6f"
+        "sha256": "192c4e839d009c6a24f785d85ab8afee930a228ef6537b2ad2b30e19825e6b39"
       },
       {
         "path": "scripts/oss_release/registry.py",
@@ -289,11 +299,11 @@
       "repository": "xor-render",
       "local_dependencies": false,
       "dependency_revisions": {
-        "rcmg": "d1f5804dc7c6ba84e3137bdb2f71aadd1709cae5"
+        "rcmg": "c509ac7f87184c0f378130bdb47cb9f7ab0db1ab"
       },
       "distribution": "git"
     },
-    "sha256": "b46ccaafe0a302167c2968f07817311bff95d35c5bc16742ff182893add4cba8"
+    "sha256": "652cdf5f3883555e946f77e9bc57034feb940a9d8f6dcc04e407d8cb0b1183ef"
   },
   "repository": "xor-render",
   "mode": "release",
@@ -311,7 +321,7 @@
     "xor-terrain-streaming",
     "xor-xsl"
   ],
-  "files": 5362,
+  "files": 5356,
   "resources": [
     {
       "source": "crates/xor-asset/build.rs",
@@ -7355,7 +7365,7 @@
   ],
   "errors": [],
   "dependency_revisions": {
-    "rcmg": "d1f5804dc7c6ba84e3137bdb2f71aadd1709cae5"
+    "rcmg": "c509ac7f87184c0f378130bdb47cb9f7ab0db1ab"
   },
   "consumer_patches": [
     "naga",
@@ -7391,8 +7401,8 @@
     {
       "source": "crates/xor-asset/Cargo.toml",
       "path": "crates/xor-asset/Cargo.toml",
-      "source_sha256": "645ae940f971395a8e2f4ab6f215f0e32c6c1ab036b9191aec6fd0ac9e37925c",
-      "sha256": "1fd03967a6522dd0115734f98e7745dac2bb5349c83440012070e26fb1c3e54d",
+      "source_sha256": "204f98a6f4843ab450d789f1357b0f53cd801907b026073f1b0cd9d18c8c2f5b",
+      "sha256": "29d0ba3ff2d08936a6a0b2bf60cde9b6c099c4a2e0efaf476bef9d1a4a848175",
       "transformed": true
     },
     {
@@ -7699,8 +7709,8 @@
     {
       "source": "crates/xor-asset/src/heightfield/earthwork.rs",
       "path": "crates/xor-asset/src/heightfield/earthwork.rs",
-      "source_sha256": "c5e3256e4b4b1971b4425d7f3464b8cdc0e49822737bdf154a957d2f986e47df",
-      "sha256": "c5e3256e4b4b1971b4425d7f3464b8cdc0e49822737bdf154a957d2f986e47df",
+      "source_sha256": "064dc80c4c85920d57e6d70f484b655faeec362fb9fb073501a6ef42aee1e32d",
+      "sha256": "064dc80c4c85920d57e6d70f484b655faeec362fb9fb073501a6ef42aee1e32d",
       "transformed": false
     },
     {
@@ -7930,8 +7940,8 @@
     {
       "source": "crates/xor-asset/src/heightfield.rs",
       "path": "crates/xor-asset/src/heightfield.rs",
-      "source_sha256": "96ecf1871aae80185d5231089aba39471cbb490743853fc77f85c6441981fb8c",
-      "sha256": "96ecf1871aae80185d5231089aba39471cbb490743853fc77f85c6441981fb8c",
+      "source_sha256": "8df2d65ce088e0073b6d5e7c63575a6ce537fdceeadcb5f454b5c904dc9cd09a",
+      "sha256": "8df2d65ce088e0073b6d5e7c63575a6ce537fdceeadcb5f454b5c904dc9cd09a",
       "transformed": false
     },
     {
@@ -12277,8 +12287,8 @@
     {
       "source": "crates/xor-render/Cargo.toml",
       "path": "crates/xor-render/Cargo.toml",
-      "source_sha256": "7ce46bf577830262c4163b2fc198d98614cbd5742d51deb0da9837c5fbaf2b0b",
-      "sha256": "9b449074c7b7d0ddf78be634666c29a90a62d77e227dceeba4d460c6341c55be",
+      "source_sha256": "41dd91ff3fcc38a8013e9e4875e56258bc6942730ef11571b42480c5a2d11fc3",
+      "sha256": "bdc4927641639333ed666c7210ff20401f71e86f48ba5bba6fc56e46edefa59e",
       "transformed": true
     },
     {
@@ -14489,8 +14499,8 @@
     {
       "source": "crates/xor-render/src/canvas_tiles.rs",
       "path": "crates/xor-render/src/canvas_tiles.rs",
-      "source_sha256": "f026e93961423b91ed803041c0a06959d147e9c5bffbfb7732f8a28e6940c93d",
-      "sha256": "f026e93961423b91ed803041c0a06959d147e9c5bffbfb7732f8a28e6940c93d",
+      "source_sha256": "9bb225579ec120240db57398d210f252f261ea7050077a30a2cb58a6caaaa9aa",
+      "sha256": "9bb225579ec120240db57398d210f252f261ea7050077a30a2cb58a6caaaa9aa",
       "transformed": false
     },
     {
@@ -15357,8 +15367,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/facade/tiles.rs",
       "path": "crates/xor-render/src/canvas_wgpu/facade/tiles.rs",
-      "source_sha256": "9a5d2440ef32e77c9eeb150128d0291672622d91b21247a382249c3ea0a44782",
-      "sha256": "9a5d2440ef32e77c9eeb150128d0291672622d91b21247a382249c3ea0a44782",
+      "source_sha256": "2a143a01e4b9af782aacb45e24ddfdf2f8ab34e96da791931579ce5a8e31ecb2",
+      "sha256": "2a143a01e4b9af782aacb45e24ddfdf2f8ab34e96da791931579ce5a8e31ecb2",
       "transformed": false
     },
     {
@@ -24541,8 +24551,8 @@
     {
       "source": "crates/xor-render/src/canvas_wgpu/scene/gpu_tests/world_coordinates/tiles.rs",
       "path": "crates/xor-render/src/canvas_wgpu/scene/gpu_tests/world_coordinates/tiles.rs",
-      "source_sha256": "7dfdc5016bb22c834bb6c2e5f082a95466a4cf49fc7a61067c5adc0bb7562325",
-      "sha256": "7dfdc5016bb22c834bb6c2e5f082a95466a4cf49fc7a61067c5adc0bb7562325",
+      "source_sha256": "855f38e94831977ec7d2f013913d0b64d8f4dd8ce0f2dcacdc8b53d3c49a79bb",
+      "sha256": "855f38e94831977ec7d2f013913d0b64d8f4dd8ce0f2dcacdc8b53d3c49a79bb",
       "transformed": false
     },
     {
@@ -38135,57 +38145,15 @@
     {
       "source": "crates/xor-terrain-streaming/Cargo.toml",
       "path": "crates/xor-terrain-streaming/Cargo.toml",
-      "source_sha256": "26098ba9340b3fb765598b91aeee3b6c16253ea8c760d796a42ce5ed6049d3bd",
-      "sha256": "bcab9960530c52a3960408f6395fb98096e73657f749afa79487e5a4b5c76a06",
+      "source_sha256": "11e84aa378ddedd3595933d269eb31a929d248e922e87df778ddd30dc225470a",
+      "sha256": "f204a31073fedb71a9b0d72a8b33658902b48f196d6e4ee62a9693294eec60f3",
       "transformed": true
-    },
-    {
-      "source": "crates/xor-terrain-streaming/src/hierarchy/performance.rs",
-      "path": "crates/xor-terrain-streaming/src/hierarchy/performance.rs",
-      "source_sha256": "8a99a7f4654ddfda9e89de1636665aee1a5a8602997358e182651a637c825ce7",
-      "sha256": "8a99a7f4654ddfda9e89de1636665aee1a5a8602997358e182651a637c825ce7",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-terrain-streaming/src/hierarchy/selection.rs",
-      "path": "crates/xor-terrain-streaming/src/hierarchy/selection.rs",
-      "source_sha256": "51ddf7db1e1617a9fad78919d645b1530ed31b266d61a5e5e82ff2359f1417a7",
-      "sha256": "51ddf7db1e1617a9fad78919d645b1530ed31b266d61a5e5e82ff2359f1417a7",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-terrain-streaming/src/hierarchy/tests.rs",
-      "path": "crates/xor-terrain-streaming/src/hierarchy/tests.rs",
-      "source_sha256": "40b608d733143efb9e76a008d720381cc61a5a3687265001760ae2a8a1bd993a",
-      "sha256": "40b608d733143efb9e76a008d720381cc61a5a3687265001760ae2a8a1bd993a",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-terrain-streaming/src/hierarchy/types.rs",
-      "path": "crates/xor-terrain-streaming/src/hierarchy/types.rs",
-      "source_sha256": "04a13067765fdaa3a8dd4275cc5e414a2716b551d9b17a7e0f7020db2910f1c1",
-      "sha256": "04a13067765fdaa3a8dd4275cc5e414a2716b551d9b17a7e0f7020db2910f1c1",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-terrain-streaming/src/hierarchy/validation.rs",
-      "path": "crates/xor-terrain-streaming/src/hierarchy/validation.rs",
-      "source_sha256": "a5f35bc5de9587084bdddcb6565dc606fdf512f5191b723d3dadf1acbcedefd1",
-      "sha256": "a5f35bc5de9587084bdddcb6565dc606fdf512f5191b723d3dadf1acbcedefd1",
-      "transformed": false
-    },
-    {
-      "source": "crates/xor-terrain-streaming/src/hierarchy.rs",
-      "path": "crates/xor-terrain-streaming/src/hierarchy.rs",
-      "source_sha256": "49b9d280fd9bfd081e7a88d2cb099425a452a772c32b3571ba814477061168ad",
-      "sha256": "49b9d280fd9bfd081e7a88d2cb099425a452a772c32b3571ba814477061168ad",
-      "transformed": false
     },
     {
       "source": "crates/xor-terrain-streaming/src/lib.rs",
       "path": "crates/xor-terrain-streaming/src/lib.rs",
-      "source_sha256": "992a92e7b5e500499127e62cc3c3205e22f2d5168cd1cfa8e01c68c5411c9fa1",
-      "sha256": "992a92e7b5e500499127e62cc3c3205e22f2d5168cd1cfa8e01c68c5411c9fa1",
+      "source_sha256": "8b591163957c4e1184d22ef466083bbfb367eb30669c7f4f284cacf88f15a36a",
+      "sha256": "8b591163957c4e1184d22ef466083bbfb367eb30669c7f4f284cacf88f15a36a",
       "transformed": false
     },
     {
@@ -38219,8 +38187,8 @@
     {
       "source": "crates/xor-terrain-streaming/src/tileset/decode.rs",
       "path": "crates/xor-terrain-streaming/src/tileset/decode.rs",
-      "source_sha256": "46aee1eb18857cae16e3607a9fffebd25795ebae4e070723d58b0a2a51da1983",
-      "sha256": "46aee1eb18857cae16e3607a9fffebd25795ebae4e070723d58b0a2a51da1983",
+      "source_sha256": "f14fe41a9d56d05f40b7ac26844d4c6841737a6a1b29365730fa26bd7337d907",
+      "sha256": "f14fe41a9d56d05f40b7ac26844d4c6841737a6a1b29365730fa26bd7337d907",
       "transformed": false
     },
     {
@@ -38233,15 +38201,15 @@
     {
       "source": "crates/xor-terrain-streaming/src/tileset/tests.rs",
       "path": "crates/xor-terrain-streaming/src/tileset/tests.rs",
-      "source_sha256": "8ef4c060672d732dc08816bb438cc99cf16d0e49f930cf348a82bdb93ec866fa",
-      "sha256": "8ef4c060672d732dc08816bb438cc99cf16d0e49f930cf348a82bdb93ec866fa",
+      "source_sha256": "71853ad4376aeb6f21eb08a3c2abe4dc587a2ac30e00b676a4795556d49f6554",
+      "sha256": "71853ad4376aeb6f21eb08a3c2abe4dc587a2ac30e00b676a4795556d49f6554",
       "transformed": false
     },
     {
       "source": "crates/xor-terrain-streaming/src/tileset.rs",
       "path": "crates/xor-terrain-streaming/src/tileset.rs",
-      "source_sha256": "31147e36efb4dd2a25a236dc56ab35d363636564c0936b1cfd4d7bd0f36ea9d5",
-      "sha256": "31147e36efb4dd2a25a236dc56ab35d363636564c0936b1cfd4d7bd0f36ea9d5",
+      "source_sha256": "d5e81a80f3ebf89562e183643114daf093140d38f5d9f72d9363522ee7821656",
+      "sha256": "d5e81a80f3ebf89562e183643114daf093140d38f5d9f72d9363522ee7821656",
       "transformed": false
     },
     {

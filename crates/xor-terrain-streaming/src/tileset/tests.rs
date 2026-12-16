@@ -1,5 +1,5 @@
 use super::*;
-use crate::hierarchy::{TileProjection, TileView};
+use rcmg_spatial::tile_hierarchy::{TileProjection, TileView};
 use serde_json::json;
 
 fn source() -> serde_json::Value {

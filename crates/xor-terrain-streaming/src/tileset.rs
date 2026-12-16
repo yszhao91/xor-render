@@ -6,8 +6,8 @@ mod reference;
 pub use reference::TilesetReference;
 #[cfg(test)]
 mod tests;
-use crate::hierarchy::TileHierarchy;
 use rcmg_core::Mat4;
+use rcmg_spatial::tile_hierarchy::TileHierarchy;
 
 /// 元数据与相同索引的内容世界变换；没有网络、文件或 GPU 副作用。
 pub struct ImportedTileset {

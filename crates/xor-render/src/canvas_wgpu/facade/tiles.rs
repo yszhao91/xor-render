@@ -4,8 +4,8 @@ use crate::canvas_scene::CanvasProjection;
 use crate::canvas_tiles::{CanvasTileOptions, CanvasTileScene, CanvasTileUpdate};
 use crate::canvas_wgpu::WgpuCanvasRenderer;
 use crate::canvas_world::CanvasWorldFrame;
+use rcmg_spatial::tile_hierarchy::{TileProjection, TileView};
 use std::collections::{HashMap, HashSet};
-use xor_terrain_streaming::hierarchy::{TileProjection, TileView};
 
 impl WgpuCanvasRenderer {
     /// 冷发布：视点/层次切面/Ready 集合变化时调用；稳定帧仍用原 render_world 入口。

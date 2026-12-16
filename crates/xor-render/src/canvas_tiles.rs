@@ -1,7 +1,7 @@
 //! 层次瓦片接入既有世界渲染入口；源数据、资源驻留与像素绘制各归原 Owner。
 use crate::canvas_scene::CanvasSceneObject;
 use crate::canvas_world::CanvasWorldSceneSnapshot;
-use xor_terrain_streaming::hierarchy::{TileHierarchy, TileSelection, TileSelectionBudget};
+use rcmg_spatial::tile_hierarchy::{TileHierarchy, TileSelection, TileSelectionBudget};
 
 /// 资源 Owner 交付的一块完整 Ready 内容，包含其所有 primitive 和材质依赖。
 /// 缺失/正在加载的块不要加入此列表；不是拿缺材质的默认方块冒充已就绪。

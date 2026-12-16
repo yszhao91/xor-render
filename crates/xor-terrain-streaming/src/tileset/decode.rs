@@ -1,6 +1,6 @@
 use super::{bounds, ImportedTileset};
-use crate::hierarchy::{TileHierarchy, TileNode};
 use rcmg_core::Mat4;
+use rcmg_spatial::tile_hierarchy::{TileHierarchy, TileNode};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
