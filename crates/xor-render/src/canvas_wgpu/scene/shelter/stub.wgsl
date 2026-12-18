@@ -1,1 +1,1 @@
-fn weather_shelter_exposure(world:vec3<f32>,channels:u32)->vec2<f32> {return vec2<f32>(1.0);} struct SkyTransfer{value:vec4<f32>,coverage:f32,solar:f32} fn weather_transfer(world:vec3<f32>)->SkyTransfer{return SkyTransfer();}
+fn weather_shelter_exposure(world:vec3<f32>,channels:u32)->vec2<f32> {return vec2<f32>(1.0);} struct SkyTransfer{value:vec4<f32>,coverage:f32,solar:f32,octants:bool} fn weather_transfer(world:vec3<f32>)->SkyTransfer{return SkyTransfer();}

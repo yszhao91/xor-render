@@ -63,6 +63,7 @@ impl SceneRenderer {
             runs.chain(single),
             super::view_params::columns(view.raster_camera().view_projection()),
         );
+        let mut bindings = crate::canvas_wgpu::scene::draw_routes::RasterBindings::default();
         for (base, bins, page, cached_run) in clipped {
             let batch = &self.mesh.batches[base];
             let geometry = routes.geometry(&self.mesh, bins.start as usize);
@@ -86,11 +87,15 @@ impl SceneRenderer {
                 false,
                 raster,
             );
-            pass.set_pipeline(surfaces.get(
-                batch.double_sided,
-                self.skin_mirrored(base, batch.mirrored),
-                self.environment.mode(),
-            ));
+            bindings.pipeline(
+                pass,
+                surfaces.get(
+                    batch.double_sided,
+                    self.skin_mirrored(base, batch.mirrored),
+                    self.environment.mode(),
+                ),
+                &mut work,
+            );
             self.bind_main_material(
                 pass,
                 materials,
@@ -109,8 +114,7 @@ impl SceneRenderer {
                     },
                 ),
             );
-            self.geometry_pages.bind(page, pass, uploads);
-            work.geometry_page_bind_calls += 1;
+            bindings.geometry(self, page, pass, uploads, &mut work);
             if routes.indirect() {
                 work += routes.draw_run(
                     pass,
@@ -128,7 +132,6 @@ impl SceneRenderer {
                     false,
                 );
             }
-            work.pipeline_bind_calls += 1;
             work.resource_bind_calls += 2 + u32::from(!self.mesh.wind_recipes.is_empty());
         }
         work

@@ -154,6 +154,8 @@ impl SceneRenderer {
             .as_ref()
             .filter(|_| self.shadow_casters_active);
         let grouped = casters.is_some() && self.indirect_index_mode.global_first_instance();
+        let mut bindings = super::draw_routes::RasterBindings::default();
+        let mut wind = None;
         for route in ShadowDrawRoutes::for_light(&self.mesh, grouped, projection) {
             let physical_bin = route.bins.start as usize;
             let batch = &self.mesh.batches[route.base_batch];
@@ -175,18 +177,18 @@ impl SceneRenderer {
                     )
                 })
                 .flatten();
-            if let Some(author) = author {
-                pass.set_pipeline(author);
+            let pipeline = if let Some(author) = author {
+                author
             } else if batch.wind_recipe.is_some() {
-                pass.set_pipeline(self.wind_shadow_pipeline(
+                self.wind_shadow_pipeline(
                     masked,
                     casters.is_some(),
                     false,
                     batch.double_sided,
                     self.skin_mirrored(route.base_batch, batch.mirrored),
-                ));
+                )
             } else {
-                let original = casters.map_or_else(
+                casters.map_or_else(
                     || {
                         pipelines.get(
                             batch.double_sided,
@@ -200,17 +202,21 @@ impl SceneRenderer {
                             self.skin_mirrored(route.base_batch, batch.mirrored),
                         )
                     },
+                )
+            };
+            let changed = bindings.pipeline(&mut pass, pipeline, &mut work);
+            // 仅同一管线、同一视图、同一风配方可沿用该组。材质及可见实例地址仍逐批处理。
+            if changed || wind != batch.wind_recipe {
+                work.resource_bind_calls += self.bind_wind_scene(
+                    &mut pass,
+                    uploads,
+                    batch.wind_recipe,
+                    family.representative_view,
+                    true,
                 );
-                pass.set_pipeline(original);
+                wind = batch.wind_recipe;
             }
-            work.resource_bind_calls += self.bind_wind_scene(
-                &mut pass,
-                uploads,
-                batch.wind_recipe,
-                family.representative_view,
-                true,
-            );
-            if self.config.uses_shadow_cascades() {
+            if changed && self.config.uses_shadow_cascades() {
                 // Mask→Opaque移除G1后DX12根位置变化；必须在实际PSO下重绑G2。
                 // BG与paired owner继续复用，只重发同一行的动态偏移。
                 self.pipelines.bind_shadow_slice(
@@ -234,7 +240,7 @@ impl SceneRenderer {
                 );
                 work.resource_bind_calls += 1;
             }
-            self.geometry_pages.bind(geometry.page, &mut pass, uploads);
+            bindings.geometry(self, geometry.page, &mut pass, uploads, &mut work);
             if let Some(casters) = casters {
                 let count = route.bins.end - route.bins.start;
                 if count == 1 {
@@ -254,8 +260,6 @@ impl SceneRenderer {
             }
             #[cfg(test)]
             eprintln!("实际Shadow bin={physical_bin} draw编码完成");
-            work.geometry_page_bind_calls += 1;
-            work.pipeline_bind_calls += 1;
         }
         #[cfg(test)]
         eprintln!("实际Shadow layer编码完成：{:?}", layer.key());

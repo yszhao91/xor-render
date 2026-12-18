@@ -17,7 +17,7 @@
     let proxy = neighbors.proxy;
     // 历史不合格时也按本帧相位重建轮廓。透明覆盖、首帧、CAD 已在上方原样返回。
     let sample_rgb = select(current.rgb, neighbors.coverage + indirect, neighbors.edge);
-    let fallback = vec4<f32>(sample_rgb, current.a);
+    let fallback = vec4<f32>(select(current.rgb, neighbors.rejected + indirect, neighbors.edge), current.a);
     var previous_uv = uv;
     var motion_pixels = 0.0;
     var predicted_distance = 0.0;
@@ -39,7 +39,22 @@
         if !in_view(previous_uv) { return fallback; }
         motion_pixels = length((uv - previous_uv) * taa.current_rect.zw);
     }
-    if !history_taps_valid(previous_uv, proxy.id, predicted_distance) { return fallback; }
+    if !history_taps_valid(previous_uv, proxy.id, predicted_distance) {
+        // 细叶旁的最近表面通常偏离像素中心。静止轮廓若投影到了另一层，
+        // 只允许当前中心表面凭自身的零运动、预测深度和身份重新证明历史。
+        // 风动、透明、真实露出、天空或相机移动均不能借邻居的历史。
+        if !neighbors.edge || motion_pixels != 0.0 || all(proxy.pixel == pixel) { return fallback; }
+        let center_id = textureLoad(current_id, pixel, 0).r;
+        if center_id == 0u { return fallback; }
+        let center_motion = textureLoad(current_motion, pixel, 0);
+        if center_motion.w < 0.5 || center_motion.z < 0.5 || !finite2(center_motion.xy)
+            || any(physical_motion(center_motion.xy) != vec2<f32>(0.0)) { return fallback; }
+        let center_distance = view_depth(textureLoad(predicted_depth, pixel, 0).r);
+        if !finite(center_distance) || !history_taps_valid(uv, center_id, center_distance) {
+            return fallback;
+        }
+        previous_uv = uv;
+    }
     var history = history_color(previous_uv);
     if !finite3(history) { return fallback; }
     // 将直接光邻域整体平移到当前间接光，避免平坦接收面把反射色裁掉。
@@ -62,8 +77,14 @@
     let history_luma = ycocg(history).x;
     let difference = abs(current_luma - history_luma)
         / max(abs(current_luma) + abs(history_luma), 1e-6);
+    // 仅对通过身份、遮挡、透明和深度检查的静止轮廓，减轻相位明暗差造成的历史降权。
+    // 发生运动、旧色被裁剪或大的光照跳变时恢复完整响应。
+    let stable_edge = select(0.0, 1.0, neighbors.edge)
+        * (1.0 - smoothstep(0.0, 0.75, motion_pixels))
+        * (1.0 - smoothstep(0.0, 0.12, mismatch))
+        * (1.0 - smoothstep(0.35, 0.65, difference));
     let weight = confidence * taa.response.x * exp(-motion_pixels / taa.response.w)
-        * (1.0 - clamp(difference, 0.0, 1.0));
+        * (1.0 - clamp(difference, 0.0, 1.0) * (1.0 - 0.75*stable_edge));
     let resolved = mix(sample_rgb, history, weight);
     if !finite3(resolved) { return fallback; }
     return vec4<f32>(resolved, current.a);

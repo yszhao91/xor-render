@@ -40,9 +40,18 @@ fn weather_diffuse_radiance(normal:vec3<f32>)->vec3<f32> {
     var local=sky_upper_radiance(2.0/3.0)*(vec3<f32>(up*sky)+indirect);
     if probe.solar>0.0 {
         // 首碰处的静态遮挡已逐方向追踪，不能再乘受光点的直射阴影。
-        // 方向灯已含大气透射，只对低频回弹取平均云消光，不重复体噪声查询。
+        // 方向灯已含大气透射。旧版取平均云消光，新版在光段中点查询同一风相位的密度。
         let tau=CLOUD_EXTINCTION_PER_M*scene.cloud_layer.y*scene.cloud_layer.w*0.55/max(scene.sky_sun.y,0.12);
-        let beam=1.0-scene.sky_sun.w*scene.cloud_layer.z*(1.0-exp(-tau));
+        var beam=1.0-scene.sky_sun.w*scene.cloud_layer.z*(1.0-exp(-tau));
+        if probe.octants && scene.sky_sun.w*scene.cloud_layer.z*scene.cloud_layer.w>0.0 && scene.sky_sun.y>0.015 {
+            let lo=max(0.0,(scene.cloud_layer.x-weather_receiver.y)/scene.sky_sun.y);
+            let hi=min(50000.0,(scene.cloud_layer.x+scene.cloud_layer.y-weather_receiver.y)/scene.sky_sun.y);
+            beam=1.0;
+            if hi>lo {
+                let density=weather_cloud_density(weather_receiver+scene.sky_sun.xyz*((lo+hi)*0.5));
+                beam=mix(1.0,exp(-density*(hi-lo)*CLOUD_EXTINCTION_PER_M),scene.sky_sun.w);
+            }
+        }
         let tint=probe.value.rgb/max(0.0001,max(probe.value.r,max(probe.value.g,probe.value.b)));
         let projected=mix(2.0,1.0-probe.value.a,up);
         let transfer=min(vec3<f32>(1.0),probe.solar*projected*tint);

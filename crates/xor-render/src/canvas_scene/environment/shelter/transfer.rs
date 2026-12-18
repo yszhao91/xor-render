@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 
 const SCHEMA: &str = "xor.diffuse-transfer/1";
 const SOLAR: &str = "xor.diffuse-transfer/2";
+const OCTANTS: &str = "xor.diffuse-transfer/3";
 const MAX_PROBES: usize = 262_144;
 
 /// 米制外角起算的探针格，X 最快、Y 次之、Z 最慢。空格不代表黑色。
@@ -20,19 +21,31 @@ struct Source {
     samples: Vec<Option<[f32; 4]>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     sun_transfer: Option<Vec<Option<[f32; 5]>>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sun_octants: Option<Vec<Option<[f32; 9]>>>,
+}
+
+fn valid_response<const N: usize>(sun: &[Option<[f32; N]>], sky: &[Option<[f32; 4]>]) -> bool {
+    sun.len() == sky.len()
+        && sun.iter().zip(sky).all(|(a, b)| a.is_none() == b.is_none())
+        && sun
+            .iter()
+            .flatten()
+            .flatten()
+            .all(|x| (0.0..=1.0).contains(x))
 }
 
 impl TryFrom<Source> for CanvasDiffuseTransfer {
     type Error = &'static str;
 
     fn try_from(source: Source) -> Result<Self, Self::Error> {
-        if source.schema
-            != if source.sun_transfer.is_some() {
-                SOLAR
-            } else {
-                SCHEMA
-            }
-        {
+        let expected = match (&source.sun_transfer, &source.sun_octants) {
+            (None, None) => SCHEMA,
+            (Some(v), None) if valid_response(v, &source.samples) => SOLAR,
+            (None, Some(v)) if valid_response(v, &source.samples) => OCTANTS,
+            _ => return Err("太阳回弹仅允许一张与天空有效格对应、系数在 [0,1] 的方向表"),
+        };
+        if source.schema != expected {
             return Err("天空漫反射传递版本不支持");
         }
         let mut count = 1_usize;
@@ -67,21 +80,6 @@ impl TryFrom<Source> for CanvasDiffuseTransfer {
         {
             return Err("探针需覆盖整个网格且至少一个有效，RGB 和天空可见度均须在 [0,1]");
         }
-        if let Some(sun) = &source.sun_transfer {
-            if sun.len() != count
-                || sun
-                    .iter()
-                    .zip(&source.samples)
-                    .any(|(a, b)| a.is_none() != b.is_none())
-                || sun
-                    .iter()
-                    .flatten()
-                    .flatten()
-                    .any(|x| !(0.0..=1.0).contains(x))
-            {
-                return Err("太阳回弹需与天空样点一一对应，五向系数均须在 [0,1]");
-            }
-        }
         Ok(Self(source))
     }
 }
@@ -100,6 +98,7 @@ impl CanvasDiffuseTransfer {
             resolution,
             samples,
             sun_transfer: None,
+            sun_octants: None,
         }
         .try_into()
     }
@@ -121,11 +120,22 @@ impl CanvasDiffuseTransfer {
         values: Vec<Option<[f32; 5]>>,
     ) -> Result<Self, &'static str> {
         self.0.schema = SOLAR.into();
+        self.0.sun_octants = None;
         self.0.sun_transfer = Some(values);
         self.0.try_into()
     }
     pub fn sun_transfer(&self) -> Option<&[Option<[f32; 5]>]> {
         self.0.sun_transfer.as_deref()
+    }
+    /// 仰角 30° 依次 +X、−X、+Z、−Z、XZ 符号 ++、+−、−+、−−，最后一项为天顶。
+    pub fn with_sun_octants(mut self, values: Vec<Option<[f32; 9]>>) -> Result<Self, &'static str> {
+        self.0.schema = OCTANTS.into();
+        self.0.sun_transfer = None;
+        self.0.sun_octants = Some(values);
+        self.0.try_into()
+    }
+    pub fn sun_octants(&self) -> Option<&[Option<[f32; 9]>]> {
+        self.0.sun_octants.as_deref()
     }
 }
 
@@ -133,6 +143,22 @@ impl CanvasDiffuseTransfer {
 mod tests {
     use super::*;
     use crate::canvas_scene::CanvasWeatherShelter;
+
+    #[test]
+    fn diffuse_transfer_octants_require_exactly_one_aligned_table() {
+        let grid =
+            CanvasDiffuseTransfer::new([0.; 3], [1.; 3], [2; 3], vec![Some([0.4; 4]); 8]).unwrap();
+        assert!(grid.clone().with_sun_octants(vec![None; 8]).is_err());
+        let active = grid.with_sun_octants(vec![Some([0.2; 9]); 8]).unwrap();
+        let mut doc = serde_json::to_value(&active).unwrap();
+        assert_eq!(doc["schema"], OCTANTS);
+        assert_eq!(
+            serde_json::from_value::<CanvasDiffuseTransfer>(doc.clone()).unwrap(),
+            active
+        );
+        doc["sun_transfer"] = serde_json::json!(vec![Some([0.1; 5]); 8]);
+        assert!(serde_json::from_value::<CanvasDiffuseTransfer>(doc).is_err());
+    }
 
     #[test]
     fn diffuse_transfer_rejects_displaced_or_unversioned_solar_coefficients() {

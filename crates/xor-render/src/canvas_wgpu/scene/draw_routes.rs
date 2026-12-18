@@ -1,12 +1,14 @@
 //! 实际主图路由目录；粗层候选映射回原材质批次，原source身份和VS入口保持。
 use super::draw_count::DrawCountRoute;
 use super::{
-    SceneRenderer,
     mesh::{GeometryDrawAddress, RouteRuns, SceneMesh},
-    visibility::{VisibilityScene, lod::LodVisibility},
+    visibility::{lod::LodVisibility, VisibilityScene},
+    SceneRenderer,
 };
 use crate::canvas::RenderCanvasProfile;
 use crate::production::RenderWorkStats;
+mod bindings;
+pub(super) use bindings::RasterBindings;
 mod patch_clip;
 pub(super) use patch_clip::clip_runs;
 

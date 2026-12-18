@@ -3,6 +3,23 @@ use crate::{
     canvas_scene::CanvasWeatherShelter, canvas_wgpu::CanvasRenderError,
     canvas_world::CanvasWorldFrame,
 };
+// 每格保留 16 B。旧版天空以单精度存储；新表天空使用两对半精度，
+// 每个方向独立量化 7 位，两个字的高位共同存天顶，无跨行读取。
+fn pack_octant(sky: Option<[f32; 4]>, sun: Option<[f32; 9]>) -> [u32; 4] {
+    let [r, g, b, v] = sky
+        .unwrap_or([0., 0., 0., -1.])
+        .map(|x| u32::from(half::f16::from_f32(x).to_bits()));
+    let q = sun
+        .unwrap_or_default()
+        .map(|x| (x.sqrt() * 127.).round() as u32);
+    let group = |i: usize| q[i] | (q[i + 1] << 7) | (q[i + 2] << 14) | (q[i + 3] << 21);
+    [
+        r | (g << 16),
+        b | (v << 16),
+        group(0) | ((q[8] & 15) << 28),
+        group(4) | ((q[8] >> 4) << 28),
+    ]
+}
 pub(super) fn bytes(source: &CanvasWeatherShelter) -> u64 {
     16 + 32 * source.weather_nodes().len() as u64
         + 64 * source.surface_volume_count() as u64
@@ -73,10 +90,17 @@ pub(super) fn encode(
         words.extend(step.map(|x| x.recip().to_bits()));
         words.push(0);
         words.extend(dims);
-        words.push(0);
-        for sample in grid.samples() {
-            // 天空通道为负的样点不进插值分母，零亮度的有效点则必须计入。
-            words.extend(sample.unwrap_or([0., 0., 0., -1.]).map(f32::to_bits));
+        if let Some(sun) = grid.sun_octants() {
+            words.push(u32::MAX);
+            for (&sky, &directional) in grid.samples().iter().zip(sun) {
+                words.extend(pack_octant(sky, directional));
+            }
+        } else {
+            words.push(0);
+            for sample in grid.samples() {
+                // 天空通道为负的样点不进插值分母，零亮度的有效点则必须计入。
+                words.extend(sample.unwrap_or([0., 0., 0., -1.]).map(f32::to_bits));
+            }
         }
         if let Some(sun) = grid.sun_transfer() {
             // 表头第 12 字为五向系数的绝对字偏移。暗部精度优先，每点只多读一个字。
@@ -101,6 +125,29 @@ pub(super) fn encode(
 mod tests {
     use super::*;
     use crate::canvas_scene::{CanvasShelterShape, CanvasShelterVolume};
+
+    #[test]
+    fn diffuse_transfer_octants_fit_original_sky_stride_and_keep_holes() {
+        let mut sky = vec![None; 8];
+        sky[0] = Some([0.5, 0., 0., 1.]);
+        let mut sun = vec![None; 8];
+        sun[0] = Some([1., 0., 0., 0., 0., 0., 0., 1., 1.]);
+        let grid = crate::canvas_scene::CanvasDiffuseTransfer::new([0.; 3], [1.; 3], [2; 3], sky)
+            .unwrap()
+            .with_sun_octants(sun)
+            .unwrap();
+        let s = CanvasWeatherShelter::new(vec![], vec![])
+            .unwrap()
+            .with_diffuse_transfer(Some(grid.into()));
+        let table = encode(&s, CanvasWorldFrame::default()).unwrap();
+        assert_eq!(bytes(&s), 16 + 48 + 16 * 8);
+        assert_eq!(table[15], u32::MAX);
+        assert_eq!(
+            &table[16..20],
+            &[0x3800, 0x3c00_0000, 0xf000_007f, 0x7fe0_0000]
+        );
+        assert_eq!(&table[20..24], &[0, 0xbc00_0000, 0, 0]);
+    }
 
     #[test]
     fn diffuse_transfer_solar_packing_adds_one_word_per_probe() {

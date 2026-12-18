@@ -60,6 +60,9 @@ impl WgpuCanvasRenderer {
     ) {
         match result {
             Ok(()) => self.texture_residency_error = None,
+            // CPU 候选尚未发布时没有执行纹理准入。保持原错误与请求状态，
+            // 避免把正常等待记成纹理拒绝，或覆盖上一次真实的失败原因。
+            Err(CanvasRenderError::ScenePreparationPending) => {}
             Err(error) if self.material_texture_residency_status().pending => {
                 self.texture_residency_error = Some(error.to_string());
             }

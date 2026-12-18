@@ -57,6 +57,14 @@ fn scene_cpu_preparation_actual_worker_commit_keeps_original_image_and_old_owner
         ),
         Err(CanvasRenderError::ScenePreparationPending)
     ));
+    assert!(actual
+        .material_texture_residency_status()
+        .last_error
+        .is_none());
+    assert!(actual
+        .material_texture_encoding_status()
+        .last_error
+        .is_none());
     actual
         .install_prepared_scene_cpu_with_sources(prepared, &scene, &assets)
         .unwrap();
