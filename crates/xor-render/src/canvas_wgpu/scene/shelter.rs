@@ -60,7 +60,7 @@ impl SceneRenderer {
         let Some(source) = env
             .weather_shelter
             .as_ref()
-            .filter(|s| active && s.blocking_volume_count() > 0)
+            .filter(|s| active && s.surface_volume_count() > 0)
         else {
             return Ok(if installed.is_some() {
                 ShelterPlan::Clear

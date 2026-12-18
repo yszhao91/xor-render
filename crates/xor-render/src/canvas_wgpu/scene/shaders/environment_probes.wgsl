@@ -40,7 +40,7 @@ fn indirect_environment(base:vec3<f32>,normal:vec3<f32>,view:vec3<f32>,metallic:
     // 探针权重替换对应份额的全局天空反射，同一区域只累计一次镜面辐亮度。
     if mode<0.5 && scene.sky_moon.w>0.0 {
         preview=vec3<f32>(0.0);
-        diffuse=sky_ambient(normal);
+        diffuse=weather_diffuse_radiance(normal);
         global=weather_reflected_radiance(reflection,r);
     }
     if mode>=1.5&&strength>0.0 {

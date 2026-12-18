@@ -2,7 +2,7 @@
 use super::{CanvasShelterVolume, CanvasWeatherPortal};
 use rcmg_core::XYZ;
 use rcmg_geometry::AABB;
-use rcmg_spatial::{BVH, BVHNode, BvhBuildOptions, BvhBuildStrategy};
+use rcmg_spatial::{BVHNode, BvhBuildOptions, BvhBuildStrategy, BVH};
 // 保留原天气宿主请求额度；通用BVH不持有此产品策略。
 const MAX_WEATHER_REGIONS: usize = 65_536;
 type Bounds = ([f64; 3], [f64; 3]);
@@ -17,6 +17,8 @@ pub(super) struct ShelterIndex {
     pub(super) nodes: Vec<RegionNode>,
     weather: Option<Vec<RegionNode>>,
     pub(super) count: usize,
+    pub(super) surface_count: usize,
+    pub(super) has_sky: bool,
 }
 impl ShelterIndex {
     pub(super) fn build(
@@ -36,6 +38,8 @@ impl ShelterIndex {
                 nodes: vec![],
                 weather: None,
                 count: 0,
+                surface_count: 0,
+                has_sky: false,
             });
         }
         let anchor = exact[0].0;
@@ -64,10 +68,12 @@ impl ShelterIndex {
         let mut nodes = Vec::with_capacity(tree.nodes().len());
         flatten(tree.nodes(), 0, &exact, &mut nodes);
         let count = volumes.iter().filter(|v| v.blocks_weather).count();
-        let weather = if count == exact.len() {
+        // 听者、门窗只在 CPU 使用。光学和降水共用一棵裁剪后的区域树。
+        let surface_count = volumes.iter().filter(|v| v.affects_surface()).count();
+        let weather = if surface_count == exact.len() {
             None
         } else {
-            let mut picked = Vec::with_capacity(count.saturating_mul(2).saturating_sub(1));
+            let mut picked = Vec::with_capacity(surface_count.saturating_mul(2).saturating_sub(1));
             prune(&nodes, 0, volumes, &mut picked);
             Some(picked)
         };
@@ -75,6 +81,8 @@ impl ShelterIndex {
             nodes,
             weather,
             count,
+            surface_count,
+            has_sky: volumes.iter().any(|v| v.sky_visibility < 1.),
         })
     }
     pub(super) fn weather_nodes(&self) -> &[RegionNode] {
@@ -137,7 +145,10 @@ fn prune(
 ) -> Option<Bounds> {
     let node = &nodes[i];
     if let Some(id) = node.source {
-        if !volumes.get(id).is_some_and(|v| v.blocks_weather) {
+        if !volumes
+            .get(id)
+            .is_some_and(CanvasShelterVolume::affects_surface)
+        {
             return None;
         }
         let mut n = node.clone();

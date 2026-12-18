@@ -73,7 +73,7 @@ fn precip_unit(key: u32) -> f32 {
 }
 
 fn precipitation_alpha(v: PrecipVertex) -> f32 {
-    return weather_shelter_exposure(v.world) * v.color.a * (1.0-smoothstep(0.3,1.0,dot(v.uv,v.uv)));
+    return weather_shelter_exposure(v.world,1u).x * v.color.a * (1.0-smoothstep(0.3,1.0,dot(v.uv,v.uv)));
 }
 @fragment fn fs_precipitation(v: PrecipVertex) -> @location(0) vec4<f32> {
     return vec4<f32>(v.color.rgb,precipitation_alpha(v));

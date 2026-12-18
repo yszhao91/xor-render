@@ -9,9 +9,9 @@ fn fog_surface_color(color:vec3<f32>,input:SceneOutput)->vec3<f32> {
     let fog=height_fog(input.world_position);
     let shaded=fog.transmittance*color+fog.scattering;
     if (scene.light_counts.w&4u)!=0u || (scene.depth_grid.w&7u)!=0u ||
-        max(scene.weather_surface.y,scene.weather_light.y)<=0.0 {return shaded;}
+        max(max(scene.weather_surface.x,scene.weather_surface.y),scene.weather_light.y)<=0.0 {return shaded;}
     let ray=-view_direction(input.world_position);
     let range_m=max(dot(input.world_position-scene.camera_position.xyz,ray),0.0);
     let eye=select(scene.camera_position.xyz,input.world_position-ray*range_m,scene.camera_position.w>0.5);
-    return blowing_weather(shaded,eye,ray,range_m);
+    return blowing_weather(rain_veil(shaded,eye,ray,range_m),eye,ray,range_m);
 }

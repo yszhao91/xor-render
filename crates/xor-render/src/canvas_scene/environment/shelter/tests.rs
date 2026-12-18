@@ -9,6 +9,7 @@ fn volume(shape: CanvasShelterShape) -> CanvasShelterVolume {
         exposure: 0.5,
         affects_listener: true,
         blocks_weather: true,
+        sky_visibility: 1.,
     }
 }
 fn portal(id: &str) -> CanvasWeatherPortal {
@@ -99,4 +100,42 @@ fn author_rejects_invalid_shapes_and_duplicate_portals() {
     v.shape = CanvasShelterShape::Sphere { radius_m: 1. };
     v.scale[2] = 0.;
     assert!(CanvasWeatherShelter::new(vec![v], vec![]).is_err());
+}
+
+#[test]
+fn sky_visibility_is_independent_of_rain_and_listener_and_blends_inside() {
+    let mut canopy = volume(CanvasShelterShape::Sphere { radius_m: 2. });
+    let legacy = serde_json::to_value(&canopy).unwrap();
+    assert!(legacy.get("sky_visibility").is_none());
+    assert_eq!(
+        serde_json::from_value::<CanvasShelterVolume>(legacy).unwrap(),
+        canopy
+    );
+    canopy.sky_visibility = 0.5;
+    canopy.blocks_weather = false;
+    canopy.affects_listener = false;
+    canopy.blend_radius_m = 1.;
+    let mut roof = volume(CanvasShelterShape::Box {
+        half_extents_m: [1.; 3],
+    });
+    roof.sky_visibility = 0.25;
+    let mut audio = canopy.clone();
+    audio.affects_listener = true;
+    audio.sky_visibility = 1.;
+    let s = CanvasWeatherShelter::new(vec![roof, canopy.clone(), audio], vec![portal("window")])
+        .unwrap();
+    assert_eq!(s.surface_volume_count(), 2);
+    assert_eq!(s.blocking_volume_count(), 1);
+    assert_eq!(s.sky_visibility_at([0.; 3]), 0.125);
+    assert_eq!(s.precipitation_exposure_at([0.; 3]), 0.);
+    assert_eq!(s.sky_visibility_at([1.5, 0., 0.]), 0.75);
+    assert_eq!(s.precipitation_exposure_at([1.5, 0., 0.]), 1.);
+    assert_eq!(s.sky_visibility_at([2., 0., 0.]), 1.);
+    let restored: CanvasWeatherShelter =
+        serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
+    assert_eq!(restored, s);
+    for invalid in [-0.1, 1.1, f32::NAN, f32::INFINITY] {
+        canopy.sky_visibility = invalid;
+        assert!(CanvasWeatherShelter::new(vec![canopy.clone()], vec![]).is_err());
+    }
 }

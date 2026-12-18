@@ -1,9 +1,18 @@
-// 仅场景中受照的不透明/裁切表面（含叶片）承接天气。主图与导出表面使用同一组权重。
-fn weather_deposition(world:vec3<f32>,normal:vec3<f32>,slope_normal:vec3<f32>,unlit:f32,alpha_mode:f32,interaction:u32)->vec4<f32> {
+// 每片元只查一次遮蔽树。导出表面仅需降水，主图在晴天也要查询受光点的天空可见度。
+var<private> weather_receiver:vec3<f32>;
+var<private> weather_sky_visibility:f32=1.0;
+var<private> weather_wetness:f32;
+// 局地返照接收同一点的降水暴露，避免雨棚下干地仍使用室外湿土反照率。
+var<private> ground_exposure:f32=1.0;
+fn weather_deposition(world:vec3<f32>,normal:vec3<f32>,slope_normal:vec3<f32>,unlit:f32,alpha_mode:f32,interaction:u32,lighting:bool)->vec4<f32> {
     var amounts=vec3<f32>(scene.weather_surface.zw,scene.weather_light.z);
     var result=vec4<f32>(0.0);
-    if any(amounts!=vec3<f32>(0.0)) && unlit<=0.5 && alpha_mode != -2.0 && (interaction&4u)==0u {
-        amounts *= weather_shelter_exposure(world);
+    let lit=unlit<=0.5 && (interaction&4u)==0u;
+    let deposit=lit && alpha_mode != -2.0 && any(amounts!=vec3<f32>(0.0));
+    let mask=select(0u,1u,deposit)|select(0u,2u,lighting && lit);
+    let shelter=weather_shelter_exposure(world,mask);
+    if deposit {
+        amounts *= shelter.x;
         // 决定滞水的坡度取实际表面方向，不能让扫描法线的每一粒砂都变成陡坡。
         let up=slope_normal.y;
         let retention=smoothstep(0.969,0.999,up);
@@ -24,6 +33,10 @@ fn weather_deposition(world:vec3<f32>,normal:vec3<f32>,slope_normal:vec3<f32>,un
         let dust=amounts.z*smoothstep(0.18,0.83,up)*(1.0-wet);
         result=vec4<f32>(max(wet,pool),snow,dust,pool);
     }
+    ground_exposure=shelter.x;
+    weather_receiver=world;
+    weather_sky_visibility=shelter.y;
+    weather_wetness=result.x;
     return result;
 }
 fn weather_albedo(base:vec3<f32>,deposition:vec4<f32>)->vec3<f32> {

@@ -23,7 +23,7 @@ fn fs_scene(input: SceneOutput, @builtin(front_facing) front: bool) -> @location
         slot_gradient(uv_dx, 1u), slot_gradient(uv_dy, 1u));
     let view = view_direction(input.world_position);
     let metallic = clamp(material.pbr.x * sampled_pbr.b, 0.0, 1.0);
-    let deposition = weather_deposition(input.world_position,normal,input.normal,material.flags.x,material.flags.w,input.interaction_lighting.x);
+    let deposition = weather_deposition(input.world_position,normal,input.normal,material.flags.x,material.flags.w,input.interaction_lighting.x,true);
     normal = weather_ripple(input.world_position,normal,deposition,world_dx,world_dy);
     let roughness = filtered_specular_roughness(
         weather_roughness(clamp(material.pbr.y * sampled_pbr.g, 0.04, 1.0),deposition), geometric_variance + texture_variance);
@@ -53,7 +53,7 @@ fn fs_scene(input: SceneOutput, @builtin(front_facing) front: bool) -> @location
     var lit = indirect_environment(base, normal, view, metallic, roughness, occlusion, optics);
     // 天空放电作为瞬态半球漫射照明；Unlit、发光与金属反射不接受此项。
     if scene.weather_light.x>0.0 {
-        lit += physical_reflectance(base)*lightning_radiance()
+        lit += physical_reflectance(base)*lightning_radiance()*weather_sky_visibility
             *(0.35+0.65*max(normal.y,0.0))*(1.0-metallic)*occlusion;
     }
     lit += emissive;

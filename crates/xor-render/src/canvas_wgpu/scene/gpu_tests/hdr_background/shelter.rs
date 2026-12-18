@@ -17,6 +17,7 @@ fn room(x: f64) -> Arc<CanvasWeatherShelter> {
                 exposure: 0.,
                 affects_listener: false,
                 blocks_weather: true,
+                sky_visibility: 1.,
             }],
             vec![],
         )

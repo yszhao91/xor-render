@@ -29,6 +29,15 @@ pub struct CanvasShelterVolume {
     pub exposure: f32,
     pub affects_listener: bool,
     pub blocks_weather: bool,
+    /// 体内动态天空间接光的无量纲可见度 [0,1]，与降水和听者曝光独立。
+    #[serde(default = "open_sky", skip_serializing_if = "is_open_sky")]
+    pub sky_visibility: f32,
+}
+fn open_sky() -> f32 {
+    1.
+}
+fn is_open_sky(value: &f32) -> bool {
+    *value == open_sky()
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -54,6 +63,9 @@ impl CanvasShelterShape {
     }
 }
 impl CanvasShelterVolume {
+    pub(super) fn affects_surface(&self) -> bool {
+        self.blocks_weather || self.sky_visibility < 1.
+    }
     fn rotation(&self) -> Quat {
         let [x, y, z, w] = self.rotation_xyzw;
         Quat::from_xyzw(x, y, z, w).normalize()
@@ -72,8 +84,9 @@ impl CanvasShelterVolume {
             || !self.blend_radius_m.is_finite()
             || self.blend_radius_m < 0.
             || !(0.0..=1.).contains(&self.exposure)
+            || !(0.0..=1.).contains(&self.sky_visibility)
         {
-            return Err("天气区域形体、姿态、局部尺寸或曝光无效");
+            return Err("天气区域形体、姿态、局部尺寸、曝光或天空可见度无效");
         }
         let q = self.rotation();
         let mut extent = [0.; 3];

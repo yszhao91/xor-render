@@ -7,17 +7,22 @@ fn weather_reflected_radiance(reflected:vec3<f32>,roughness:f32)->vec3<f32> {
     var sky=sky_upper_radiance(mix(max(reflected.y,0.0),2.0/3.0,roughness*roughness));
     // 仅近镜面湿表面沿反射向量查询云层，粗糙面沿用半球均值。地平线附近连续淡出。
     let polished=(1.0-smoothstep(0.08,0.19,roughness))*smoothstep(0.01,0.12,reflected.y);
-    if polished>0.0 && scene.weather_surface.z>0.0 {
+    if polished>0.0 && weather_wetness>0.0 && weather_sky_visibility>0.0 {
         let ray=normalize(reflected);
-        let h=scene.cloud_layer.x+0.42*scene.cloud_layer.y-scene.camera_position.y;
-        let point=scene.camera_position.xyz+ray*clamp(h/ray.y,0.0,50000.0);
+        // 云层投影从当前水膜出发，平移镜头时不把镜头位移又叠加到交点。
+        let h=scene.cloud_layer.x+0.42*scene.cloud_layer.y-weather_receiver.y;
+        let point=weather_receiver+ray*clamp(h/ray.y,0.0,50000.0);
         let cloud=weather_cloud_density(point);
         let radiance=mix(sky_celestial(ray),sky_cloud_radiance(),1.0-exp(-3.0*cloud));
-        sky=mix(sky,radiance,polished*scene.weather_surface.z);
+        sky=mix(sky,radiance,polished*weather_wetness);
     }
     // 下半球反照取地面收到的半球均值，与云底回弹和漫反射使用同一环境。
-    let ground=sky_upper_radiance(2.0/3.0)*sky_ground_albedo();
-    return mix(ground,sky,smoothstep(-width,width,reflected.y));
+    let ground=sky_upper_radiance(2.0/3.0)*ground_albedo_at(ground_exposure);
+    return mix(ground,sky,smoothstep(-width,width,reflected.y))*weather_sky_visibility;
+}
+// 仅衰减天气提供的间接光。局部探针、作者 HDR 和局部灯各自保留原辐亮度。
+fn weather_diffuse_radiance(normal:vec3<f32>)->vec3<f32> {
+    return sky_ambient_at(normal,ground_exposure)*weather_sky_visibility;
 }
 fn weather_indirect_lighting(base:vec3<f32>,normal:vec3<f32>,view:vec3<f32>,metallic:f32,
     roughness:f32,occlusion:f32,optics:SpecularSurface)->vec3<f32> {
@@ -27,6 +32,6 @@ fn weather_indirect_lighting(base:vec3<f32>,normal:vec3<f32>,view:vec3<f32>,meta
     let nv=clamp(dot(normal,view),0.0,1.0);
     let fresnel=f0+(max(f0,f90*(1.0-roughness))-f0)*pow(1.0-nv,5.0);
     let reflection=weather_reflected_radiance(reflect(-view,normal),roughness);
-    let diffuse=reflectance*(1.0-metallic)*(vec3<f32>(1.0)-fresnel)*sky_ambient(normal);
+    let diffuse=reflectance*(1.0-metallic)*(vec3<f32>(1.0)-fresnel)*weather_diffuse_radiance(normal);
     return (diffuse*(1.0-glass_diffuse_transmission)+fresnel*reflection)*occlusion;
 }

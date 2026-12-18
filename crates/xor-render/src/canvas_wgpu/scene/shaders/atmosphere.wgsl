@@ -11,9 +11,12 @@ fn sky_cloud_ambient()->vec3<f32> {
     return mix(vec3<f32>(0.0015,0.0025,0.005),vec3<f32>(0.21,0.25,0.33),sky_daylight());
 }
 // 半球均值的地面反射率估计。积雪提高反照率，积尘偏暖，裸地湿润后变暗。
+fn ground_albedo_at(exposure:f32)->vec3<f32> {
+    let soil=mix(vec3<f32>(0.16,0.13,0.10),vec3<f32>(0.30,0.19,0.095),scene.weather_light.z*exposure);
+    return mix(soil*(1.0-0.42*scene.weather_surface.z*exposure),vec3<f32>(0.70,0.76,0.82),scene.weather_surface.w*exposure);
+}
 fn sky_ground_albedo()->vec3<f32> {
-    let soil=mix(vec3<f32>(0.16,0.13,0.10),vec3<f32>(0.30,0.19,0.095),scene.weather_light.z);
-    return mix(soil*(1.0-0.42*scene.weather_surface.z),vec3<f32>(0.70,0.76,0.82),scene.weather_surface.w);
+    return ground_albedo_at(1.0);
 }
 fn sky_rain_tint()->vec3<f32> {
     return mix(vec3<f32>(1.0),vec3<f32>(0.35,0.42,0.53),scene.weather_surface.x);
@@ -30,9 +33,12 @@ fn sky_upper_radiance(up:f32)->vec3<f32> {
     return mix(clear_sky,sky_cloud_radiance(),scene.cloud_layer.z*opacity);
 }
 fn sky_ambient(normal:vec3<f32>)->vec3<f32> {
+    return sky_ambient_at(normal,1.0);
+}
+fn sky_ambient_at(normal:vec3<f32>,exposure:f32)->vec3<f32> {
     // 漫射半球中∫cos²/∫cos=2/3，地平面以下用低反照率的地面回弹。
     let upper=sky_upper_radiance(2.0/3.0);
-    let lower=upper*sky_ground_albedo();
+    let lower=upper*ground_albedo_at(exposure);
     return mix(lower,upper,clamp(normal.y*0.5+0.5,0.0,1.0));
 }
 // 星点按球面方向量化；日光及云体前向积分自然遮蔽。近地观察不要求星表资源。
@@ -146,7 +152,10 @@ fn sky_cloud_integral(background:vec3<f32>,eye:vec3<f32>,ray:vec3<f32>,start:f32
                 let transmission=exp(-sample.y);
                 let half_depth=sqrt(transmission);
                 // 离开直射束的能量按0.50与0.24分配，近似有效光程分别减半与减至四分之一。
-                let multiple=(1.0-transmission)*(0.50*broad*half_depth+0.24*0.07957747*sqrt(half_depth));
+                // 高质量档把原第二阶的部分通量留给短光程各向同性散射。无额外体纹理读取。
+                let quarter_depth=sqrt(half_depth);
+                let diffuse_tail=select(quarter_depth,mix(quarter_depth,sqrt(quarter_depth),0.32),count>=12u);
+                let multiple=(1.0-transmission)*(0.50*broad*half_depth+0.24*0.07957747*diffuse_tail);
                 source+=beam*(phase*transmission+multiple);
             }
             scatter+=transmittance*opacity*source*tint;
@@ -155,6 +164,25 @@ fn sky_cloud_integral(background:vec3<f32>,eye:vec3<f32>,ray:vec3<f32>,start:f32
         }
     }
     return scatter+transmittance*background;
+}
+
+// 雨幕只计算高度雾之外的局部水滴消光。4 个中点共享世界风位移，水平周期与云层一致。
+// 160 m 内积分额外雨幕，平均消光距离约 500 m（满雨量），上升到云底前平滑减弱。
+fn rain_veil(background:vec3<f32>,eye:vec3<f32>,ray:vec3<f32>,distance_m:f32)->vec3<f32> {
+    let rain=scene.weather_surface.x;
+    if rain<=0.0 || scene.sky_moon.w<12.0 {return background;}
+    let range_m=min(distance_m,160.0);
+    let origin=eye+vec3<f32>(scene.cloud_wind.z,0.0,scene.cloud_wind.w);
+    var column=0.0;
+    for(var i=0u;i<4u;i++) {
+        let p=origin+ray*(range_m*(f32(i)+0.5)*0.25);
+        let layer=exp(-max(p.y-scene.fog_density_height.z,0.0)/90.0);
+        let sheet=cloud_noise(p/vec3<f32>(48.0,120.0,48.0));
+        column+=layer*smoothstep(0.26,0.74,sheet);
+    }
+    let depth=range_m*0.25*column*rain*rain*0.004;
+    let source=sky_cloud_radiance()+lightning_radiance();
+    return mix(background,source,1.0-exp(-depth));
 }
 
 // 风卷起的近地雪尘。前景与天空共用同一段视线，按世界米坐标和积分风位移采样。
@@ -198,5 +226,5 @@ fn weather_sky(eye:vec3<f32>,ray:vec3<f32>)->vec3<f32> {
         if end>start {result=sky_cloud_integral(result,eye,ray,start,end);}
     }
     result+=lightning_radiance()*(0.5+0.5*max(ray.y,0.0));
-    return blowing_weather(result,eye,ray,160.0);
+    return blowing_weather(rain_veil(result,eye,ray,160.0),eye,ray,160.0);
 }

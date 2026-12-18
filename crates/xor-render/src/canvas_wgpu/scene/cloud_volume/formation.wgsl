@@ -29,9 +29,11 @@ fn authored_cloud_density(horizontal:vec2<f32>,height:f32)->f32 {
         if envelope>0.0 {
             let detail=weather_formation_rb(uvw*vec3<f32>(4.0,4.0,2.0))-vec2<f32>(0.5);
             let body=shape.x+0.62*detail.x+0.34*detail.y*(1.0-envelope);
-            // 薄云必须留下透光间隙，只有接近全覆盖时才降低侵蚀门槛。
-            let edge=mix(0.98,0.28,scene.cloud_layer.z);
-            let fill=smoothstep(edge-0.055,edge+0.115,body);
+            // 中等覆盖的主体分界落在归一化信号中部，避免中性体素在半云量时完全消失。
+            // 低覆盖保留晴空，极厚云层仍保留低密度孔洞。固定体素下随云量单调增加。
+            let coverage=scene.cloud_layer.z;
+            let edge=mix(0.76,0.28,coverage)-0.12*coverage*(1.0-coverage);
+            let fill=smoothstep(edge-0.095,edge+0.15,body);
             // 饱和覆盖时仍保留局部密度差，避免阴天云底成为一张均匀的平面。
             density=fill*envelope*scene.cloud_layer.w*mix(0.56,1.0,smoothstep(0.12,0.72,body));
         }

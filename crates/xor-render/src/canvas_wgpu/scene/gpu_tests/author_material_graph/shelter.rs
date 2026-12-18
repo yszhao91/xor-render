@@ -3,10 +3,7 @@ use super::*;
 use crate::canvas_scene::{
     CanvasAtmosphere, CanvasShelterShape, CanvasShelterVolume, CanvasWeatherShelter,
 };
-#[test]
-#[ignore = "真实GPU：半边遮蔽的地表干湿、主着色和Roughness AOV读取一致"]
-fn half_sheltered_lit_surface_keeps_dry_roughness_outdoors_gets_wet() {
-    let gpu = super::super::scene_msaa::fixture::context();
+fn floor_scene() -> (CanvasSceneSnapshot, RenderAssetSnapshot) {
     let (mut s, assets) = base::scene_assets();
     s.objects.truncate(1);
     s.lights.clear();
@@ -19,12 +16,10 @@ fn half_sheltered_lit_surface_keeps_dry_roughness_outdoors_gets_wet() {
     ground.inline_textures = Default::default();
     s.environment.mode = EnvironmentMode::Preview;
     s.environment.atmosphere = Some(CanvasAtmosphere::default());
-    let mut r = fixture::renderer(&gpu, 0, SceneMsaaMode::Disabled, 64, &s, &assets);
-    let dry = fixture::draw(&mut r, &gpu, &s, "shelter-floor-dry");
-    s.environment.atmosphere.as_mut().unwrap().wetness = 1.;
-    r.set_scene(&s);
-    let wet = fixture::draw(&mut r, &gpu, &s, "shelter-floor-wet");
-    s.environment.weather_shelter = Some(Arc::new(
+    (s, assets)
+}
+fn half_shelter(blocks_weather: bool, sky_visibility: f32) -> Arc<CanvasWeatherShelter> {
+    Arc::new(
         CanvasWeatherShelter::new(
             vec![CanvasShelterVolume {
                 center_m: [-5., 0., 0.],
@@ -36,12 +31,25 @@ fn half_sheltered_lit_surface_keeps_dry_roughness_outdoors_gets_wet() {
                 blend_radius_m: 0.,
                 exposure: 0.,
                 affects_listener: false,
-                blocks_weather: true,
+                blocks_weather,
+                sky_visibility,
             }],
             vec![],
         )
         .unwrap(),
-    ));
+    )
+}
+#[test]
+#[ignore = "真实GPU：半边遮蔽的地表干湿、主着色和Roughness AOV读取一致"]
+fn half_sheltered_lit_surface_keeps_dry_roughness_outdoors_gets_wet() {
+    let gpu = super::super::scene_msaa::fixture::context();
+    let (mut s, assets) = floor_scene();
+    let mut r = fixture::renderer(&gpu, 0, SceneMsaaMode::Disabled, 64, &s, &assets);
+    let dry = fixture::draw(&mut r, &gpu, &s, "shelter-floor-dry");
+    s.environment.atmosphere.as_mut().unwrap().wetness = 1.;
+    r.set_scene(&s);
+    let wet = fixture::draw(&mut r, &gpu, &s, "shelter-floor-wet");
+    s.environment.weather_shelter = Some(half_shelter(true, 1.));
     r.set_scene(&s);
     let mixed = fixture::draw(&mut r, &gpu, &s, "shelter-floor-half");
     let mut dry_count = 0;
@@ -70,4 +78,39 @@ fn half_sheltered_lit_surface_keeps_dry_roughness_outdoors_gets_wet() {
         dry_count > 10 && wet_count > 10,
         "应同时看到有顶地面和外面地面：{dry_count}/{wet_count}"
     );
+}
+
+#[test]
+#[ignore = "真实GPU：遮光而不遮雨，晴雨天均只压暗区域内地面，法线和粗糙度不变"]
+fn optical_shelter_changes_only_sky_light_on_dry_and_wet_receivers() {
+    let gpu = super::super::scene_msaa::fixture::context();
+    let (mut s, assets) = floor_scene();
+    let mut r = fixture::renderer(&gpu, 0, SceneMsaaMode::Disabled, 64, &s, &assets);
+    for (tag, wetness) in [("dry", 0.), ("wet", 1.)] {
+        s.environment.atmosphere.as_mut().unwrap().wetness = wetness;
+        s.environment.weather_shelter = None;
+        r.set_scene(&s);
+        let open = fixture::draw(&mut r, &gpu, &s, &format!("shelter-{tag}-open"));
+        s.environment.weather_shelter = Some(half_shelter(false, 0.15));
+        r.set_scene(&s);
+        let shade = fixture::draw(&mut r, &gpu, &s, &format!("shelter-{tag}-canopy"));
+        assert_eq!(open.raw[1], shade.raw[1]);
+        let (mut darker, mut same) = (0, 0);
+        for i in 0..64 * 32 {
+            let original = &open.rgba[4 * i..4 * i + 3];
+            let shaded = &shade.rgba[4 * i..4 * i + 3];
+            if open.id(i) == 0 {
+                assert_eq!(original, shaded);
+            } else if original == shaded {
+                same += 1;
+            } else {
+                assert!(shaded.iter().zip(original).all(|(a, b)| a <= b));
+                darker += 1;
+            }
+        }
+        assert!(
+            darker > 10 && same > 10,
+            "{tag} 遮蔽/露天像素 {darker}/{same}"
+        );
+    }
 }

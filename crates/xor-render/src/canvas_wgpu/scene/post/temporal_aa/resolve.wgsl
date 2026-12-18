@@ -44,13 +44,23 @@
     if !finite3(history) { return current; }
     let lower = max(neighbors.lower, neighbors.mean - taa.response.y * neighbors.deviation);
     let upper = min(neighbors.upper, neighbors.mean + taa.response.y * neighbors.deviation);
-    history = rgb(clamp(ycocg(history), lower, upper));
+    // 先计算裁剪前的偏差。风吹叶片与云影可能明度接近而色度不同，
+    // 只比较裁剪后的明度会把超出当前邻域的旧色误当成稳定样本。
+    let previous_ycc = ycocg(history);
+    let bounded = clamp(previous_ycc, lower, upper);
+    let clipped = abs(previous_ycc - bounded);
+    let scale = max(abs(previous_ycc.x) + abs(bounded.x), 1e-5);
+    let mismatch = max(clipped.x, length(clipped.yz)) / scale;
+    // 静态几何保留原抖动收敛。背景没有云层运动矢量，始终检查裁剪幅度。
+    let motion_response = select(1.0, smoothstep(1.0, 3.0, motion_pixels), proxy.found);
+    let confidence = 1.0 - motion_response * smoothstep(0.04, 0.28, mismatch);
+    history = rgb(bounded);
     // 曝光在Tone阶段，历史和current使用同HDR存储单位，不二次乘曝光。
     let current_luma = ycocg(current.rgb).x;
     let history_luma = ycocg(history).x;
     let difference = abs(current_luma - history_luma)
         / max(abs(current_luma) + abs(history_luma), 1e-6);
-    let weight = taa.response.x * exp(-motion_pixels / taa.response.w)
+    let weight = confidence * taa.response.x * exp(-motion_pixels / taa.response.w)
         * (1.0 - clamp(difference, 0.0, 1.0));
     let resolved = mix(current.rgb, history, weight);
     if !finite3(resolved) { return current; }
