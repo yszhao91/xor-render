@@ -19,6 +19,7 @@ use xor_gpu::{GpuContext, GpuFrameEncoder};
 mod capture;
 mod evidence;
 mod fixture;
+mod foliage;
 mod geometry;
 mod movement;
 mod oracle;

@@ -14,38 +14,34 @@
         || !finite3(neighbors.deviation) || !finite3(neighbors.lower)
         || !finite3(neighbors.upper) { return current; }
     let uv = local_uv(position.xy);
-    let proxy = nearest_proxy(pixel);
+    let proxy = neighbors.proxy;
+    // 历史不合格时也按本帧相位重建轮廓。透明覆盖、首帧、CAD 已在上方原样返回。
+    let sample_rgb = select(current.rgb, neighbors.coverage + indirect, neighbors.edge);
+    let fallback = vec4<f32>(sample_rgb, current.a);
     var previous_uv = uv;
     var motion_pixels = 0.0;
     var predicted_distance = 0.0;
     if proxy.found {
-        if proxy.motion.z < 0.5 || !finite2(proxy.motion.xy) { return current; }
-        previous_uv = uv - proxy.motion.xy;
-        if !in_view(previous_uv) { return current; }
-        let previous_pixel_coordinate = previous_pixel(vec2<i32>(floor(
-            taa.previous_rect.xy + previous_uv * taa.previous_rect.zw)));
-        if textureLoad(previous_id, previous_pixel_coordinate, 0).r != proxy.id { return current; }
+        let motion = textureLoad(current_motion,proxy.pixel,0);
+        if motion.w < 0.5 || motion.z < 0.5 || !finite2(motion.xy) { return fallback; }
+        let velocity = physical_motion(motion.xy);
+        previous_uv = uv - velocity;
+        if !in_view(previous_uv) { return fallback; }
+        // 验证所有非零权重历史采样，一并覆盖原来的最近样本检查。
         let predicted = textureLoad(predicted_depth, proxy.pixel, 0).r;
-        let old_depth = textureLoad(previous_depth, previous_pixel_coordinate, 0).r;
         predicted_distance = view_depth(predicted);
-        let old_distance = view_depth(old_depth);
-        if !finite(predicted_distance) || !finite(old_distance)
-            || abs(old_distance - predicted_distance) > taa.response.z * predicted_distance {
-            return current;
-        }
-        motion_pixels = length(proxy.motion.xy * taa.current_rect.zw);
+        if !finite(predicted_distance) { return fallback; }
+        motion_pixels = length(velocity * taa.current_rect.zw);
     } else {
         let sky = sky_previous_uv(uv);
-        if sky.z == 0.0 { return current; }
-        previous_uv = sky.xy;
-        let old_pixel = previous_pixel(vec2<i32>(floor(
-            taa.previous_rect.xy + previous_uv * taa.previous_rect.zw)));
-        if textureLoad(previous_id, old_pixel, 0).r != 0u { return current; }
+        if sky.z == 0.0 { return fallback; }
+        previous_uv = uv - physical_motion(uv - sky.xy);
+        if !in_view(previous_uv) { return fallback; }
         motion_pixels = length((uv - previous_uv) * taa.current_rect.zw);
     }
-    if !history_taps_valid(previous_uv, proxy.id, predicted_distance) { return current; }
+    if !history_taps_valid(previous_uv, proxy.id, predicted_distance) { return fallback; }
     var history = history_color(previous_uv);
-    if !finite3(history) { return current; }
+    if !finite3(history) { return fallback; }
     // 将直接光邻域整体平移到当前间接光，避免平坦接收面把反射色裁掉。
     let shift = ycocg(indirect);
     let lower = shift + max(neighbors.lower, neighbors.mean - taa.response.y * neighbors.deviation);
@@ -62,13 +58,13 @@
     let confidence = 1.0 - motion_response * smoothstep(0.04, 0.28, mismatch);
     history = rgb(bounded);
     // 曝光在Tone阶段，历史和current使用同HDR存储单位，不二次乘曝光。
-    let current_luma = ycocg(current.rgb).x;
+    let current_luma = ycocg(sample_rgb).x;
     let history_luma = ycocg(history).x;
     let difference = abs(current_luma - history_luma)
         / max(abs(current_luma) + abs(history_luma), 1e-6);
     let weight = confidence * taa.response.x * exp(-motion_pixels / taa.response.w)
         * (1.0 - clamp(difference, 0.0, 1.0));
-    let resolved = mix(current.rgb, history, weight);
-    if !finite3(resolved) { return current; }
+    let resolved = mix(sample_rgb, history, weight);
+    if !finite3(resolved) { return fallback; }
     return vec4<f32>(resolved, current.a);
 }

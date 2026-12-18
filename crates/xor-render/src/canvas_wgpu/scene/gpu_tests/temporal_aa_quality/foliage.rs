@@ -1,0 +1,58 @@
+//! 亚像素叶片替身。用同一批已提交的未解析 HDR 作基准，移动时先按真实相机位移对齐。
+use super::*;
+
+#[test]
+#[ignore = "真实GPU：静止及水平移动的亚像素轮廓八相位稳定性"]
+fn temporal_aa_thin_coverage_is_stable_with_fixed_and_moving_camera() {
+    let context = fixture::context();
+    let (mut scene, assets) = geometry::data(false);
+    // 2.4 m 视野高、48 像素，原细条宽 0.0325 m，投影为 0.65 像素。
+    scene.objects[0].material.inline_textures = Default::default();
+    scene.objects[0].material.inline_surface.base_color = [0.88, 0.93, 1., 1.];
+    scene.objects[1].material.inline_surface.base_color = [0.04, 0.16, 0.05, 1.];
+    for step in [0usize, 1] {
+        let mut renderer =
+            fixture::renderer(&context, &scene, &assets, SceneMsaaMode::Disabled, true);
+        let mut last: Option<[Vec<f64>; 2]> = None;
+        let mut delta = [0.; 2];
+        let mut darkness = [0.; 2];
+        for phase in 0..9 {
+            let mut requests = fixture::requests(1, true);
+            let camera = &mut requests[0].view_camera.as_mut().unwrap().camera;
+            let shift = phase * step;
+            camera.position[0] = shift as f32 * 0.05;
+            camera.target.as_mut().unwrap()[0] = camera.position[0];
+            let frame = capture::draw(
+                &mut renderer,
+                &context,
+                EXTENT,
+                &requests,
+                &format!("leaf-{step}-{phase}"),
+            );
+            let rows = [&frame.current, &frame.candidate].map(|src| {
+                let colors = oracle::pixels(src);
+                (13..37)
+                    .map(|x| colors[24 * 96 + x - shift][1] * 64.)
+                    .collect::<Vec<_>>()
+            });
+            for i in 0..2 {
+                if let Some(prev) = &last {
+                    for (v, p) in rows[i].iter().zip(&prev[i]) {
+                        delta[i] += (v - p).abs();
+                        darkness[i] += 0.93 - v;
+                    }
+                }
+            }
+            last = Some(rows);
+        }
+        eprintln!("leaf shift_px={step}, delta={delta:?}, darkness={darkness:?}");
+        assert!(
+            delta[0] > 0. && delta[1] < delta[0] * 0.85,
+            "轮廓跳动没有收敛"
+        );
+        assert!(
+            (0.80..1.20).contains(&(darkness[1] / darkness[0])),
+            "不得通过移除叶片来减少闪烁"
+        );
+    }
+}

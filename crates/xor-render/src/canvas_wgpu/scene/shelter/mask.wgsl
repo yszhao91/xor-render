@@ -60,6 +60,7 @@ fn weather_shelter_exposure(world:vec3<f32>,channels:u32)->vec2<f32>{
 struct SkyTransfer {
     value:vec4<f32>,
     coverage:f32,
+    solar:f32,
 }
 fn weather_transfer(world:vec3<f32>)->SkyTransfer {
     if (scene.light_counts.w&32u)==0u {return SkyTransfer();}
@@ -76,19 +77,36 @@ fn weather_transfer(world:vec3<f32>)->SkyTransfer {
     let frac=p-vec3<f32>(base);
     var sum=vec4<f32>(0.0);
     var valid=0.0;
+    // 方向灯与天气太阳吻合时，才有对应的单位太阳照度传递。夜间无附加读。
+    let sun=scene.sky_sun.xyz;
+    let offset=weather_shelters[start+11u];
+    let enabled=offset!=0u && sun.y>0.0 && -dot(scene.directional_direction.xyz,sun)>=0.995
+        && any(scene.directional_radiance.xyz>vec3<f32>(0.0));
+    // 固定仰角 20° 四个方位与天顶。对 cos 入射项按高度正弦线性插值。
+    let shift=vec3<u32>(select(6u,0u,sun.x>=0.0),select(18u,12u,sun.z>=0.0),24u);
+    let zenith=clamp((sun.y-0.34202014)/(1.0-0.34202014),0.0,1.0);
+    let horizontal=abs(sun.xz)/max(abs(sun.x)+abs(sun.z),0.00001);
+    let weights=vec3<f32>(horizontal*(1.0-zenith),zenith)*clamp(sun.y/0.34202014,0.0,1.0);
+    var solar=0.0;
     for(var i=0u;i<8u;i++){
         let delta=vec3<u32>(i&1u,(i>>1u)&1u,i>>2u);
         let xyz=base+delta;
-        let row=start+12u+4u*(xyz.x+size.x*(xyz.y+size.y*xyz.z));
+        let index=xyz.x+size.x*(xyz.y+size.y*xyz.z);
+        let row=start+12u+4u*index;
         let sky=bitcast<f32>(weather_shelters[row+3u]);
         if sky>=0.0 {
             let axis=select(1.0-frac,frac,delta!=vec3<u32>(0u));
             let w=axis.x*axis.y*axis.z;
             sum+=vec4<f32>(shelter_vec(row),sky)*w;
             valid+=w;
+            if enabled {
+                let q=(vec3<u32>(weather_shelters[offset+index])>>shift)&vec3<u32>(63u);
+                let t=vec3<f32>(q)*(1.0/63.0);
+                solar+=w*dot(t*t,weights);
+            }
         }
     }
     if valid<=0.0 {return SkyTransfer();}
     // 一个格宽的边缘过渡。靠近地下空格时剔除无效邻点并重新归一。
-    return SkyTransfer(sum/valid,smoothstep(0.0,1.0,edge)*smoothstep(0.0,0.05,valid));
+    return SkyTransfer(sum/valid,smoothstep(0.0,1.0,edge)*smoothstep(0.0,0.05,valid),solar/valid);
 }

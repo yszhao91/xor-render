@@ -39,53 +39,74 @@ fn history_color(uv: vec2<f32>) -> vec3<f32> {
     let d = textureLoad(previous_color, previous_pixel(base + vec2<i32>(1, 1)), 0).rgb;
     return mix(mix(a, b, fraction.x), mix(c, d, fraction.x), fraction.y);
 }
+// 把投影采样相位从速度中扣除。存储的历史颜色已经对齐像素中心。
+// 两帧抖动单位为视口像素，速度及返回值为视口局部 UV。
+fn physical_motion(raster_motion: vec2<f32>) -> vec2<f32> {
+    let residual = raster_motion - (taa.jitter.xy - taa.jitter.zw) / taa.current_rect.zw;
+    // 半精度速度的舍入可能让静物跨到相邻 ID。仅消去小于 1/256 像素的残差。
+    return select(residual, vec2<f32>(0.0), abs(residual * taa.current_rect.zw) < vec2<f32>(1.0 / 256.0));
+}
+
+struct SurfaceProxy {
+    pixel: vec2<i32>,
+    id: u32,
+    depth: f32,
+    found: bool,
+}
 struct Neighborhood {
     mean: vec3<f32>,
     deviation: vec3<f32>,
     lower: vec3<f32>,
     upper: vec3<f32>,
     reactive: f32,
+    proxy: SurfaceProxy,
+    coverage: vec3<f32>,
+    edge: bool,
 }
+
+// 二次 B 样条的三项权重，和为 1。抖动使几何投影平移 +j，目标采样点相应位于中心 +j。
+fn coverage_kernel(j: f32) -> vec3<f32> {
+    return vec3<f32>(0.5*(0.5-j)*(0.5-j), 0.75-j*j, 0.5*(0.5+j)*(0.5+j));
+}
+
 fn neighborhood(pixel: vec2<i32>) -> Neighborhood {
     var mean = vec3<f32>(0.0);
     var square = vec3<f32>(0.0);
     var lower = vec3<f32>(65504.0);
     var upper = vec3<f32>(-65504.0);
     var reactive = 0.0;
+    var coverage = vec3<f32>(0.0);
+    var proxy = SurfaceProxy(pixel, 0u, 0.0, false);
+    let kx = coverage_kernel(taa.jitter.x);
+    let ky = coverage_kernel(taa.jitter.y);
+    let center = textureLoad(current_id, pixel, 0).r;
+    var edge = false;
+    var farthest = 1.0;
+    // 同一遍取颜色、覆盖和反向深度。表面解析保证有效几何 ID 非零，只取胜出者的速度。
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
             let tap = current_pixel(pixel + vec2<i32>(x, y));
-            let color = ycocg(textureLoad(current_color, tap, 0).rgb);
+            let raw = textureLoad(current_color, tap, 0).rgb;
+            let color = ycocg(raw);
             mean += color;
             square += color * color;
             lower = min(lower, color);
             upper = max(upper, color);
             reactive = max(reactive, textureLoad(reactive_mask, tap, 0).r);
-        }
-    }
-    mean /= 9.0;
-    let deviation = sqrt(max(square / 9.0 - mean * mean, vec3<f32>(0.0)));
-    return Neighborhood(mean, deviation, lower, upper, reactive);
-}
-struct SurfaceProxy {
-    pixel: vec2<i32>,
-    id: u32,
-    depth: f32,
-    motion: vec4<f32>,
-    found: bool,
-}
-fn nearest_proxy(pixel: vec2<i32>) -> SurfaceProxy {
-    var proxy = SurfaceProxy(pixel, 0u, 0.0, vec4<f32>(0.0), false);
-    for (var y = -1; y <= 1; y++) {
-        for (var x = -1; x <= 1; x++) {
-            let tap = current_pixel(pixel + vec2<i32>(x, y));
             let token = textureLoad(current_id, tap, 0).r;
-            let motion = textureLoad(current_motion, tap, 0);
             let depth = textureLoad(current_depth, tap, 0).r;
-            if token != 0u && motion.w > 0.5 && (!proxy.found || depth > proxy.depth) {
-                proxy = SurfaceProxy(tap, token, depth, motion, true);
+            edge = edge || token != center;
+            farthest = min(farthest, depth);
+            coverage += raw * (kx[x+1] * ky[y+1]);
+            if token != 0u && (!proxy.found || depth > proxy.depth) {
+                proxy = SurfaceProxy(tap, token, depth, true);
             }
         }
     }
-    return proxy;
+    // 一株植物的前后枝条可能共用同一 ID。只处理有可见对比度的轮廓，平坦内部保留原始细节。
+    let layered = taa.previous_depth_params.z < 0.5 && farthest < 0.97 * proxy.depth;
+    let contrast = upper.x - lower.x > 0.09 * max(upper.x, 1e-5);
+    mean /= 9.0;
+    let deviation = sqrt(max(square / 9.0 - mean * mean, vec3<f32>(0.0)));
+    return Neighborhood(mean, deviation, lower, upper, reactive, proxy, coverage, (edge || layered) && contrast);
 }

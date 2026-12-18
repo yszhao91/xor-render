@@ -6,9 +6,10 @@ use crate::{
 pub(super) fn bytes(source: &CanvasWeatherShelter) -> u64 {
     16 + 32 * source.weather_nodes().len() as u64
         + 64 * source.surface_volume_count() as u64
-        + source
-            .diffuse_transfer()
-            .map_or(0, |grid| 48 + 16 * grid.samples().len() as u64)
+        + source.diffuse_transfer().map_or(0, |grid| {
+            48 + 16 * grid.samples().len() as u64
+                + grid.sun_transfer().map_or(0, |sun| 4 * sun.len() as u64)
+        })
 }
 pub(super) fn encode(
     source: &CanvasWeatherShelter,
@@ -77,6 +78,20 @@ pub(super) fn encode(
             // 天空通道为负的样点不进插值分母，零亮度的有效点则必须计入。
             words.extend(sample.unwrap_or([0., 0., 0., -1.]).map(f32::to_bits));
         }
+        if let Some(sun) = grid.sun_transfer() {
+            // 表头第 12 字为五向系数的绝对字偏移。暗部精度优先，每点只多读一个字。
+            let offset = words[3] as usize + 11;
+            words[offset] = words.len() as u32;
+            for sample in sun {
+                let packed = sample.unwrap_or_default().iter().enumerate().fold(
+                    0u32,
+                    |bits, (axis, value)| {
+                        bits | (((value.sqrt() * 63.).round() as u32) << (axis * 6))
+                    },
+                );
+                words.push(packed);
+            }
+        }
     }
     debug_assert_eq!(words.len() as u64 * 4, bytes(source));
     Ok(words)
@@ -86,6 +101,26 @@ pub(super) fn encode(
 mod tests {
     use super::*;
     use crate::canvas_scene::{CanvasShelterShape, CanvasShelterVolume};
+
+    #[test]
+    fn diffuse_transfer_solar_packing_adds_one_word_per_probe() {
+        let grid = crate::canvas_scene::CanvasDiffuseTransfer::new(
+            [0.; 3],
+            [1.; 3],
+            [2; 3],
+            vec![Some([0.1; 4]); 8],
+        )
+        .unwrap()
+        .with_sun_transfer(vec![Some([0., 0.25, 1., 0., 1.]); 8])
+        .unwrap();
+        let s = CanvasWeatherShelter::new(vec![], vec![])
+            .unwrap()
+            .with_diffuse_transfer(Some(grid.into()));
+        let table = encode(&s, CanvasWorldFrame::default()).unwrap();
+        assert_eq!(bytes(&s), 16 + 48 + 20 * 8);
+        assert_eq!(table[15], 48);
+        assert_eq!(&table[48..], &[(32 << 6) | (63 << 12) | (63 << 24); 8]);
+    }
 
     #[test]
     fn diffuse_transfer_has_independent_origin_null_and_capacity_in_one_shelter_table() {

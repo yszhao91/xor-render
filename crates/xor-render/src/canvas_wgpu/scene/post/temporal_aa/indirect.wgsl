@@ -33,13 +33,16 @@ fn bounce(pixel: vec2<i32>, direct: vec3<f32>) -> vec3<f32> {
         ray = vec2(-0.737369 * ray.x - 0.675490 * ray.y, 0.675490 * ray.x - 0.737369 * ray.y);
         // 禁止边缘重复采样及跨视口取色。无覆盖、工具线、透明叠加均不作为光源。
         if any(current_pixel(q) != q) { continue; }
-        let m = textureLoad(indirect_normal, q, 0).xyz;
-        if dot(m, m) < 0.25 || textureLoad(reactive_mask, q, 0).x > 0.0 { continue; }
         let delta = bounce_world(q, textureLoad(current_depth, q, 0).x) - p;
         let d2 = dot(delta, delta);
         if !(d2 > bias * bias && d2 < radius * radius) { continue; }
         // 双侧余弦约束，背离或共面的邻点没有贡献。二次窗让距离截断连续。
-        let facing = max(0.0, dot(n, delta) - bias) * max(0.0, -dot(normalize(m), delta));
+        // 先用深度与接收方向排除背后及共面样本，跳过其余法线、遮罩和颜色读取。
+        let receiver = dot(n, delta) - bias;
+        if receiver <= 0.0 { continue; }
+        let m = textureLoad(indirect_normal, q, 0).xyz;
+        if dot(m, m) < 0.25 || textureLoad(reactive_mask, q, 0).x > 0.0 { continue; }
+        let facing = receiver * max(0.0, -dot(normalize(m), delta));
         if facing <= 0.0 { continue; }
         let radiance = textureLoad(current_color, q, 0).rgb;
         if !finite3(radiance) { continue; }

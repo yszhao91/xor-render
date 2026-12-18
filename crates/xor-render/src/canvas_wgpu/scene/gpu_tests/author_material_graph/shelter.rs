@@ -19,6 +19,69 @@ fn floor_scene() -> (CanvasSceneSnapshot, RenderAssetSnapshot) {
     s.environment.atmosphere = Some(CanvasAtmosphere::default());
     (s, assets)
 }
+
+#[test]
+#[ignore = "真实 GPU：同受光点的太阳转向、厚云和夜间对照，排除直射及显示曝光"]
+fn diffuse_transfer_solar_changes_with_sun_and_clouds_not_camera_exposure() {
+    use crate::canvas_scene::{CanvasLightKind, CanvasSceneLight};
+    let gpu = super::super::scene_msaa::fixture::context();
+    let (mut s, assets) = floor_scene();
+    s.objects[0].material.inline_surface.emissive_strength = 0.;
+    let mut lamp = CanvasSceneLight::new("sun", CanvasLightKind::Directional);
+    lamp.intensity = 80000.;
+    s.lights.push(lamp);
+    let old = CanvasDiffuseTransfer::new(
+        [-20.; 3],
+        [10.; 3],
+        [4; 3],
+        vec![Some([0.05, 0.04, 0.03, 0.8]); 64],
+    )
+    .unwrap();
+    let solar = old
+        .clone()
+        .with_sun_transfer(vec![Some([0.12, 0., 0., 0., 0.1]); 64])
+        .unwrap();
+    let shelter = |grid| {
+        Arc::new(
+            CanvasWeatherShelter::new(vec![], vec![])
+                .unwrap()
+                .with_diffuse_transfer(Some(Arc::new(grid))),
+        )
+    };
+    let a = shelter(old);
+    let b = shelter(solar);
+    let mut r = fixture::renderer(&gpu, 0, SceneMsaaMode::Disabled, 64, &s, &assets);
+    let mut delta = |tag: &str, sun: [f32; 3], coverage: f32| {
+        // 接收平面法线为 +Z，以下灯位在切平面内。两次提交只改变传递表。
+        s.lights[0].direction = sun.map(|x| -x);
+        let sky = s.environment.atmosphere.as_mut().unwrap();
+        sky.sun_direction_world = sun;
+        sky.cloud_coverage = coverage;
+        sky.cloud_density = 1.;
+        sky.cloud_thickness_m = 1000.;
+        sky.cloud_shadow_strength = 1.;
+        let mut draw = |name: &str, table: Arc<CanvasWeatherShelter>| {
+            s.environment.weather_shelter = Some(table);
+            r.set_scene(&s);
+            let c = fixture::draw(&mut r, &gpu, &s, &format!("transfer-{tag}-{name}"));
+            let pixel = 16 * 64 + 32;
+            assert_ne!(c.id(pixel), 0);
+            let k = pixel * 8;
+            half::f16::from_bits(u16::from_le_bytes([c.hdr[k], c.hdr[k + 1]])).to_f32()
+        };
+        draw("solar", b.clone()) - draw("sky", a.clone())
+    };
+    let angle = 20_f32.to_radians();
+    let east = [angle.cos(), angle.sin(), 0.];
+    let sunny = delta("east", east, 0.);
+    let overcast = delta("overcast", east, 1.);
+    assert!(
+        sunny > 0. && overcast >= 0. && overcast < sunny * 0.2,
+        "{sunny}/{overcast}"
+    );
+    assert_eq!(delta("west", [-east[0], east[1], 0.], 0.), 0.);
+    assert_eq!(delta("night", [0., -1., 0.], 0.), 0.);
+}
 fn half_shelter(blocks_weather: bool, sky_visibility: f32) -> Arc<CanvasWeatherShelter> {
     Arc::new(
         CanvasWeatherShelter::new(

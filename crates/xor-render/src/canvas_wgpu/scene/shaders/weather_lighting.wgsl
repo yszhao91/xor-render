@@ -37,7 +37,17 @@ fn weather_diffuse_radiance(normal:vec3<f32>)->vec3<f32> {
     let bounce=2.0*probe.value.rgb*min(vec3<f32>(1.0),now/base_ground)
         +probe.value.a*max(vec3<f32>(0.0),now-base_ground);
     let indirect=mix(min(bounce,vec3<f32>(1.0)),probe.value.rgb*(1.0-probe.value.a),up)*extra;
-    let local=sky_upper_radiance(2.0/3.0)*(vec3<f32>(up*sky)+indirect);
+    var local=sky_upper_radiance(2.0/3.0)*(vec3<f32>(up*sky)+indirect);
+    if probe.solar>0.0 {
+        // 首碰处的静态遮挡已逐方向追踪，不能再乘受光点的直射阴影。
+        // 方向灯已含大气透射，只对低频回弹取平均云消光，不重复体噪声查询。
+        let tau=CLOUD_EXTINCTION_PER_M*scene.cloud_layer.y*scene.cloud_layer.w*0.55/max(scene.sky_sun.y,0.12);
+        let beam=1.0-scene.sky_sun.w*scene.cloud_layer.z*(1.0-exp(-tau));
+        let tint=probe.value.rgb/max(0.0001,max(probe.value.r,max(probe.value.g,probe.value.b)));
+        let projected=mix(2.0,1.0-probe.value.a,up);
+        let transfer=min(vec3<f32>(1.0),probe.solar*projected*tint);
+        local+=scene.directional_radiance.xyz*(beam*extra/PI)*transfer;
+    }
     return mix(fallback,local,probe.coverage);
 }
 fn weather_indirect_lighting(base:vec3<f32>,normal:vec3<f32>,view:vec3<f32>,metallic:f32,
