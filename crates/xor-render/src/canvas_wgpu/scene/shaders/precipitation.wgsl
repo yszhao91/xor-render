@@ -46,7 +46,9 @@ fn precip_unit(key: u32) -> f32 {
     }
     let range = length(delta);
     let ray = delta / max(range, 0.0001);
-    let axis = select(normalize(velocity),vec3<f32>(0,1,0),snow);
+    // 风雪沿速度投影拖尾。弱风时保留圆雪片，强风对应约 1/120 秒曝光。
+    let gust = select(0.0,smoothstep(2.5,6.0,length(velocity.xz))*strength,snow);
+    let axis = select(normalize(velocity),vec3<f32>(0,1,0),snow && gust==0.0);
     let cross_axis = cross(ray,axis);
     var side = vec3<f32>(1,0,0);
     if dot(cross_axis,cross_axis)>0.000001 {side=normalize(cross_axis);}
@@ -60,7 +62,7 @@ fn precip_unit(key: u32) -> f32 {
     let pixels_per_m = length((projected_side.xy-center.xy/center.w*projected_side.w)*scene.viewport_rect.zw)/(2.0*center.w);
     let half_width = max(physical,0.55/max(0.001,pixels_per_m));
     let coverage = physical / half_width;
-    let half_length = select(0.070+0.045*jitter.y,half_width,snow);
+    let half_length = select(0.070+0.045*jitter.y,half_width+gust*min(length(cross(ray,velocity)),12.0)/240.0,snow);
     let world = eye + delta + side * (uv.x * half_width) + along * (uv.y * half_length);
     // 六面边缘均淡出，改变相机所属格时没有突现平面；近裁剪处也淡出。
     let box_edge = max(max(abs(delta.x)/10.0,abs(delta.z)/10.0),abs(delta.y)/6.0);

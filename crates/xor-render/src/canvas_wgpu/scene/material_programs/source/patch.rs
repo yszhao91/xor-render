@@ -120,7 +120,8 @@ fn replace_binding(
     name: &str,
     expression: &str,
 ) -> Result<(), CanvasRenderError> {
-    let marker = format!("let {name} =");
+    // 材质图先生成地形法线，之后天气水膜还要在同一表面接点叠加环纹。
+    let marker = format!("var {name} =");
     if source.matches(&marker).count() != 1 {
         return Err(error("图法线真实表面接点缺失或重复"));
     }
@@ -130,7 +131,7 @@ fn replace_binding(
             .find(';')
             .ok_or_else(|| error("图法线接点未结束"))?
         + 1;
-    source.insert_str(end, &format!("\nlet {name}={expression};\n"));
+    source.insert_str(end, &format!("\nvar {name}={expression};\n"));
     *source = source.replacen(&marker, &format!("let original_{name} ="), 1);
     Ok(())
 }

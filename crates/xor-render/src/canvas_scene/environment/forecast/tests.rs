@@ -44,6 +44,7 @@ fn forecast(seed: u32) -> CanvasWeatherForecast {
     };
     CanvasWeatherForecast::new(
         CanvasForecastConfig {
+            cycle_presets: false,
             seed,
             lookahead: 8,
             min_seconds: 20.,
@@ -160,11 +161,12 @@ fn zero_weight_presets_stay_out_of_regional_season_and_invalid_recipes_fail() {
     let mut r = forecast(1).recipe;
     r.presets[0].weights = [0.; 4];
     let only: CanvasWeatherForecast = r.clone().try_into().unwrap();
-    assert!(only
-        .upcoming(0.)
-        .unwrap()
-        .iter()
-        .all(|w| w.target == Some("storm")));
+    assert!(
+        only.upcoming(0.)
+            .unwrap()
+            .iter()
+            .all(|w| w.target == Some("storm"))
+    );
     r.presets[1].weights[3] = 0.;
     assert!(CanvasWeatherForecast::try_from(r).is_err());
 }
@@ -257,4 +259,29 @@ fn quadratic_ease_and_partial_wind_integral_match_independent_quadrature() {
             / f64::from(n);
         assert!((integral - wind_integral(0.25, 0.75, end, 1.)).abs() < 1e-6);
     }
+}
+
+#[test]
+fn ordered_weather_visits_zero_weight_presets_and_rewinds_with_wind_and_thunder() {
+    let mut r = forecast(18).recipe;
+    r.config.cycle_presets = true;
+    r.config.min_seconds = 6.;
+    r.config.transition_fraction = 0.25;
+    for preset in &mut r.presets {
+        preset.weights = [0.; 4];
+    }
+    let f = CanvasWeatherForecast::try_from(r).unwrap();
+    let same: CanvasWeatherForecast =
+        serde_json::from_str(&serde_json::to_string(&f).unwrap()).unwrap();
+    for n in [0, 1, 2, 130, 513, 3, 2, 1] {
+        let t = (n * 6) as f64;
+        let p = &f.cycle().unwrap()[n % 2];
+        assert_eq!(f.current(t).unwrap().target, Some(p.id.as_str()));
+        assert_eq!(f.sample(t + 2.).unwrap().state, p.state);
+        assert_eq!(same.sample(t + 2.).unwrap().state, p.state);
+        assert_eq!(f.upcoming(t).unwrap()[0], f.current(t + 6.).unwrap());
+    }
+    assert_eq!(f.sample(6.).unwrap().state, f.cycle().unwrap()[0].state);
+    assert_eq!(f.latest_lightning(5.).unwrap(), None);
+    assert!(f.sample(12.).unwrap().integrated_wind > f.sample(6.).unwrap().integrated_wind);
 }

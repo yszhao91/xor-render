@@ -129,7 +129,37 @@ fn sky_cloud_integral(background:vec3<f32>,eye:vec3<f32>,ray:vec3<f32>,start:f32
             if transmittance<0.008 {break;}
         }
     }
-    return scatter+transmittance*background;
+    // 降雨时低层云光学厚度增加，压低背光云底的亮度，仍把闪电作为独立瞬态辐亮度。
+    let rain=scene.weather_surface.x;
+    let dim=mix(vec3<f32>(1.0),vec3<f32>(0.35,0.42,0.53),rain);
+    return scatter*dim+transmittance*background;
+}
+
+// 风卷起的近地雪尘。前景与天空共用同一段视线，按世界米坐标和积分风位移采样。
+// 低于强风门限只保留原高度雾。强风下额外消光长度约 32 m（雪）或 24 m（尘）。
+fn blowing_weather(background:vec3<f32>,eye:vec3<f32>,ray:vec3<f32>,distance_m:f32)->vec3<f32> {
+    let snow=scene.weather_surface.y;
+    let dust=scene.weather_light.y;
+    let load=max(snow,dust);
+    if load<=0.0 || scene.sky_moon.w<=0.0 {return background;}
+    let wind=smoothstep(2.5,6.0,length(scene.cloud_wind.xy));
+    if wind<=0.0 {return background;}
+    let range_m=min(distance_m,160.0);
+    // 水平格距 12 m 与 3 m 都可整除风场的 614400 m 循环，垂直方向压扁成片。
+    let origin=eye+vec3<f32>(scene.cloud_wind.z,0.0,scene.cloud_wind.w);
+    let base=scene.fog_density_height.z;
+    var column=0.0;
+    for(var i=0u;i<4u;i++){
+        let p=origin+ray*(range_m*(f32(i)+0.5)*0.25);
+        let height=max(p.y-base,0.0);
+        let broad=cloud_noise(p/vec3<f32>(12.0,3.0,12.0));
+        let ripple=cloud_noise(p/vec3<f32>(3.0,0.7,3.0));
+        column+=exp(-height/42.0)*(0.24+1.5*smoothstep(0.22,0.78,0.74*broad+0.26*ripple));
+    }
+    let depth=range_m*0.25*column*wind*(snow*snow/32.0+dust*dust/24.0);
+    let tint=mix(vec3<f32>(0.60,0.68,0.76),vec3<f32>(0.46,0.27,0.115),dust/(snow+dust));
+    let source=tint*(0.012+sky_daylight()*(0.85+0.15*ray.y))+lightning_radiance();
+    return mix(background,source,1.0-exp(-depth));
 }
 
 fn weather_sky(eye:vec3<f32>,ray:vec3<f32>)->vec3<f32> {
@@ -145,5 +175,6 @@ fn weather_sky(eye:vec3<f32>,ray:vec3<f32>)->vec3<f32> {
         }
         if end>start {result=sky_cloud_integral(result,eye,ray,start,end);}
     }
-    return result+lightning_radiance()*(0.5+0.5*max(ray.y,0.0));
+    result+=lightning_radiance()*(0.5+0.5*max(ray.y,0.0));
+    return blowing_weather(result,eye,ray,160.0);
 }

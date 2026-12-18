@@ -12,6 +12,9 @@ use index::ForecastIndex;
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct CanvasForecastConfig {
+    /// 按作者顺序循环所有启用的预设，包括季节权重为零的预设。每段持续 min_seconds。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cycle_presets: bool,
     pub seed: u32,
     pub lookahead: u8,
     pub min_seconds: f64,
@@ -173,6 +176,17 @@ impl CanvasWeatherForecast {
         }
         self.index.prepare(&self.recipe, seconds, max_new_intervals)
     }
+    /// 仅显式顺序轮播返回可点选目录。原随机预报的季节和筛选语义不变。
+    pub fn cycle(&self) -> Option<&[CanvasForecastPreset]> {
+        self.recipe
+            .config
+            .cycle_presets
+            .then_some(self.recipe.presets.as_slice())
+    }
+    /// 查询当前段，无需逐帧分配未来窗口。
+    pub fn current(&self, seconds: f64) -> Result<CanvasForecastWindow<'_>, &'static str> {
+        self.index.window(&self.recipe, seconds)
+    }
     pub fn upcoming(&self, seconds: f64) -> Result<Vec<CanvasForecastWindow<'_>>, &'static str> {
         Ok(self.windows_at(seconds)?.1)
     }
@@ -225,7 +239,9 @@ impl TryFrom<Recipe> for CanvasWeatherForecast {
                 *sum += weight;
             }
         }
-        if totals.iter().any(|sum| !f64::is_finite(*sum) || *sum <= 0.) {
+        if !recipe.config.cycle_presets
+            && totals.iter().any(|sum| !f64::is_finite(*sum) || *sum <= 0.)
+        {
             return Err("每个季节都须至少有一个正权重候选天气");
         }
         let index = Arc::new(ForecastIndex::new(&recipe));

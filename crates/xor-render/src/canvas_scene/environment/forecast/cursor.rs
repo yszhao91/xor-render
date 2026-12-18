@@ -1,7 +1,7 @@
 //! 每128段保存一次可恢复的随机状态、在途预报、风积分与最近雷击。时间单位为模拟秒。
 use super::{
-    table::{draw, wind_integral, Choice, Distribution, Stream},
     CanvasWeatherState, Recipe,
+    table::{Choice, Distribution, Stream, draw, wind_integral},
 };
 use std::collections::VecDeque;
 #[derive(Clone, Copy, Debug)]
@@ -58,6 +58,21 @@ impl Cursor {
     pub fn new(r: &Recipe, distribution: &Distribution) -> Self {
         let mut rng = Stream(r.config.seed);
         let mut pending = VecDeque::with_capacity(usize::from(r.config.lookahead));
+        if r.config.cycle_presets {
+            return Self {
+                rng,
+                pending,
+                ordinal: 0,
+                event: Event {
+                    start: 0.,
+                    end: r.config.min_seconds,
+                    from: Some(0),
+                    to: Some(0),
+                    wind_before: 0.,
+                    preceding_strike: None,
+                },
+            };
+        }
         let mut previous = None;
         for _ in 0..r.config.lookahead {
             let next = draw(r, &mut rng, 0., distribution, previous);
@@ -82,10 +97,19 @@ impl Cursor {
     }
     pub fn advance(&mut self, r: &Recipe, distribution: &Distribution) {
         let old = self.event;
-        let next = self.pending.pop_front().expect("预报窗口至少为一段");
-        let target = r.presets[usize::from(next.target)].state;
-        self.pending
-            .push_back(draw(r, &mut self.rng, old.end, distribution, Some(target)));
+        let next = if r.config.cycle_presets {
+            // 跳过随机队列，仍共用过渡、风速积分、雷声和跳转检查点。
+            Choice {
+                target: ((self.ordinal + 1) % r.presets.len() as u64) as u16,
+                duration: r.config.min_seconds,
+            }
+        } else {
+            let next = self.pending.pop_front().expect("预报窗口至少为一段");
+            let target = r.presets[usize::from(next.target)].state;
+            self.pending
+                .push_back(draw(r, &mut self.rng, old.end, distribution, Some(target)));
+            next
+        };
         self.ordinal += 1;
         self.event = Event {
             start: old.end,

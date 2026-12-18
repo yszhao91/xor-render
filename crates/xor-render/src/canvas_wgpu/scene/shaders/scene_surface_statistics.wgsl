@@ -18,12 +18,13 @@ fn fs_scene(input: SceneOutput, @builtin(front_facing) front: bool) -> @location
         slot_gradient(uv_dx, 4u) * material_sampling.emissive_scale, slot_gradient(uv_dy, 4u) * material_sampling.emissive_scale).rgb;
     let normal_surface = surface_normal_and_frame(input, material, front, slot_gradient(uv_dx, 1u), slot_gradient(uv_dy, 1u), world_dx, world_dy);
     let optics=material_specular(material);
-    let normal = normal_surface.normal;
+    var normal = normal_surface.normal;
     let texture_variance = surface_texture_normal_variance(input, material, normal_surface,
         slot_gradient(uv_dx, 1u), slot_gradient(uv_dy, 1u));
     let view = view_direction(input.world_position);
     let metallic = clamp(material.pbr.x * sampled_pbr.b, 0.0, 1.0);
     let deposition = weather_deposition(input.world_position,normal,material.flags.x,material.flags.w,input.interaction_lighting.x);
+    normal = weather_ripple(input.world_position,normal,deposition.x,world_dx,world_dy);
     let roughness = filtered_specular_roughness(
         weather_roughness(clamp(material.pbr.y * sampled_pbr.g, 0.04, 1.0),deposition), geometric_variance + texture_variance);
     let occlusion = mix(1.0, sampled_occlusion, material.pbr.z);

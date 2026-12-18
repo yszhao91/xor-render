@@ -7,6 +7,11 @@ fn fog_surface_color(color:vec3<f32>,input:SceneOutput)->vec3<f32> {
     // 真实工具元信息bit2与debug保原颜色；世界Unlit并不等于编辑工具。
     if (input.interaction_lighting.x&4u)!=0u {return color;}
     let fog=height_fog(input.world_position);
-    if fog.transmittance==1.0 {return color;}
-    return fog.transmittance*color+fog.scattering;
+    let shaded=fog.transmittance*color+fog.scattering;
+    if (scene.light_counts.w&4u)!=0u || (scene.depth_grid.w&7u)!=0u ||
+        max(scene.weather_surface.y,scene.weather_light.y)<=0.0 {return shaded;}
+    let ray=-view_direction(input.world_position);
+    let range_m=max(dot(input.world_position-scene.camera_position.xyz,ray),0.0);
+    let eye=select(scene.camera_position.xyz,input.world_position-ray*range_m,scene.camera_position.w>0.5);
+    return blowing_weather(shaded,eye,ray,range_m);
 }
