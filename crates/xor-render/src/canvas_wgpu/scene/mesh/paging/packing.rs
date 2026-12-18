@@ -20,6 +20,7 @@ pub(super) struct GeometryPacker<'a> {
     plan_bytes: u64,
     physical_bytes: u64,
     directory_bytes: u64,
+    pub(super) stream_pages: bool,
     cancel: Option<&'a std::sync::atomic::AtomicBool>,
 }
 
@@ -49,6 +50,7 @@ impl<'a> GeometryPacker<'a> {
             physical_bytes: 0,
             directory_bytes: 0,
             cancel: None,
+            stream_pages: false,
         })
     }
 
@@ -79,6 +81,12 @@ impl<'a> GeometryPacker<'a> {
             .len()
             .checked_add(edge.len())
             .ok_or_else(|| super::layout::invalid("几何页来源项数溢出"))?;
+        // 流送世界的大块静态几何独立换页。小物件继续合批，预演与实装共用此边界。
+        const LARGE: usize = 64 * 1024 / size_of::<u32>();
+        if self.stream_pages && count != 0 && (count >= LARGE || self.current.counts()[1] >= LARGE)
+        {
+            self.flush()?;
+        }
         let (fits_empty, fits_current) = self.current.complete_fits(
             tri.iter().chain(edge).copied(),
             count,

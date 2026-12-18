@@ -10,7 +10,31 @@ impl ModelImporter {
     ) -> XorResult<(ModelData, crate::import_pipeline::ImportedSourceProof)> {
         settings.validate()?;
         let mut capture = source::CapturedSource::new(path, root, self.limits)?;
+        let model = self.assemble(&mut capture, settings, None)?;
+        Ok((model, capture.proof()?))
+    }
+
+    /// 取得自包含 GLB 的所有权，全程不访问文件。可选范围按原始图像索引排列，
+    /// 以整个 GLB 起始字节为零点，左闭右开。与文件来源共用模型导入与预算。
+    pub fn load_glb_bytes(
+        &self,
+        bytes: Vec<u8>,
+        settings: &ModelImportSettings,
+        image_ranges: Option<&[std::ops::Range<usize>]>,
+    ) -> XorResult<ModelData> {
+        settings.validate()?;
+        let mut capture = source::CapturedSource::glb(bytes, self.limits)?;
+        self.assemble(&mut capture, settings, image_ranges)
+    }
+
+    fn assemble(
+        &self,
+        capture: &mut source::CapturedSource,
+        settings: &ModelImportSettings,
+        image_ranges: Option<&[std::ops::Range<usize>]>,
+    ) -> XorResult<ModelData> {
         let parsed = capture.parse()?;
+        capture.check_embedded(&parsed, image_ranges)?;
         strict::required_extensions(&parsed.json)?;
         let count = parsed.gltf.document.textures().len();
         let directory_bytes = (count as u64)
@@ -197,7 +221,7 @@ impl ModelImporter {
         capture.retain(retained_geometry)?;
         let images = images::collect(
             self,
-            &mut capture,
+            capture,
             &parsed,
             &buffers,
             &materials,
@@ -223,6 +247,6 @@ impl ModelImporter {
             dynamic_scene: dynamic_import.map(|d| d.scene),
         };
         payload::validate(&model, self.limits)?;
-        Ok((model, capture.proof()?))
+        Ok(model)
     }
 }

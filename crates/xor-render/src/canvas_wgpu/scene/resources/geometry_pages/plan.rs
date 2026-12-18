@@ -1,4 +1,4 @@
-//! 同slot完整CPU字节相同才复用实际owner；改动整页COW，旧命令不读到新内容。
+//! 静态页允许换位，完整CPU字节相同才复用实际owner；改动整页COW，旧命令不读到新内容。
 use super::types::{AdmittedGeometryPagesPlan, GeometryPageCapacity, GeometryPages, PlannedPage};
 use super::validation::{check_limits, describe};
 use crate::canvas_wgpu::{
@@ -30,19 +30,44 @@ impl GeometryPages {
         let mut descriptions = Vec::with_capacity(next_cpu.len());
         let mut new_bytes = if recovery { 8_u64 } else { 0 };
         let mut staging_bytes = 0_u64;
+        // 首尾坐标和规模只缩小候选范围，碰撞时仍逐字节验证。动态页只允许原位复用。
+        let signature = |p: &GeometryCpuPage| {
+            let first = p.vertices.first()?.position.map(f32::to_bits);
+            let last = p.vertices.last()?.position.map(f32::to_bits);
+            p.source_vertices
+                .is_none()
+                .then_some((p.vertices.len(), p.indices.len(), first, last))
+        };
+        let mut candidates = std::collections::HashMap::new();
+        if !recovery && !empty {
+            for (index, page) in current_cpu.iter().enumerate() {
+                if let Some(key) = signature(page) {
+                    candidates.insert(key, index);
+                }
+            }
+        }
+        let mut claimed = vec![false; current_cpu.len()];
         for (slot, next) in next_cpu.iter().enumerate() {
             let (capacity, used) = describe(limits, next)?;
-            let reuse = !recovery
-                && current_cpu.get(slot).is_some_and(|current| {
-                    same_bytes(current, next)
-                        && self.pages.get(slot).is_some_and(|gpu| {
-                            gpu.used == used
-                                && gpu.dynamic == next.source_vertices.is_some()
-                                && gpu.vertices.size() == capacity.vertices
-                                && gpu.indices.size() == capacity.indices
+            let moved = signature(next).and_then(|key| candidates.get(&key).copied());
+            let reuse = std::iter::once(slot)
+                .chain(moved.filter(|i| *i != slot))
+                .find(|&old| {
+                    !recovery
+                        && current_cpu.get(old).is_some_and(|current| {
+                            !claimed[old]
+                                && same_bytes(current, next)
+                                && self.pages.get(old).is_some_and(|gpu| {
+                                    gpu.used == used
+                                        && gpu.dynamic == next.source_vertices.is_some()
+                                        && gpu.vertices.size() == capacity.vertices
+                                        && gpu.indices.size() == capacity.indices
+                                })
                         })
                 });
-            if !reuse {
+            if let Some(index) = reuse {
+                claimed[index] = true;
+            } else {
                 new_bytes = geometry_budget::sum([new_bytes, capacity.vertices, capacity.indices])?;
                 for bytes in used.into_iter().filter(|bytes| *bytes != 0) {
                     staging_bytes = geometry_budget::sum([staging_bytes, bytes, 8])?;
@@ -71,8 +96,8 @@ impl GeometryPages {
         let mut pages = Vec::with_capacity(next_cpu.len().max(1));
         let mut capacities = Vec::with_capacity(next_cpu.len().max(1));
         for (slot, (reuse, capacity, used)) in descriptions.into_iter().enumerate() {
-            pages.push(if reuse {
-                PlannedPage::Reuse(self.pages[slot].clone())
+            pages.push(if let Some(index) = reuse {
+                PlannedPage::Reuse(self.pages[index].clone())
             } else {
                 PlannedPage::Create {
                     capacity,

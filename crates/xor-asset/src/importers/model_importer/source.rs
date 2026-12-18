@@ -18,8 +18,8 @@ pub(super) struct ParsedSource {
     pub json: serde_json::Value,
 }
 pub(super) struct CapturedSource {
-    root: PathBuf,
-    path: PathBuf,
+    // 内存入口没有文件根，也不能签发文件来源证明。
+    origin: Option<(PathBuf, PathBuf)>,
     main: Vec<u8>,
     external: BTreeMap<PathBuf, Vec<u8>>,
     bytes: u64,
@@ -40,8 +40,7 @@ impl CapturedSource {
         let main = read(&path, limits.max_source_bytes.min(limits.max_working_bytes))?;
         let bytes = main.len() as u64;
         Ok(Self {
-            root,
-            path,
+            origin: Some((root, path)),
             main,
             external: BTreeMap::new(),
             bytes,
@@ -49,6 +48,67 @@ impl CapturedSource {
             limits,
         })
     }
+    pub fn glb(main: Vec<u8>, limits: ModelImportLimits) -> XorResult<Self> {
+        if !main.starts_with(b"glTF") {
+            return Err(XorError::message("内存模型须为 GLB"));
+        }
+        let bytes = main.len() as u64;
+        if bytes > limits.max_source_bytes.min(limits.max_working_bytes) {
+            return Err(budget_error());
+        }
+        Ok(Self {
+            origin: None,
+            main,
+            external: BTreeMap::new(),
+            bytes,
+            extra_live: 0,
+            limits,
+        })
+    }
+
+    /// 复用经原解析器验证的 GLB 目录，禁止回到文件系统寻找缺失的依赖。
+    pub fn check_embedded(
+        &self,
+        parsed: &ParsedSource,
+        ranges: Option<&[std::ops::Range<usize>]>,
+    ) -> XorResult<()> {
+        if self.origin.is_some() {
+            return Ok(());
+        }
+        let document = &parsed.gltf.document;
+        if document.buffers().len() != 1
+            || document
+                .buffers()
+                .any(|b| !matches!(b.source(), gltf::buffer::Source::Bin))
+            || parsed.gltf.blob.is_none()
+            || ranges.is_some_and(|r| r.len() != document.images().len())
+        {
+            return Err(XorError::message(
+                "内存 GLB 需要单个 BIN 且影像数与来源一致",
+            ));
+        }
+        // parse 已核对 GLB 头与 JSON 长度。BIN 数据起点还需跳过 8 字节分块头。
+        let offset = 28usize
+            .checked_add(
+                u32::from_le_bytes(self.main[12..16].try_into().expect("已核对 GLB 头")) as usize,
+            )
+            .ok_or_else(budget_error)?;
+        if self.main.get(offset - 4..offset) != Some(b"BIN\0") {
+            return Err(XorError::message("内存 GLB 的 JSON 后缺少 BIN"));
+        }
+        for image in document.images() {
+            let gltf::image::Source::View { view, .. } = image.source() else {
+                return Err(XorError::message("内存 GLB 禁止外部影像 URI"));
+            };
+            let start = offset.checked_add(view.offset()).ok_or_else(budget_error)?;
+            let end = start.checked_add(view.length()).ok_or_else(budget_error)?;
+            if end > self.main.len() || ranges.is_some_and(|r| r[image.index()] != (start..end)) {
+                return Err(XorError::message("内存 GLB 影像范围与 bufferView 不符"));
+            }
+        }
+        Ok(())
+    }
+
     pub fn buffers(
         &mut self,
         parsed: &gltf::Gltf,
@@ -95,11 +155,14 @@ impl CapturedSource {
             return Ok((bytes, Some(mime)));
         }
         let relative = uri::relative(value)?;
-        let parent = self
-            .path
+        let (root, path) = self
+            .origin
+            .as_ref()
+            .ok_or_else(|| XorError::message("内存模型无外部目录"))?;
+        let parent = path
             .parent()
             .ok_or_else(|| XorError::message("模型没有来源目录"))?;
-        let path = checked_path(&self.root, &parent.join(relative))?;
+        let path = checked_path(root, &parent.join(relative))?;
         if !self.external.contains_key(&path) {
             let bytes = read(&path, self.remaining())?;
             self.charge(bytes.len() as u64)?;
@@ -119,11 +182,15 @@ impl CapturedSource {
         Ok((fallible_copy(source)?, None))
     }
     pub fn proof(&self) -> XorResult<ImportedSourceProof> {
-        let main = ImportedSourceDependency::from_bytes(&self.root, &self.path, &self.main)?;
+        let (root, path) = self
+            .origin
+            .as_ref()
+            .ok_or_else(|| XorError::message("内存模型无文件来源证明"))?;
+        let main = ImportedSourceDependency::from_bytes(root, path, &self.main)?;
         let external = self
             .external
             .iter()
-            .map(|(path, bytes)| ImportedSourceDependency::from_bytes(&self.root, path, bytes))
+            .map(|(path, bytes)| ImportedSourceDependency::from_bytes(root, path, bytes))
             .collect::<XorResult<Vec<_>>>()?;
         Ok(ImportedSourceProof { main, external })
     }

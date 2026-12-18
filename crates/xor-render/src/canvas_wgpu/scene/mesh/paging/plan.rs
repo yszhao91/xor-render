@@ -14,6 +14,7 @@ pub(super) fn build(
     limit: u64,
     shared: &super::terrain_pages::TerrainPages,
     cancel: Option<&std::sync::atomic::AtomicBool>,
+    stream_pages: bool,
 ) -> Result<Vec<[usize; 2]>, CanvasRenderError> {
     let invalid = || super::layout::invalid("分页来源计划数量/容量溢出");
     let generic = || {
@@ -87,6 +88,7 @@ pub(super) fn build(
         source_bytes,
     )?
     .with_cancel(cancel);
+    planner.stream_pages = stream_pages;
     for source in &sources {
         let [ts, te, es, ee] = source.key;
         planner.geometry_with_contours(ts..te, es..ee, source.contours)?;

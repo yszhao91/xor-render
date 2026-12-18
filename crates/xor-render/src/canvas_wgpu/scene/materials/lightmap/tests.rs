@@ -20,7 +20,7 @@ fn mesh(
         .iter()
         .map(|m| (m.key.clone(), m.clone()))
         .collect::<HashMap<_, _>>();
-    let mut mesh = crate::canvas_wgpu::scene::mesh::build_scene_with_lightmaps(
+    let mut mesh = crate::canvas_wgpu::scene::mesh::build_scene_with_lightmaps::<false>(
         scene,
         CanvasGizmoMode::Hidden,
         &PrimitiveMeshes::new(),

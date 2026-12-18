@@ -1,5 +1,5 @@
 //! 规范高度源的局部笔刷；一个 stroke 生成一次不可变来源，不维护第二作者高度集合。
-use super::{payload::invalid, HeightfieldLimits, HeightfieldPayload};
+use super::{HeightfieldLimits, HeightfieldPayload, payload::invalid};
 use serde::{Deserialize, Serialize};
 use xor_base::XorResult;
 
@@ -14,6 +14,8 @@ pub enum HeightfieldBrushMode {
     Raise,
     Lower,
     Smooth,
+    /// 向给定的局部 Y 标高挖填。
+    Level,
 }
 
 /// 一个可持久化 stroke；点按顺序叠加，坐标沿原地形中心原点的局部 XZ 米制。
@@ -25,6 +27,9 @@ pub struct HeightfieldBrushRecipe {
     pub points: Vec<[f32; 2]>,
     pub radius_m: f32,
     pub strength: f32,
+    /// 仅定标高模式必填，以地形局部原点为零，允许负值，单位 m。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_m: Option<f32>,
 }
 
 /// 只包含新规范来源与实际变化范围；bounds 为含端点的 [xmin,zmin,xmax,zmax]。
@@ -100,14 +105,25 @@ impl HeightfieldBrushRecipe {
         if self.version != 1 || self.points.is_empty() || self.points.len() > 256 {
             return Err(invalid("笔刷版本须为 1，stroke 点数须在 1..256"));
         }
+        match (self.mode, self.target_m) {
+            (HeightfieldBrushMode::Level, Some(target)) if target.is_finite() => {}
+            (HeightfieldBrushMode::Level, _) => return Err(invalid("定标高须指定有限 target_m")),
+            (_, Some(_)) => return Err(invalid("仅定标高模式允许 target_m")),
+            (_, None) => {}
+        }
         if size.iter().any(|v| !v.is_finite() || *v <= 0.)
             || !self.radius_m.is_finite()
             || self.radius_m <= 0.
             || !self.strength.is_finite()
             || self.strength < 0.
-            || (self.mode == HeightfieldBrushMode::Smooth && self.strength > 1.)
+            || (matches!(
+                self.mode,
+                HeightfieldBrushMode::Smooth | HeightfieldBrushMode::Level
+            ) && self.strength > 1.)
         {
-            return Err(invalid("笔刷尺寸、半径或强度无效；平滑比例须在 0..1"));
+            return Err(invalid(
+                "笔刷尺寸、半径或强度无效；平滑与定标高比例须在 0..1",
+            ));
         }
         if self.points.iter().any(|p| {
             p.iter().enumerate().any(|(axis, v)| {

@@ -4,6 +4,7 @@ use std::sync::Arc;
 fn recipe(mode: HeightfieldBrushMode, strength: f32) -> HeightfieldBrushRecipe {
     HeightfieldBrushRecipe {
         version: 1,
+        target_m: None,
         mode,
         points: vec![[0., 0.]],
         radius_m: 1.,
@@ -95,22 +96,55 @@ fn invalid_brush_or_joint_capacity_rejects_before_source_mutation() {
         },
         recipe(HeightfieldBrushMode::Smooth, 2.),
     ] {
-        assert!(brush
-            .apply(&source, [4., 2., 2.], Default::default())
-            .is_err());
+        assert!(
+            brush
+                .apply(&source, [4., 2., 2.], Default::default())
+                .is_err()
+        );
     }
     let limits = HeightfieldLimits {
         max_cpu_peak_bytes: source.logical_bytes() * 3,
         ..Default::default()
     };
     assert!(base.apply(&source, [4., 2., 2.], limits).is_err());
-    assert!(base
-        .apply(&source, [4., f32::MIN_POSITIVE, 2.], Default::default())
-        .is_ok());
+    assert!(
+        base.apply(&source, [4., f32::MIN_POSITIVE, 2.], Default::default())
+            .is_ok()
+    );
     let mut huge = base;
     huge.strength = f32::MAX;
-    assert!(huge
-        .apply(&source, [4., f32::MIN_POSITIVE, 2.], Default::default())
-        .is_err());
+    assert!(
+        huge.apply(&source, [4., f32::MIN_POSITIVE, 2.], Default::default())
+            .is_err()
+    );
     assert!(source.heights().iter().all(|v| *v == 0.));
+}
+
+#[test]
+fn level_cuts_and_fills_one_stroke_in_local_meters_and_keeps_outside_bits() {
+    let mut h = vec![-0.; 15];
+    h[6] = -3.;
+    h[7] = 7.;
+    let source = HeightfieldPayload::from_heights(5, 3, h.into(), Default::default()).unwrap();
+    let mut level = recipe(HeightfieldBrushMode::Level, 1.);
+    let apply = |b: &HeightfieldBrushRecipe| b.apply(&source, [4., 2., 2.], Default::default());
+    assert!(apply(&level).is_err());
+    level.target_m = Some(-4.);
+    level.points.push([-1., 0.]);
+    let r = apply(&level).unwrap();
+    assert_eq!(r.bounds, Some([1, 1, 2, 1]));
+    assert_eq!(r.changed_samples, 2);
+    assert_eq!(r.payload.heights()[6..8], [-2., -2.]);
+    assert_eq!(r.payload.heights()[8].to_bits(), (-0.0_f32).to_bits());
+    assert_eq!(source.heights()[6..8], [-3., 7.]);
+    level.strength = 0.5;
+    assert_eq!(apply(&level).unwrap().payload.heights()[6..8], [-2.5, 2.5]);
+    level.strength = 1.01;
+    assert!(apply(&level).is_err());
+    level.strength = 1.;
+    level.target_m = Some(f32::NAN);
+    assert!(apply(&level).is_err());
+    level.mode = HeightfieldBrushMode::Raise;
+    level.target_m = Some(0.);
+    assert!(apply(&level).is_err());
 }

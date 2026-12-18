@@ -162,3 +162,89 @@ fn malformed_or_partial_reference_is_not_accepted_as_legacy() {
         assert!(parse(&input).is_err(), "{input}");
     }
 }
+
+#[test]
+fn closed_surface_needs_a_reference_and_plausible_metric_bounds() {
+    let mut doc = source();
+    assert!(parse(&doc).unwrap().closed_surface.is_none());
+    doc["root"]["transform"][12] = json!(0);
+    let surface = json!({"opaque_radius_m":15,"keep_near_m":4,"max_shadow_distance_m":2, "shadow_extents":[1], "leaf_spheres_m":{"1":[[1,2,3,4]]}});
+    doc["extras"] = json!({"xor_closed_surface_v1":surface});
+    assert!(parse(&doc).is_err());
+    doc["extras"]["frame"] = json!("fixed");
+    doc["extras"]["unit"] = json!("m");
+    assert_eq!(
+        parse(&doc).unwrap().closed_surface.unwrap().opaque_radius_m,
+        15.
+    );
+    for (key, value) in [
+        ("opaque_radius_m", 0),
+        ("opaque_radius_m", 21),
+        ("keep_near_m", 1),
+        ("max_shadow_distance_m", -1),
+    ] {
+        let mut bad = doc.clone();
+        bad["extras"]["xor_closed_surface_v1"][key] = json!(value);
+        assert!(parse(&bad).is_err());
+    }
+    for (key, value) in [
+        ("shadow_extents", json!([0])),
+        ("shadow_extents", json!([1, 1])),
+        ("leaf_spheres_m", json!({"0":[[1,2,3,4]]})),
+        ("leaf_spheres_m", json!({"1":[[1,2,3,-1]]})),
+        ("leaf_spheres_m", json!({"5":[]})),
+    ] {
+        let mut bad = doc.clone();
+        bad["extras"]["xor_closed_surface_v1"][key] = value;
+        assert!(parse(&bad).is_err());
+    }
+    doc["extras"]["xor_closed_surface_v1"] = json!(null);
+    assert!(parse(&doc).is_err());
+}
+
+#[test]
+fn paged_entry_and_subtree_enforce_bounds_counts_frame_and_location() {
+    let mut page = source();
+    page["extras"] = json!({"frame":"test","unit":"m"});
+    page["root"].as_object_mut().unwrap().remove("transform");
+    let mut top = source();
+    top["extras"] = page["extras"].clone();
+    top["root"]["content"] = json!({"uri":"coarse.glb"});
+    let body = serde_json::to_vec(&page).unwrap();
+    let uri = format!("pg-{}.json", "a".repeat(64));
+    top["root"]["children"] = json!([{
+        "boundingVolume":{"sphere":[0,0,0,10]},"geometricError":10,
+        "content":{"uri":uri,"extras":{"xor_page_v1":{"bytes":body.len(),"nodes":1}}}
+    }]);
+    let cold = parse(&top).unwrap();
+    let expanded = cold.with_verified_page(1, &body).unwrap();
+    assert_eq!(expanded.hierarchy.nodes()[1].center, [1_737_410., 0., 0.]);
+    assert!(expanded.page(1).is_none());
+    assert!(expanded.with_verified_page(1, &body).is_err());
+    assert!(cold.with_verified_page(1, &body[..body.len() - 1]).is_err());
+    for (pointer, value) in [
+        ("/content/uri", json!(format!("../{uri}"))),
+        ("/content/uri", json!("pg-bad.json")),
+        ("/content/extras/xor_page_v1/bytes", json!(1_048_577)),
+        ("/content/extras/xor_page_v1/nodes", json!(100_000)),
+        ("/boundingVolume/sphere/3", json!(9)),
+        ("/geometricError", json!(1)),
+    ] {
+        let mut bad = top.clone();
+        *bad["root"]["children"][0].pointer_mut(pointer).unwrap() = value;
+        assert!(parse(&bad).is_err(), "{pointer}");
+    }
+    for (pointer, value) in [
+        ("/extras/frame", json!("Moon")),
+        ("/root/geometricError", json!(11)),
+        ("/root/boundingVolume/sphere/3", json!(11)),
+    ] {
+        let mut bad = page.clone();
+        *bad.pointer_mut(pointer).unwrap() = value;
+        let input = serde_json::to_vec(&bad).unwrap();
+        assert_eq!(input.len(), body.len());
+        assert!(cold.with_verified_page(1, &input).is_err(), "{pointer}");
+    }
+    top["root"]["children"][0]["content"]["extras"]["xor_page_v1"]["nodes"] = json!(2);
+    assert!(parse(&top).unwrap().with_verified_page(1, &body).is_err());
+}

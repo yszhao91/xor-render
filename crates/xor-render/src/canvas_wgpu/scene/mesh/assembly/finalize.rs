@@ -5,6 +5,7 @@ pub(super) fn finish(
     output: &mut SceneMesh,
     scene: &CanvasSceneSnapshot,
     assets: SceneMeshAssetView<'_>,
+    stream_pages: bool,
 ) -> Result<(), CanvasRenderError> {
     output.reference_meshes =
         crate::canvas_wgpu::scene::reference_meshes::ReferenceMeshes::prepare_for_mesh(
@@ -73,6 +74,7 @@ pub(super) fn finish(
         assets.geometry_page_bytes.min(assets.max_buffer_size),
         page_limit,
         assets.cancel,
+        stream_pages,
     )?;
     output.material_graph_mask_sources =
         crate::canvas_wgpu::scene::material_graph_plan::mask_sources(&output.batches);

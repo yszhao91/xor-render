@@ -20,7 +20,7 @@ fn build(
     cancel: Option<&AtomicBool>,
     joint: Option<u64>,
 ) -> Result<SceneMesh, CanvasRenderError> {
-    build_scene_with_lightmaps(
+    build_scene_with_lightmaps::<false>(
         scene,
         CanvasGizmoMode::Hidden,
         &PrimitiveMeshes::new(),

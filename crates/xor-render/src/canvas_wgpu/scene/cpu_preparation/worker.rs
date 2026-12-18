@@ -1,12 +1,12 @@
 //! 只运行原pure builder；源载荷仍借同Arc，最终GPU/PSO资格由原事务复验。
 use super::super::{
     materials::lightmap::LightmapReceiverPlan,
-    mesh::{build_scene_with_lightmaps, SceneMesh, SceneMeshAssetView},
+    mesh::{SceneMesh, SceneMeshAssetView, build_scene_with_lightmaps},
 };
-use super::{budget, cancel, SceneCpuProfile};
+use super::{SceneCpuProfile, budget, cancel};
 use crate::{
-    canvas_scene::{capture_lightmap_bake_source, CanvasSceneSnapshot},
-    canvas_wgpu::{resource_budget::ResourceLease, CanvasRenderError},
+    canvas_scene::{CanvasSceneSnapshot, capture_lightmap_bake_source},
+    canvas_wgpu::{CanvasRenderError, resource_budget::ResourceLease},
     canvas_world::CanvasWorldSceneSnapshot,
     production::{RenderAssetSnapshot, SceneCpuWorkerReceipt},
 };
@@ -75,7 +75,7 @@ impl SceneCpuProfile {
                 })
                 .flatten()
         };
-        self.prepare_with_proof(scene, assets, proof, cancel, started)
+        self.prepare_with_proof::<false>(scene, assets, proof, cancel, started)
     }
     /// 世界源先经原localize；静态GI证明仍采原f64作者，不由局部f32重建。
     pub fn prepare_world(
@@ -108,9 +108,9 @@ impl SceneCpuProfile {
                 })
                 .flatten()
         };
-        self.prepare_with_proof(&scene, assets, proof, cancel, started)
+        self.prepare_with_proof::<true>(&scene, assets, proof, cancel, started)
     }
-    fn prepare_with_proof(
+    fn prepare_with_proof<const STREAM: bool>(
         &self,
         scene: &CanvasSceneSnapshot,
         assets: &RenderAssetSnapshot,
@@ -194,7 +194,7 @@ impl SceneCpuProfile {
             self.lod,
         )?;
         let geometry_start = Instant::now();
-        let mesh = build_scene_with_lightmaps(
+        let mesh = build_scene_with_lightmaps::<STREAM>(
             scene,
             self.gizmo,
             &self.owner.primitives,

@@ -193,7 +193,7 @@ pub(in crate::canvas_wgpu::scene) fn build_scene_with_assets(
     materials: &CompiledMaterialLibrary,
     storage_parameters: bool,
 ) -> Result<SceneMesh, crate::canvas_wgpu::CanvasRenderError> {
-    super::builder::build_scene_with_lightmaps(
+    super::builder::build_scene_with_lightmaps::<false>(
         scene,
         gizmo_mode,
         primitives,

@@ -2,7 +2,7 @@
 use super::super::SceneMesh;
 use super::packing::GeometryPacker;
 use super::{GeometryDrawAddress, GeometryPageExtent, ScenePhysicalBin};
-use crate::canvas_wgpu::{scene::visibility::lod::LodBinInput, CanvasRenderError};
+use crate::canvas_wgpu::{CanvasRenderError, scene::visibility::lod::LodBinInput};
 use std::collections::HashMap;
 use std::ops::Range;
 
@@ -14,7 +14,7 @@ pub(in crate::canvas_wgpu::scene) fn pack_with_limit(
     page_bytes: u64,
     prepare_limit_bytes: u64,
 ) -> Result<(), CanvasRenderError> {
-    pack_with_limit_cancellable(mesh, page_bytes, prepare_limit_bytes, None)
+    pack_with_limit_cancellable(mesh, page_bytes, prepare_limit_bytes, None, false)
 }
 
 /// 原两遍页计划共用取消标志，地址/费用及页绕序完全相同。
@@ -23,13 +23,22 @@ pub(in crate::canvas_wgpu::scene) fn pack_with_limit_cancellable(
     page_bytes: u64,
     prepare_limit_bytes: u64,
     cancel: Option<&std::sync::atomic::AtomicBool>,
+    stream_pages: bool,
 ) -> Result<(), CanvasRenderError> {
     crate::canvas_wgpu::scene::cpu_preparation::checkpoint(cancel)?;
     let started = web_time::Instant::now();
     let shared =
         super::terrain_pages::TerrainPages::build(mesh, page_bytes, prepare_limit_bytes, cancel)?;
     let generic_limit = prepare_limit_bytes - shared.bytes;
-    let plan = super::plan::build(mesh, page_bytes, generic_limit, &shared, cancel)?;
+    let stream_pages = stream_pages && mesh.skinning.actors.is_empty();
+    let plan = super::plan::build(
+        mesh,
+        page_bytes,
+        generic_limit,
+        &shared,
+        cancel,
+        stream_pages,
+    )?;
     let page_offset = as_u32(plan.len())?;
     as_u32(
         plan.len()
@@ -50,6 +59,7 @@ pub(in crate::canvas_wgpu::scene) fn pack_with_limit_cancellable(
         plan.capacity() as u64 * std::mem::size_of::<[usize; 2]>() as u64,
     )?
     .with_cancel(cancel);
+    packer.stream_pages = stream_pages;
     let mut cache = HashMap::<GeometryKey, (bool, Vec<GeometryDrawAddress>)>::new();
     let mut base_bins = Vec::new();
     let mut base_fragments = Vec::with_capacity(mesh.batches.len());

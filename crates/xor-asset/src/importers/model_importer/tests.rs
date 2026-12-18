@@ -47,6 +47,8 @@ mod fixture;
 mod geometry_contract;
 #[path = "tests/mask_probability.rs"]
 mod mask_probability;
+#[path = "tests/memory_glb.rs"]
+mod memory_glb;
 #[path = "tests/untextured_tangents.rs"]
 mod untextured_tangents;
 
@@ -126,10 +128,10 @@ mod specular;
 #[path = "tests/specular_fixture.rs"]
 mod specular_fixture;
 
-#[path = "tests/surface_codec.rs"]
-mod surface_codec;
 #[path = "tests/emissive.rs"]
 mod emissive;
+#[path = "tests/surface_codec.rs"]
+mod surface_codec;
 #[path = "tests/surface_fixture.rs"]
 mod surface_fixture;
 #[path = "tests/surface_source.rs"]

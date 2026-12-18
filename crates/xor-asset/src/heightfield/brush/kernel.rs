@@ -1,5 +1,5 @@
 //! 局部圆核及平滑邻域；同一 stamp 只读修改前的局部 halo，避免遍历顺序偏差。
-use super::{invalid, HeightfieldBrushMode, HeightfieldBrushRecipe, HeightfieldPayload};
+use super::{HeightfieldBrushMode, HeightfieldBrushRecipe, HeightfieldPayload, invalid};
 use xor_base::XorResult;
 
 pub(super) fn rectangle(
@@ -35,6 +35,8 @@ pub(super) fn stamp(
     recipe: &HeightfieldBrushRecipe,
 ) -> XorResult<()> {
     let width = source.width();
+    // 存储高程乘 Y 倍率才是局部 m。转换一次，避免每个采样点重复求商。
+    let target = recipe.target_m.map(|h| f64::from(h) / f64::from(size[1]));
     let halo = [
         rect[0].saturating_sub(1),
         rect[1].saturating_sub(1),
@@ -75,6 +77,12 @@ pub(super) fn stamp(
                 }
                 HeightfieldBrushMode::Lower => {
                     old - weight * f64::from(recipe.strength) / f64::from(size[1])
+                }
+                HeightfieldBrushMode::Level => {
+                    let goal = target.ok_or_else(|| invalid("定标高缺少目标"))?;
+                    let amount = weight * f64::from(recipe.strength);
+                    // 盖章中心必须能一次精确落到零及负标高，避免大数相减。
+                    old * (1. - amount) + goal * amount
                 }
                 HeightfieldBrushMode::Smooth => {
                     let mut sum = 0.;

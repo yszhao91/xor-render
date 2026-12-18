@@ -4,7 +4,7 @@ use crate::canvas_wgpu::CanvasRenderError;
 use geometry_family::{GeometryFamilies, GeometryFamily};
 use lod_sources::GroupLodSources;
 
-pub(in crate::canvas_wgpu::scene) fn build_scene_with_lightmaps(
+pub(in crate::canvas_wgpu::scene) fn build_scene_with_lightmaps<const STREAM: bool>(
     scene: &CanvasSceneSnapshot,
     gizmo_mode: CanvasGizmoMode,
     primitives: &PrimitiveMeshes,
@@ -287,6 +287,6 @@ pub(in crate::canvas_wgpu::scene) fn build_scene_with_lightmaps(
         storage_parameters,
         &assets,
     )?;
-    super::finalize::finish(&mut output, scene, assets)?;
+    super::finalize::finish(&mut output, scene, assets, STREAM)?;
     Ok(output)
 }

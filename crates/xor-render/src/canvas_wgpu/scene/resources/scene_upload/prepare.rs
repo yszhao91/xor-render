@@ -7,7 +7,7 @@ use crate::canvas_wgpu::scene::{
     bounds::SceneBounds,
     instance_buffers::InstanceBuffers,
     instances,
-    mesh::{build_scene_with_lightmaps, IndirectBatchRuns, SceneMeshAssetView},
+    mesh::{IndirectBatchRuns, SceneMeshAssetView, build_scene_with_lightmaps},
 };
 use crate::production::CompiledMaterialLibrary;
 
@@ -50,7 +50,7 @@ impl SceneRenderer {
                 (mesh, Some(receipt), Some(prepared.geometry_lease))
             } else {
                 (
-                    build_scene_with_lightmaps(
+                    build_scene_with_lightmaps::<false>(
                         scene,
                         gizmo_mode,
                         &self.primitives,
@@ -81,8 +81,7 @@ impl SceneRenderer {
             })
         {
             return Err(CanvasRenderError::InvalidSceneMaterial {
-                reason:
-                    "面积AlphaHash首批要求Storage及至少14个跨阶段变量，保留HardCutoff或更换设备",
+                reason: "面积AlphaHash首批要求Storage及至少14个跨阶段变量，保留HardCutoff或更换设备",
             });
         }
         super::super::super::materials::named::prepare_mesh(
