@@ -82,7 +82,12 @@ pub(super) fn function(slot: u32, arm_layer: Option<u8>, stochastic: bool) -> St
                 code.push_str(&format!("let coordinate=origin+clamp(vec2<f32>(border)+fract({coord}*inverse)*span,margin,vec2<f32>(0.5)-margin);let sample=textureSampleLevel({texture},{sampler},coordinate,lod)SWIZZLE;\n"));
             }
             if slot == 1 {
-                code.push_str(&format!("let n=normalize(sample*2.0-vec3<f32>(1.0));projected+=ag_terrain_whiteout(n,g,{t},{b},{axis})*axes.{weight};"));
+                let normal = if stochastic {
+                    format!("ag_terrain_meso({texture},{sampler},{coord}*inverse,origin,border,dimensions,span,max(length(gx*dimensions),length(gy*dimensions)),maximum,sample)")
+                } else {
+                    "sample".into()
+                };
+                code.push_str(&format!("let n=normalize({normal}*2.0-vec3<f32>(1.0));projected+=ag_terrain_whiteout(n,g,{t},{b},{axis})*axes.{weight};"));
             } else {
                 code.push_str(&format!("projected+=sample*axes.{weight};"));
             }

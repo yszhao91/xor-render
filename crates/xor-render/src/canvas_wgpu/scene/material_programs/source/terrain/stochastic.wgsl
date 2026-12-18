@@ -155,3 +155,15 @@ fn ag_terrain_filtered(tex: texture_2d<f32>, smp: sampler, uv: vec2<f32>,
     }
     return total/f32(count);
 }
+
+// 原尺度切线细节被像素足迹滤掉后，取同一层八倍周期的中尺度起伏。
+// 次级足迹按最长轴保守选层，继续使用同一图集边界和随机旋转的逆变换。
+fn ag_terrain_meso(tex:texture_2d<f32>,smp:sampler,uv:vec2<f32>,origin:vec2<f32>,
+    border:f32,dimensions:vec2<f32>,span:f32,major:f32,maximum:f32,fine:vec3<f32>)->vec3<f32> {
+    let blend=0.42*smoothstep(6.0,42.0,major)*(1.0-smoothstep(0.45,2.0,major/(dimensions.x*span)));
+    if blend<=0.0 {return fine;}
+    let lod=ag_terrain_phase_lod(major*0.125,dimensions.x*span,maximum);
+    let margin=vec2<f32>(0.5*exp2(min(lod+1.0,maximum)))/dimensions;
+    let meso=ag_terrain_stochastic(tex,smp,uv*0.125,origin,border,margin,lod,true).xyz;
+    return mix(fine,meso,blend);
+}

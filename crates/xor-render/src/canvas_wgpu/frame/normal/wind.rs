@@ -16,4 +16,5 @@ pub(super) fn plan(
     frame
         .renderer
         .plan_scene_wind(device, uploads, scene, views, frame.simulation_time_seconds)
+        .map(|plan| plan.follow_weather(&frame.snapshot.environment))
 }

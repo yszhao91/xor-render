@@ -16,24 +16,24 @@ fn weather_formation_rb(uvw:vec3<f32>)->vec2<f32>{
     let b=mix(mix(weather_voxel(c+z),weather_voxel(c+z+x),f.x),mix(weather_voxel(c+z+y),weather_voxel(c+z+y+x),f.x),f.y);
     return mix(a,b,f.z);
 }
-// R决定团块，B改变局部云底，细部再读倍频R。米制云层包络、覆盖率与消光仍由Xor天气作者控制。
+// R控制主体，B分别控制低垂云底和细节侵蚀。独立体采样只依赖Scene和图册，风场扰动由调用方传入。
 fn authored_cloud_density(horizontal:vec2<f32>,height:f32)->f32 {
     var density=0.0;
     if height>0.0 && height<1.0 {
-        let uvw=vec3<f32>(horizontal.x,horizontal.y,height)*vec3<f32>(0.125,0.125,0.20);
+        // 水平每体素600 m，垂向约3个主体与6个细节体素，避免薄云在高度方向被切成碎片。
+        let uvw=vec3<f32>(horizontal*0.125,height*0.09375);
         let shape=weather_formation_rb(uvw);
-        // 图册主尺度每体素约 600 m。以 150/37.5 m 两档结构扰动边缘，光线和投影共用米制风场。
-        let pos=vec3<f32>(horizontal.x, height*scene.cloud_layer.y/2400.0, horizontal.y);
-        let large=cloud_noise(pos*16.0+vec3<f32>(21.0,37.0,11.0))-0.5;
-        let fine=cloud_noise(pos*64.0+large*0.8)-0.5;
-        let turbulence=0.26*large+0.12*fine;
-        let cloud_floor=clamp(0.18*(1.0-shape.y)-turbulence*0.46,0.0,0.3);
-        let envelope=smoothstep(cloud_floor,cloud_floor+0.18,height)*(1.0-smoothstep(0.60,1.0,height));
+        let cloud_floor=0.27*(1.0-smoothstep(0.25,0.75,shape.y));
+        let crown=0.54+0.44*smoothstep(0.20,0.70,shape.x);
+        let envelope=smoothstep(cloud_floor,cloud_floor+0.16,height)*(1.0-smoothstep(crown-0.28,crown,height));
         if envelope>0.0 {
-            let detail=weather_formation_rb(uvw*2.0).x-0.55;
-            let shape_value=shape.x+0.6*detail+turbulence;
-            let threshold=mix(0.92,0.14,scene.cloud_layer.z);
-            density=smoothstep(threshold,threshold+0.18,shape_value)*envelope*scene.cloud_layer.w*clamp(0.85+turbulence,0.5,1.0);
+            let detail=weather_formation_rb(uvw*vec3<f32>(4.0,4.0,2.0))-vec2<f32>(0.5);
+            let body=shape.x+0.62*detail.x+0.34*detail.y*(1.0-envelope);
+            // 薄云必须留下透光间隙，只有接近全覆盖时才降低侵蚀门槛。
+            let edge=mix(0.98,0.28,scene.cloud_layer.z);
+            let fill=smoothstep(edge-0.055,edge+0.115,body);
+            // 饱和覆盖时仍保留局部密度差，避免阴天云底成为一张均匀的平面。
+            density=fill*envelope*scene.cloud_layer.w*mix(0.56,1.0,smoothstep(0.12,0.72,body));
         }
     }
     return density;

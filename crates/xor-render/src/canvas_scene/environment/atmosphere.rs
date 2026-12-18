@@ -4,6 +4,8 @@
 pub struct CanvasAtmosphere {
     /// 天文暮光结束后的显示曝光补偿，单位 EV；不改变场景线性光照或 HDR 导出值。
     pub night_exposure_ev: f32,
+    /// 太阳在地平线以上时相对项目曝光的补偿，单位 EV，默认 0 保留原有作者画面。
+    pub daylight_exposure_ev: f32,
     pub sun_direction_world: [f32; 3],
     /// 可见月面受光比例（0新月，1满月）。
     pub moon_illuminated_fraction: f32,
@@ -34,6 +36,7 @@ impl Default for CanvasAtmosphere {
     fn default() -> Self {
         Self {
             night_exposure_ev: 0.,
+            daylight_exposure_ev: 0.,
             sun_direction_world: [0., 1., 0.],
             moon_direction_world: [0., -1., 0.],
             moon_illuminated_fraction: 1.,
@@ -71,6 +74,9 @@ impl CanvasAtmosphere {
         }) as f32
     }
     pub fn validate(&self) -> Result<(), &'static str> {
+        if !(-12.0..=12.0).contains(&self.daylight_exposure_ev) {
+            return Err("天空日间曝光补偿必须位于 -12 至 12 EV");
+        }
         if !(0.0..=12.0).contains(&self.night_exposure_ev) {
             return Err("夜间显示曝光补偿必须为0至12 EV");
         }

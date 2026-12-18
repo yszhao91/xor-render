@@ -10,6 +10,7 @@ pub(in crate::canvas_wgpu::scene) struct SceneMesh {
     pub(in crate::canvas_wgpu::scene) wind_recipes: Vec<super::super::wind::recipe::WindRecipe>,
     /// 借本帧候选同phase Arc；只供原透明中心/距裁，非第二时间权威。
     pub(in crate::canvas_wgpu::scene) wind_phases: std::sync::Arc<[([u32; 7], f32)]>,
+    pub(in crate::canvas_wgpu::scene) weather_wind: bool,
     pub(in crate::canvas_wgpu::scene) terrain: super::super::terrain::catalog::TerrainCatalog,
     pub(in crate::canvas_wgpu::scene) hlod:
         std::sync::Arc<super::super::hlod::membership::HlodMembership>,

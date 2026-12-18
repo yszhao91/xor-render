@@ -31,9 +31,31 @@ pub(in crate::canvas_wgpu::scene) struct WindCandidate {
 pub(in crate::canvas_wgpu::scene) struct WindSnapshot {
     pub epoch: u64,
     pub raw_epoch: u64,
+    pub weather_direction: Option<[f32; 2]>,
     pub entries: Arc<[([u32; 7], f32)]>,
 }
 impl WindFramePlan {
+    /// 只处理已主动启用风动的配方。共用大气本帧已经求好的世界风速和原宿主相位。
+    pub(in crate::canvas_wgpu) fn follow_weather(
+        mut self,
+        environment: &crate::canvas_scene::CanvasSceneEnvironment,
+    ) -> Self {
+        if environment.weather.is_none() || self.rows.is_empty() {
+            return self;
+        }
+        let velocity = environment
+            .atmosphere
+            .as_ref()
+            .filter(|_| environment.mode != crate::canvas_scene::EnvironmentMode::Disabled)
+            .map_or([0.; 2], |sky| sky.wind_xz_mps);
+        for (i, row) in self.rows.iter_mut().enumerate() {
+            row.follow_weather(velocity);
+            let first = i * self.stride as usize;
+            self.bytes[first..first + 64].copy_from_slice(bytemuck::bytes_of(row));
+        }
+        self
+    }
+
     pub(in crate::canvas_wgpu::scene) fn new(
         device: &wgpu::Device,
         uploads: &FrameUploads<'_>,
@@ -133,6 +155,9 @@ impl WindFramePlan {
             snapshot: WindSnapshot {
                 epoch,
                 raw_epoch,
+                weather_direction: self.rows.first().and_then(|row| {
+                    (row.state[2] == 1).then_some([row.reserved[0], row.reserved[1]])
+                }),
                 entries,
             },
             rows: self.rows,
@@ -156,6 +181,10 @@ impl WindCandidate {
                 .filter(|(key, _)| *key == self.snapshot.entries[i].0);
             row.bend[3] = prev.map_or(0., |(_, s)| *s);
             row.state[1] = u32::from(prev.is_some());
+            if let Some(direction) = previous.and_then(|p| p.weather_direction) {
+                row.reserved[2..].copy_from_slice(&direction);
+                row.state[3] = 1;
+            }
             let first = i * self.bank.stride as usize;
             self.bytes[first..first + 64].copy_from_slice(bytemuck::bytes_of(row));
         }

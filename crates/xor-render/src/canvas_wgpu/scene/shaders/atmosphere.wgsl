@@ -10,20 +10,29 @@ fn sky_daylight()->f32 {return smoothstep(-0.11,0.09,scene.sky_sun.y);}
 fn sky_cloud_ambient()->vec3<f32> {
     return mix(vec3<f32>(0.0015,0.0025,0.005),vec3<f32>(0.21,0.25,0.33),sky_daylight());
 }
+// 半球均值的地面反射率估计。积雪提高反照率，积尘偏暖，裸地湿润后变暗。
+fn sky_ground_albedo()->vec3<f32> {
+    let soil=mix(vec3<f32>(0.16,0.13,0.10),vec3<f32>(0.30,0.19,0.095),scene.weather_light.z);
+    return mix(soil*(1.0-0.42*scene.weather_surface.z),vec3<f32>(0.70,0.76,0.82),scene.weather_surface.w);
+}
+fn sky_rain_tint()->vec3<f32> {
+    return mix(vec3<f32>(1.0),vec3<f32>(0.35,0.42,0.53),scene.weather_surface.x);
+}
 fn sky_cloud_radiance()->vec3<f32> {
-    return sky_cloud_ambient()+scene.weather_light.w*scene.celestial.yzw;
+    return (sky_cloud_ambient()+0.55*scene.weather_light.w*scene.celestial.yzw)*sky_rain_tint();
 }
 fn sky_upper_radiance(up:f32)->vec3<f32> {
     let day=sky_daylight();
     let clear=mix(vec3<f32>(0.56,0.64,0.77),vec3<f32>(0.14,0.29,0.49),sqrt(clamp(up,0.0,1.0)));
     let clear_sky=mix(vec3<f32>(0.0012,0.0025,0.0065),clear*mix(vec3<f32>(1.0),scene.celestial.yzw,0.35),day);
-    let opacity=1.0-exp(-0.003*scene.cloud_layer.y*scene.cloud_layer.w);
+    // 与宿主云漫射使用相同的平均填充率0.55。掠射光程有上限，避免地平线数值发散。
+    let opacity=1.0-exp(-CLOUD_EXTINCTION_PER_M*scene.cloud_layer.y*scene.cloud_layer.w*0.55/max(up,0.12));
     return mix(clear_sky,sky_cloud_radiance(),scene.cloud_layer.z*opacity);
 }
 fn sky_ambient(normal:vec3<f32>)->vec3<f32> {
     // 漫射半球中∫cos²/∫cos=2/3，地平面以下用低反照率的地面回弹。
     let upper=sky_upper_radiance(2.0/3.0);
-    let lower=upper*vec3<f32>(0.16,0.13,0.10);
+    let lower=upper*sky_ground_albedo();
     return mix(lower,upper,clamp(normal.y*0.5+0.5,0.0,1.0));
 }
 // 星点按球面方向量化；日光及云体前向积分自然遮蔽。近地观察不要求星表资源。
@@ -50,8 +59,13 @@ fn sky_celestial(d:vec3<f32>)->vec3<f32> {
     let dust_scattering=max(medium-air,vec3<f32>(0.0))*vec3<f32>(0.95,0.75,0.50)*(0.7*mie+0.024);
     let scattered=(vec3<f32>(0.0464,0.108,0.2648)*rayleigh+vec3<f32>(0.0252*mie)+dust_scattering)
         /medium*attenuation*scene.celestial.yzw*12.0;
+    // 清空的单散射模型缺少多次散射的漫射底光，使用同一半球均值近似回填；
+    // 光学厚度已经包含沙尘，勿在高消光下重复加蓝色天空。
+    // 云隙必须露出晴空。云层已由视线积分，不在背景漫射中重复覆盖。
+    let clear=mix(vec3<f32>(0.55,0.69,0.85),vec3<f32>(0.08,0.24,0.54),sqrt(clamp(d.y,0.0,1.0)));
+    let diffuse=clear*(1.0-smoothstep(0.0,0.75,scene.weather_light.y));
     let disk=(1.0-smoothstep(0.0042,0.0051,length(d-sun)))*26.0;
-    var radiance=vec3<f32>(0.0012,0.0025,0.0065)+day*(scattered+disk*scene.celestial.yzw);
+    var radiance=vec3<f32>(0.0012,0.0025,0.0065)+day*(scattered+0.36*diffuse+disk*scene.celestial.yzw);
     if d.y>0.0 {
         let moon=scene.sky_moon.xyz;
         let delta=d-moon; let radius=0.00452;
@@ -82,57 +96,65 @@ fn cloud_phase_hg(mu:f32,g:f32)->f32 {
     let den=1.0+g*g-2.0*g*mu;
     return (1.0-g*g)/(12.5663706*den*sqrt(den));
 }
-// 当前入射点和云顶(密度零)已经确定，Simpson只需沿太阳方向额外查询一次同一个源体。
-// 50 km截断仍位于云层内时需要真实末端值；不把截断边界误认为云顶。
+// 左端Gauss-Radau积分复用当前点。4至11步时只增加一次体查询，高质量档再补一次。
+// 两组节点和权重定义在[0,1]，50 km截断时也不假设最远点就是云顶。
 fn cloud_view_sample(point:vec3<f32>,sun_up:bool)->vec2<f32> {
     let sun=scene.sky_sun.xyz;
     let to_top=(scene.cloud_layer.x+scene.cloud_layer.y-point.y)/max(sun.y,1e-6);
     let length_m=clamp(to_top,0.0,50000.0);
-    let taps=select(2u,3u,to_top>length_m);
+    let high=scene.sky_moon.w>=12.0;
+    let taps=select(2u,3u,high);
+    let nodes=select(vec3<f32>(0.0,0.66666667,0.0),vec3<f32>(0.0,0.35505103,0.84494897),high);
+    let weights=select(vec3<f32>(0.25,0.75,0.0),vec3<f32>(0.11111111,0.51248583,0.37640306),high);
     var local=0.0;var sum=0.0;
-    // 一份密度取样体供主视线、太阳中点与截断末端复用，避免FXC内联多份三线性采样。
+    // 主视线与光线保持一个取样调用点，避免FXC内联多份三线性采样。
     for(var tap=0u;tap<taps;tap+=1u) {
-        let sampled=weather_cloud_density(point+sun*(0.5*f32(tap)*length_m));
+        let sampled=weather_cloud_density(point+sun*(nodes[tap]*length_m));
         if tap==0u {
             local=sampled;
             if local<=0.0 || !sun_up {break;}
         }
-        sum+=select(1.0,4.0,tap==1u)*sampled;
+        sum+=weights[tap]*sampled;
     }
-    return vec2<f32>(local,length_m*(0.003/6.0)*sum);
+    return vec2<f32>(local,length_m*CLOUD_EXTINCTION_PER_M*sum);
 }
-// 日光按HG相函数进入云体；二次漫散射只用已离开直射束的能量。日夜天空漫射保持独立。
+// 双瓣HG保留小角前向亮边与背光散射。两级多重散射共享光程，逐级趋向各向同性。
 fn sky_cloud_integral(background:vec3<f32>,eye:vec3<f32>,ray:vec3<f32>,start:f32,end:f32)->vec3<f32> {
     let count=u32(scene.sky_moon.w);let step=(end-start)/f32(count);
     let mu=clamp(dot(ray,scene.sky_sun.xyz),-1.0,1.0);
-    let phase=mix(cloud_phase_hg(mu,0.2),cloud_phase_hg(mu,0.5),0.2);
+    let phase=mix(cloud_phase_hg(mu,-0.18),cloud_phase_hg(mu,0.57),0.76);
+    let broad=cloud_phase_hg(mu,0.16);
     let sun_up=scene.sky_solar_illuminance>0.0 && scene.sky_sun.y>0.0;
     let beam=scene.sky_solar_illuminance*scene.celestial.yzw;
     let sky=sky_cloud_ambient();
+    let bounce=sky_ground_albedo()*sky_upper_radiance(2.0/3.0);
+    let extinction=CLOUD_EXTINCTION_PER_M*scene.cloud_layer.w*scene.cloud_layer.y;
+    let tint=sky_rain_tint();
     var scatter=vec3<f32>(0.0);var transmittance=1.0;
     for(var i=0u;i<count;i++){
         let point=eye+ray*(start+(f32(i)+0.5)*step);
         let sample=cloud_view_sample(point,sun_up);
         let density=sample.x;
         if density>0.0 {
-            let opacity=1.0-exp(-density*0.003*step);
-            var source=sky;
+            let opacity=1.0-exp(-density*CLOUD_EXTINCTION_PER_M*step);
+            let height=clamp((point.y-scene.cloud_layer.x)/scene.cloud_layer.y,0.0,1.0);
+            // 双流近似的上下半球路径分开计算。太阳斜程只进入直射与多散射，避免夜晚失去云底层次。
+            let column=1.7320508*extinction*(0.35+0.65*density/max(scene.cloud_layer.w,1e-6));
+            let hemi=exp(-column*vec2<f32>(1.0-height,height));
+            var source=sky*(0.16+0.52*hemi.x)+bounce*(0.32*hemi.y);
             if sun_up {
-                let tau=sample.y;
-                let transmission=exp(-tau);
-                // 两流平均天空程长约1/cos(54.7°)=√3；地面半球沿用已有的低频环境基线。
-                source=sky*(0.5+0.5*exp(-1.7320508*scene.sky_sun.y*tau));
-                source+=beam*(phase*transmission+0.039788736*(1.0-transmission)*sqrt(transmission));
+                let transmission=exp(-sample.y);
+                let half_depth=sqrt(transmission);
+                // 离开直射束的能量按0.50与0.24分配，近似有效光程分别减半与减至四分之一。
+                let multiple=(1.0-transmission)*(0.50*broad*half_depth+0.24*0.07957747*sqrt(half_depth));
+                source+=beam*(phase*transmission+multiple);
             }
-            scatter+=transmittance*opacity*source;
+            scatter+=transmittance*opacity*source*tint;
             transmittance*=1.0-opacity;
             if transmittance<0.008 {break;}
         }
     }
-    // 降雨时低层云光学厚度增加，压低背光云底的亮度，仍把闪电作为独立瞬态辐亮度。
-    let rain=scene.weather_surface.x;
-    let dim=mix(vec3<f32>(1.0),vec3<f32>(0.35,0.42,0.53),rain);
-    return scatter*dim+transmittance*background;
+    return scatter+transmittance*background;
 }
 
 // 风卷起的近地雪尘。前景与天空共用同一段视线，按世界米坐标和积分风位移采样。
@@ -158,7 +180,7 @@ fn blowing_weather(background:vec3<f32>,eye:vec3<f32>,ray:vec3<f32>,distance_m:f
     }
     let depth=range_m*0.25*column*wind*(snow*snow/32.0+dust*dust/24.0);
     let tint=mix(vec3<f32>(0.60,0.68,0.76),vec3<f32>(0.46,0.27,0.115),dust/(snow+dust));
-    let source=tint*(0.012+sky_daylight()*(0.85+0.15*ray.y))+lightning_radiance();
+    let source=tint*(0.008+sky_daylight()*(0.54+0.11*ray.y))+lightning_radiance();
     return mix(background,source,1.0-exp(-depth));
 }
 

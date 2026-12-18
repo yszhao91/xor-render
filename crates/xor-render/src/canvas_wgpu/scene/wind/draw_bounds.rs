@@ -24,6 +24,14 @@ pub(in crate::canvas_wgpu::scene) fn current(
         u * u * (3. - 2. * u)
     };
     let weights = [w(center[1] - extent[1]), w(center[1] + extent[1])];
+    if mesh.weather_wind {
+        // 每个实例的局部偏航不同，排序距离门使用本帧最大水平位移支持盒。
+        let pad = f64::from(p.amplitude)
+            * phase.abs()
+            * weights[1]
+            * (1. + 32. * f64::from(f32::EPSILON));
+        return (center, [extent[0] + pad, extent[1], extent[2] + pad]);
+    }
     let mut lower = [0.; 3];
     let mut upper = [0.; 3];
     for i in 0..3 {

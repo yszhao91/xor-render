@@ -1,13 +1,13 @@
 //! 正常/恢复借同未来mesh；默认无配方没有资源/程序/纹理。
 use super::ownership::WindFramePlan;
 use crate::canvas_wgpu::{
-    CanvasRenderError,
     scene::{
-        SceneMesh, SceneRenderer,
         resources::{SceneResourcePlan, SceneUpdatePlan},
+        SceneMesh, SceneRenderer,
     },
     uploads::FrameUploads,
     views::FrameViewsPlan,
+    CanvasRenderError,
 };
 
 impl SceneRenderer {
@@ -68,6 +68,11 @@ impl SceneRenderer {
             .pending
             .as_ref()
             .map_or_else(|| std::sync::Arc::from([]), |c| c.snapshot.entries.clone());
+        self.mesh.weather_wind = self
+            .wind
+            .pending
+            .as_ref()
+            .is_some_and(|c| c.snapshot.weather_direction.is_some());
         self.wind.bank = self.wind.pending.as_ref().map(|c| c.bank.clone());
         self.wind.bindings.clear();
     }

@@ -42,13 +42,16 @@ pub(super) async fn encode(
     let mut recovery = frame
         .renderer
         .plan_scene_recovery(target.device, inputs, target_plan)?;
-    let wind_plan = frame.renderer.plan_recovery_wind(
-        target.device,
-        uploads,
-        recovery.temporal_scene(),
-        views,
-        frame.simulation_time_seconds,
-    )?;
+    let wind_plan = frame
+        .renderer
+        .plan_recovery_wind(
+            target.device,
+            uploads,
+            recovery.temporal_scene(),
+            views,
+            frame.simulation_time_seconds,
+        )?
+        .follow_weather(&frame.snapshot.environment);
     let hlod_plan = recovery.plan_hlod(frame.renderer, target.device, inputs)?;
     let skin_plan =
         frame

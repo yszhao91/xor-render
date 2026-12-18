@@ -29,7 +29,7 @@ fn effective_bloom_intensity(config: ProductionRendererConfig) -> f32 {
 }
 
 /// 艺术曝光曲线以日落至天文暮光（太阳高度0至-18度）平滑过渡，接受时间回放。
-fn night_compensation(environment: &crate::canvas_scene::CanvasSceneEnvironment) -> f32 {
+fn sky_compensation(environment: &crate::canvas_scene::CanvasSceneEnvironment) -> f32 {
     if environment.mode == crate::canvas_scene::EnvironmentMode::Disabled {
         return 0.;
     }
@@ -37,7 +37,8 @@ fn night_compensation(environment: &crate::canvas_scene::CanvasSceneEnvironment)
         return 0.;
     };
     let t = (-sky.sun_direction_world[1] / 18_f32.to_radians().sin()).clamp(0., 1.);
-    sky.night_exposure_ev * t * t * (3. - 2. * t)
+    let blend = t * t * (3. - 2. * t);
+    sky.daylight_exposure_ev * (1. - blend) + sky.night_exposure_ev * blend
 }
 impl PostParams {
     fn new(config: ProductionRendererConfig, width: u32, height: u32) -> Self {
@@ -89,14 +90,14 @@ impl PostProcessor {
             return;
         }
         uploads.retain_resource(self.uniform_lease.clone());
-        let night_ev = night_compensation(environment);
+        let sky_ev = sky_compensation(environment);
         if !Self::per_view(config, views) {
             if views
                 .views()
                 .iter()
                 .all(|v| v.profile != crate::canvas::RenderCanvasProfile::Cad)
             {
-                params.exposure_bloom[0] = (config.exposure_ev + night_ev).clamp(-12., 12.);
+                params.exposure_bloom[0] = (config.exposure_ev + sky_ev).clamp(-12., 12.);
             }
             uploads.write(
                 encoder,
@@ -112,7 +113,7 @@ impl PostProcessor {
             params.exposure_bloom[0] = if view.profile != crate::canvas::RenderCanvasProfile::Cad
                 && config.debug_view == crate::production::DebugViewMode::Lit
             {
-                (config.exposure_ev + night_ev).clamp(-12., 12.)
+                (config.exposure_ev + sky_ev).clamp(-12., 12.)
             } else {
                 config.exposure_ev
             };
@@ -169,6 +170,26 @@ impl PostProcessor {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn daylight_and_night_are_independent_and_disabled_has_no_compensation() {
+        use crate::canvas_scene::{CanvasAtmosphere, CanvasSceneEnvironment, EnvironmentMode};
+        let mut env = CanvasSceneEnvironment {
+            mode: EnvironmentMode::Preview,
+            atmosphere: Some(CanvasAtmosphere {
+                daylight_exposure_ev: 1.65,
+                night_exposure_ev: 6.0,
+                sun_direction_world: [0., 1., 0.],
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        assert_eq!(super::sky_compensation(&env), 1.65);
+        env.atmosphere.as_mut().unwrap().sun_direction_world = [0., -1., 0.];
+        assert_eq!(super::sky_compensation(&env), 6.0);
+        env.mode = EnvironmentMode::Disabled;
+        assert_eq!(super::sky_compensation(&env), 0.);
+    }
+
     use super::*;
     use crate::canvas::PhysicalCanvasRect;
     #[test]

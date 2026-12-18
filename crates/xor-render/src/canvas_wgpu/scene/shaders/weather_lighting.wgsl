@@ -4,8 +4,20 @@
 var<private> glass_diffuse_transmission:f32;
 fn weather_reflected_radiance(reflected:vec3<f32>,roughness:f32)->vec3<f32> {
     let width=max(0.025,roughness*roughness);
-    let sky=sky_upper_radiance(mix(max(reflected.y,0.0),2.0/3.0,roughness*roughness));
-    return mix(sky*vec3<f32>(0.16,0.13,0.10),sky,smoothstep(-width,width,reflected.y));
+    var sky=sky_upper_radiance(mix(max(reflected.y,0.0),2.0/3.0,roughness*roughness));
+    // 仅近镜面湿表面沿反射向量查询云层，粗糙面沿用半球均值。地平线附近连续淡出。
+    let polished=(1.0-smoothstep(0.08,0.19,roughness))*smoothstep(0.01,0.12,reflected.y);
+    if polished>0.0 && scene.weather_surface.z>0.0 {
+        let ray=normalize(reflected);
+        let h=scene.cloud_layer.x+0.42*scene.cloud_layer.y-scene.camera_position.y;
+        let point=scene.camera_position.xyz+ray*clamp(h/ray.y,0.0,50000.0);
+        let cloud=weather_cloud_density(point);
+        let radiance=mix(sky_celestial(ray),sky_cloud_radiance(),1.0-exp(-3.0*cloud));
+        sky=mix(sky,radiance,polished*scene.weather_surface.z);
+    }
+    // 下半球反照取地面收到的半球均值，与云底回弹和漫反射使用同一环境。
+    let ground=sky_upper_radiance(2.0/3.0)*sky_ground_albedo();
+    return mix(ground,sky,smoothstep(-width,width,reflected.y));
 }
 fn weather_indirect_lighting(base:vec3<f32>,normal:vec3<f32>,view:vec3<f32>,metallic:f32,
     roughness:f32,occlusion:f32,optics:SpecularSurface)->vec3<f32> {

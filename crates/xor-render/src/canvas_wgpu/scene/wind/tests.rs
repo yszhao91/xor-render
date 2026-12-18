@@ -4,6 +4,33 @@ use crate::{
     canvas_scene::CanvasWindParameters, canvas_wgpu::scene::pipeline, production::SpecularAaMode,
 };
 use wgpu::naga;
+
+#[test]
+fn weather_velocity_controls_displacement_without_changing_authors() {
+    let recipe = recipe::WindRecipe::new(CanvasWindParameters {
+        enabled: true,
+        amplitude: 0.30,
+        bend_height: 5.,
+        ..Default::default()
+    })
+    .unwrap();
+    let base = recipe.uniform(1., None);
+    for (velocity, phase) in [([0., 0.], 0.), ([6., -8.], 0.5), ([30., -40.], 1.)] {
+        let mut row = base;
+        row.follow_weather(velocity);
+        assert_eq!(row.bend[2], phase);
+        assert_eq!(row.state[2], 1);
+        if phase > 0. {
+            assert_eq!(row.reserved[..2], [0.6, -0.8]);
+        }
+    }
+    let mut trough = recipe.uniform(-1., None);
+    trough.follow_weather([20., 0.]);
+    assert!((trough.bend[2] - 0.24).abs() < 1e-6);
+    assert_eq!(base.state[2], 0);
+    assert_eq!(base.bend[2], 1.);
+}
+
 #[test]
 fn e96_wind_abi_shader_phase_and_jacobian_are_one_finite_domain() {
     assert_eq!(std::mem::size_of::<abi::WindUniform>(), 64);
@@ -71,9 +98,9 @@ fn e96_wind_abi_shader_phase_and_jacobian_are_one_finite_domain() {
                     SpecularAaMode::Disabled,
                 ));
                 validate(&main);
-                assert!(
-                    main.contains("wind_current_frame(input.position,input.normal,input.tangent)")
-                );
+                assert!(main.contains(
+                    "wind_current_frame(input.position,input.normal,input.tangent,model)"
+                ));
                 let surface =
                     shader::compose(super::super::surface_outputs::test_author_surface_source(
                         storage,
@@ -89,7 +116,7 @@ fn e96_wind_abi_shader_phase_and_jacobian_are_one_finite_domain() {
                         SpecularAaMode::Disabled,
                     ));
                 validate(&surface);
-                assert!(surface.contains("wind_previous_position(input.position)"));
+                assert!(surface.contains("wind_previous_position(input.position,previous.model)"));
                 let local = shader::compose(super::super::local_shadows::shader::source(
                     storage,
                     SpecularAaMode::Disabled,

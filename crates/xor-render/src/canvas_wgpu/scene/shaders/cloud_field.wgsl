@@ -13,21 +13,40 @@ fn cloud_noise(p:vec3<f32>)->f32 {
     let x11=mix(weather_hash(k+vec3<i32>(0,1,1)),weather_hash(k+vec3<i32>(1,1,1)),u.x);
     return mix(mix(x00,x10,u.y),mix(x01,x11,u.y),u.z);
 }
+// 米制体消光系数，背景积分、云内自遮蔽和落在地物上的云影共用。
+const CLOUD_EXTINCTION_PER_M:f32=0.003;
 // 低限设备及无来源的程序天气保持同一原密度函数。正式源装配只替换该采样入口。
 fn authored_cloud_density(horizontal:vec2<f32>,height:f32)->f32 {return -1.0;}
 // 体密度为无量纲，云层基高/厚度/消光长度均用米。云影与背景共用同一密度定义。
 fn weather_cloud_density(point:vec3<f32>)->f32 {
     let height=(point.y-scene.cloud_layer.x)/scene.cloud_layer.y;
-    let envelope=smoothstep(0.0,0.2,height)*(1.0-smoothstep(0.60,1.0,height));
+    if height<=0.0 || height>=1.0 {return 0.0;}
     // 在大世界米坐标转换到格坐标前包裹，保证着色器转i32的定义域。
     let cell=(point.xz+scene.cloud_wind.zw)*(1.0/2400.0);
     let horizontal=cell-round(cell*(1.0/256.0))*256.0;
     var density=0.0;
     if (scene.light_counts.w & 16u)!=0u {
-        density=authored_cloud_density(horizontal,height);
+        // 150 m与37.5 m两档扰动跟随同一风相位，整数倍频保证水平回绕。
+        let p=vec3<f32>(horizontal.x,height*scene.cloud_layer.y/2400.0,horizontal.y);
+        let billow=cloud_noise(p*16.0+vec3<f32>(21.0,37.0,11.0))-0.5;
+        let ripple=cloud_noise(p*64.0+billow*0.8)-0.5;
+        let warp=0.20*billow+0.07*ripple;
+        // 收缩端点的垂直偏移，保持云底与云顶处密度严格为零。
+        let h=height+warp*(4.0*height*(1.0-height));
+        density=authored_cloud_density(horizontal+vec2<f32>(billow,ripple)*0.065,h);
+        // 覆盖度只给出区域平均值。480 m 量级的垂直气团形成连贯云隙，避免斜视时各高度噪声相互填满。
+        let column=cloud_noise(vec3<f32>(horizontal*5.0,13.25))+0.33*billow+0.12*ripple;
+        let edge=0.78-0.64*scene.cloud_layer.z;
+        // 云隙只调制次级细节，不能覆盖体纹理给出的云底和主体。
+        // 覆盖度越高，保留的光学厚度下限越高。源密度为零的地方仍然透光。
+        let coverage=scene.cloud_layer.z;
+        density*=mix(coverage*coverage,1.0,smoothstep(edge-0.10,edge+0.13,column));
     } else {
         let p=vec3<f32>(horizontal.x, height*1.25+13.0,horizontal.y);
-        let body=cloud_noise(p)*0.70+cloud_noise(p*2.0+vec3<f32>(17.0,9.0,29.0))*0.30;
+        let detail=cloud_noise(p*2.0+vec3<f32>(17.0,9.0,29.0));
+        let body=cloud_noise(p)*0.70+detail*0.30;
+        let base=0.16*(1.0-detail);
+        let envelope=smoothstep(base,base+0.18,height)*(1.0-smoothstep(0.60,1.0,height));
         let threshold=mix(0.92,0.14,scene.cloud_layer.z);
         density=smoothstep(threshold,threshold+0.18,body)*envelope*scene.cloud_layer.w;
     }
@@ -52,7 +71,7 @@ fn cloud_shadow_visibility(point:vec3<f32>,light:vec3<f32>)->f32 {
                     density+=weather_cloud_density(point+light*mix(bottom,top,t));
                 }
                 density*=step;
-                let transmittance=exp(-density*(top-bottom)*0.003);
+                let transmittance=exp(-density*(top-bottom)*CLOUD_EXTINCTION_PER_M);
                 visibility=mix(1.0,transmittance,scene.sky_sun.w);
             }
         }

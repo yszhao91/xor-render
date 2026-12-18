@@ -12,16 +12,24 @@ fn wind_weight(y:f32)->vec2<f32> {
     if u>0.0 && u<1.0 { derivative=6.0*u*(1.0-u); }
     return vec2<f32>(weight,derivative);
 }
-fn wind_position_at(position:vec3<f32>,phase_sin:f32)->vec3<f32> {
+// 对Y向上的实例，把世界风投影回旋转、缩放后的局部XZ。仅归一方向，振幅仍以模型局部米计。
+fn wind_axis(model:mat4x4<f32>,velocity:vec2<f32>,weather:u32)->vec3<f32> {
+    if weather==0u {return wind.direction_amplitude.xyz;}
+    let x=model[0].xyz;let z=model[2].xyz;
+    let d=vec2<f32>(dot(x.xz,velocity),dot(z.xz,velocity))/max(vec2<f32>(dot(x,x),dot(z,z)),vec2<f32>(1e-20));
+    let inv=inverseSqrt(max(dot(d,d),1e-20));
+    return vec3<f32>(d.x,0.0,d.y)*inv;
+}
+fn wind_position_at(position:vec3<f32>,phase_sin:f32,direction:vec3<f32>)->vec3<f32> {
     if wind.state.x==0u || wind.direction_amplitude.w==0.0 {return position;}
     let displacement=wind.direction_amplitude.w*phase_sin*wind_weight(position.y).x;
-    return position+wind.direction_amplitude.xyz*displacement;
+    return position+direction*displacement;
 }
-fn wind_current_position(position:vec3<f32>)->vec3<f32>{
-    return wind_position_at(position,wind.bend.z);
+fn wind_current_position(position:vec3<f32>,model:mat4x4<f32>)->vec3<f32>{
+    return wind_position_at(position,wind.bend.z,wind_axis(model,wind.reserved.xy,wind.state.z));
 }
-fn wind_previous_position(position:vec3<f32>)->vec3<f32>{
-    return wind_position_at(position,wind.bend.w);
+fn wind_previous_position(position:vec3<f32>,model:mat4x4<f32>)->vec3<f32>{
+    return wind_position_at(position,wind.bend.w,wind_axis(model,wind.reserved.zw,wind.state.w));
 }
 // 归一只去正比例，先缩最大分量；有限大斜率与作者大N/T不制造Inf。
 fn wind_unit(v:vec3<f32>)->vec3<f32>{
@@ -29,13 +37,13 @@ fn wind_unit(v:vec3<f32>)->vec3<f32>{
     if m==0.0{return v;}
     return normalize(v/m);
 }
-fn wind_current_frame(position:vec3<f32>,normal:vec3<f32>,tangent:vec4<f32>)->WindVertex {
-    if wind.state.x==0u || wind.direction_amplitude.w==0.0 { return WindVertex(position,normal,tangent); }
+fn wind_current_frame(position:vec3<f32>,normal:vec3<f32>,tangent:vec4<f32>,model:mat4x4<f32>)->WindVertex {
+    if wind.state.x==0u || wind.direction_amplitude.w==0.0 || wind.bend.z==0.0 { return WindVertex(position,normal,tangent); }
     let weights=wind_weight(position.y);
     let c=wind.direction_amplitude.w*wind.bend.z;
     // 先算c/H：冷门证明该比值可表示，不先生成可能溢出的1/H。
     let gradient=(c/wind.bend.y)*weights.y;
-    let direction=wind.direction_amplitude.xyz;
+    let direction=wind_axis(model,wind.reserved.xy,wind.state.z);
     // J=I+d⊗e_y*g，det1；逆转置作用N，J作用T，原镜像手性保持。
     let n0=wind_unit(normal);let t0=wind_unit(tangent.xyz);
     let n=wind_unit(n0-vec3<f32>(0.0,dot(direction,n0)*gradient,0.0));
