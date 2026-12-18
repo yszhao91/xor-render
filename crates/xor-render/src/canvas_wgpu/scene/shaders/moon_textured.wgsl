@@ -22,11 +22,15 @@ fn moon_radiance(tangent:vec3f,moon:vec3f,face:vec3f,to_sun:vec3f,day:f32)->vec4
     let n=select(face,world*inverseSqrt(max(dot(world,world),1e-8)),dot(world,world)>1e-5);
     return vec4f(albedo.rgb*(0.018*(1.0-day)+max(dot(n,to_sun),0.0)),albedo.a);
 }
+fn moon_gradients(ray:vec3f) {
+    moon_dx=dpdx(ray);
+    moon_dy=dpdy(ray);
+}
+
 @fragment
 fn fs_textured_sky(input:SkyOutput)->@location(0) vec4f {
     let ray=sky_world_direction(input);
-    moon_dx=dpdx(ray);
-    moon_dy=dpdy(ray);
+    moon_gradients(ray);
     if (scene.depth_grid.w&7u)!=0u {return vec4f(0,0,0,1);}
     return preview_sky(input);
 }

@@ -90,7 +90,7 @@ pub(in crate::production::frame_graph) fn extend(
         if let Some(id) = cloud.filter(|_| {
             matches!(
                 kind,
-                K::HdrForward | K::GlassForward | K::HdrCoverageTransparent
+                K::CloudTrace | K::HdrForward | K::GlassForward | K::HdrCoverageTransparent
             )
         }) {
             reads.push((id, AccessMode::Read));

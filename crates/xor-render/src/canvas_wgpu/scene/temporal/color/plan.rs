@@ -7,17 +7,17 @@ use super::{
 };
 use crate::{
     canvas_wgpu::{
-        CanvasRenderError,
         resource_budget::ResourceBudget,
         uploads::{DeferredStagingPlan, FrameUploads},
         views::FrameViewsPlan,
+        CanvasRenderError,
     },
     production::{
         TemporalColorGraphFormat as F, TemporalColorGraphLayout, TemporalColorGraphTexture,
         TemporalGraphBuffer, TemporalGraphBufferUsage,
     },
 };
-use std::sync::{Arc, atomic::AtomicBool};
+use std::sync::{atomic::AtomicBool, Arc};
 
 pub(in crate::canvas_wgpu::scene::temporal) struct TemporalColorPlan {
     layout: ColorLayout,
@@ -54,7 +54,7 @@ impl TemporalColorPlan {
                 format: [F::Rgba16Float, F::R32Float, F::R32Uint, F::R8Unorm][index],
             })
         };
-        let graph = TemporalColorGraphLayout::new(
+        let mut graph = TemporalColorGraphLayout::new(
             mask,
             descriptor(&leases.input),
             descriptor(&leases.candidate),
@@ -68,6 +68,7 @@ impl TemporalColorPlan {
             stage: "纯TAA全活图目录",
             reason: error.to_string(),
         })?;
+        graph.clouds = input.cloud.is_some();
         Ok(Some(Self {
             layout,
             leases,
@@ -134,6 +135,7 @@ impl TemporalColorPlan {
             extent: self.layout.extent,
         };
         let bindings = TemporalColorBindingsSnapshot {
+            clouds: self.graph.clouds,
             inputs,
             output: snapshot.surfaces[0].clone(),
             uniform: OwnedBuffer::new(

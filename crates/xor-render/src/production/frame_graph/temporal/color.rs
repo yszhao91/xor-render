@@ -48,6 +48,7 @@ pub struct TemporalColorGraphSources {
 /// 固定color/depth/id/reactive四Texture和实际256B逐view参数；无TAA用Default。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TemporalColorGraphLayout {
+    pub(crate) clouds: bool,
     active_view_mask: u32,
     input: Option<[TemporalColorGraphTexture; 4]>,
     candidate: Option<[TemporalColorGraphTexture; 4]>,

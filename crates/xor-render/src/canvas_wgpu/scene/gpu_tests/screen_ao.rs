@@ -185,3 +185,63 @@ fn late_sky_preserves_transmission_snapshot_and_opaque_background() {
         assert_eq!(pixels, region(&b, extent, 0, 64), "{samples:?}");
     }
 }
+
+#[test]
+#[ignore = "真实GPU：奇数半宽高、时序候选、同机位全分辨率参照"]
+fn cloud_trace_real_half_view_and_full_precision_reference() {
+    use crate::{
+        canvas_scene::{CanvasAtmosphere, CanvasProjection, EnvironmentMode},
+        production::TemporalAaMode,
+    };
+    let context = super::shared_surface::fixture::context(false);
+    let (mut scene, assets) = super::shared_surface::fixture::scene_assets();
+    let camera = scene.camera.as_mut().unwrap();
+    camera.projection = CanvasProjection::Perspective {
+        vertical_fov_degrees: 52.,
+        near: 0.1,
+        far: 1000.,
+    };
+    camera.target = Some([0., 4., 0.]);
+    scene.environment.mode = EnvironmentMode::Preview;
+    scene.environment.atmosphere = Some(CanvasAtmosphere {
+        cloud_coverage: 0.75,
+        cloud_density: 0.6,
+        ..Default::default()
+    });
+    let extent = [386, 131];
+    let views = fixture::requests(&scene, extent);
+    let mut options = config(SceneMsaaMode::Disabled, ScreenAoMode::Ssao, u64::MAX);
+    options.temporal_aa = TemporalAaMode::TaaSsil;
+    let mut fast = renderer(&context, &scene, &assets, options);
+    let mut reference = renderer(&context, &scene, &assets, options);
+    for _ in 0..2 {
+        let a = tracked_hdr(&mut fast, &context, extent, &views[..1]);
+        let b = tracked_hdr(&mut reference, &context, extent, &views);
+        assert!(fast
+            .scene
+            .graph
+            .passes()
+            .contains(&ProductionPass::CloudTrace));
+        assert!(!reference
+            .scene
+            .graph
+            .passes()
+            .contains(&ProductionPass::CloudTrace));
+        let channel = |c: &[u8]| half::f16::from_bits(u16::from_le_bytes([c[0], c[1]])).to_f64();
+        let mut signal = 0.;
+        let mut error = 0.;
+        for (x, y) in region(&a, extent, 0, 193)
+            .chunks_exact(8)
+            .zip(region(&b, extent, 0, 193).chunks_exact(8))
+        {
+            assert_eq!(channel(&x[6..]), 1.);
+            for i in [0, 2, 4] {
+                let original = channel(&y[i..]);
+                signal += original.abs();
+                error += (channel(&x[i..]) - original).abs();
+            }
+        }
+        eprintln!("cloud_trace HDR relative L1 {}", error / signal);
+        assert!(signal > 0. && error > 0. && error < 0.04 * signal);
+    }
+}

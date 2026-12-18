@@ -1,7 +1,8 @@
 //! 同一网格左右半部测量真实导出粗糙度，雨雪地表状态按片元而非听者位置。
 use super::*;
 use crate::canvas_scene::{
-    CanvasAtmosphere, CanvasShelterShape, CanvasShelterVolume, CanvasWeatherShelter,
+    CanvasAtmosphere, CanvasDiffuseTransfer, CanvasShelterShape, CanvasShelterVolume,
+    CanvasWeatherShelter,
 };
 fn floor_scene() -> (CanvasSceneSnapshot, RenderAssetSnapshot) {
     let (mut s, assets) = base::scene_assets();
@@ -38,6 +39,67 @@ fn half_shelter(blocks_weather: bool, sky_visibility: f32) -> Arc<CanvasWeatherS
         )
         .unwrap(),
     )
+}
+
+#[test]
+#[ignore = "真实GPU：局部天空反弹只改动态漫反射，未覆盖时和清除后逐像素保持原状"]
+fn diffuse_transfer_samples_local_light_and_keeps_weather_surface() {
+    let gpu = super::super::scene_msaa::fixture::context();
+    let (mut s, assets) = floor_scene();
+    let mut r = fixture::renderer(&gpu, 0, SceneMsaaMode::Disabled, 64, &s, &assets);
+    let before = fixture::draw(&mut r, &gpu, &s, "transfer-none");
+    let capture = |origin, rgbv, canopy: bool| {
+        let mut samples = vec![Some(rgbv); 64];
+        // 下层为空，保证几何附近插值会剔除该层并归一，不能视作黑色。
+        for (i, row) in samples.iter_mut().enumerate() {
+            if (i / 4) % 4 == 1 {
+                *row = None;
+            }
+        }
+        let grid = CanvasDiffuseTransfer::new(origin, [10.; 3], [4; 3], samples).unwrap();
+        let shelter = if canopy {
+            (*half_shelter(false, 0.15)).clone()
+        } else {
+            CanvasWeatherShelter::new(vec![], vec![]).unwrap()
+        };
+        Some(Arc::new(shelter.with_diffuse_transfer(Some(grid.into()))))
+    };
+    let red = [0.85, 0., 0., 0.];
+    let green = [0., 0.85, 0., 0.];
+    s.environment.weather_shelter = capture([200.; 3], red, false);
+    r.set_scene(&s);
+    let outside = fixture::draw(&mut r, &gpu, &s, "transfer-outside");
+    assert_eq!(before.rgba, outside.rgba);
+    for canopy in [false, true] {
+        s.environment.weather_shelter = capture([-20.; 3], red, canopy);
+        r.set_scene(&s);
+        let a = fixture::draw(&mut r, &gpu, &s, "transfer-red");
+        s.environment.weather_shelter = capture([-20.; 3], green, canopy);
+        r.set_scene(&s);
+        let b = fixture::draw(&mut r, &gpu, &s, "transfer-green");
+        assert_eq!(before.raw[1], a.raw[1]);
+        assert_eq!(a.raw[1], b.raw[1]);
+        let mut changed = 0;
+        for i in 0..64 * 32 {
+            let p = 4 * i;
+            if before.id(i) == 0 {
+                assert_eq!(&before.rgba[p..p + 4], &a.rgba[p..p + 4]);
+                assert_eq!(&before.rgba[p..p + 4], &b.rgba[p..p + 4]);
+            } else if a.rgba[p] > b.rgba[p] && b.rgba[p + 1] > a.rgba[p + 1] {
+                changed += 1;
+            }
+        }
+        assert!(
+            changed > 20,
+            "遮蔽体 {canopy}，颜色互换的有效片元 {changed}"
+        );
+    }
+    s.environment.weather_shelter = None;
+    r.set_scene(&s);
+    assert_eq!(
+        before.rgba,
+        fixture::draw(&mut r, &gpu, &s, "transfer-clear").rgba
+    );
 }
 #[test]
 #[ignore = "真实GPU：半边遮蔽的地表干湿、主着色和Roughness AOV读取一致"]

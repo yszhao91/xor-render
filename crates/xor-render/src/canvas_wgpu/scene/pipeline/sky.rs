@@ -2,7 +2,7 @@
 use crate::canvas_wgpu::initialization::timing::CreationTiming;
 use std::num::NonZeroU64;
 
-pub(super) fn shader_source() -> String {
+pub(in crate::canvas_wgpu::scene) fn sky_common() -> String {
     [
         include_str!("../shaders/scene_uniform.wgsl"),
         include_str!("../shaders/hdr_units.wgsl"),
@@ -10,6 +10,13 @@ pub(super) fn shader_source() -> String {
         include_str!("../shaders/moon_analytic.wgsl"),
         include_str!("../shaders/atmosphere.wgsl"),
         include_str!("../shaders/sky.wgsl"),
+    ]
+    .join("\n")
+}
+
+pub(super) fn shader_source() -> String {
+    [
+        sky_common().as_str(),
         include_str!("../shaders/sky_hdr.wgsl"),
     ]
     .join("\n")

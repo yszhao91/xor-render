@@ -8,7 +8,7 @@ pub(in crate::production::frame_graph) use postconditions::validate_postconditio
 #[derive(Default)]
 pub(in crate::production::frame_graph) struct ImportedColor {
     input: Vec<ResourceId>,
-    candidate: Vec<ResourceId>,
+    pub(in crate::production::frame_graph) candidate: Vec<ResourceId>,
     uniform: Option<ResourceId>,
     reactive_source: Option<ResourceId>,
     reactive: Option<ResourceId>,

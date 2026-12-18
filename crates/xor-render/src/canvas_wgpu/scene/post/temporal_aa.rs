@@ -1,5 +1,6 @@
 //! 原尺寸HDR时序Resolve；程序、按帧不可变BG与实际执行分层。
 mod bindings;
+mod clouds;
 mod encoding;
 mod pipeline;
 #[cfg(test)]
@@ -27,7 +28,7 @@ impl TemporalAaState {
         }
     }
     pub(in crate::canvas_wgpu) fn prepared_pipeline_count(&self) -> u32 {
-        u32::from(self.program.is_some())
+        4 * u32::from(self.program.is_some())
     }
     /// 仅测试读取实际BG的原owner；不构造第二份历史或扩张生产公开字段。
     #[cfg(test)]
@@ -36,7 +37,7 @@ impl TemporalAaState {
     ) -> Option<&super::super::temporal::TemporalColorBindingsSnapshot> {
         self.bindings.as_ref().map(|binding| &binding.color)
     }
-    /// 只有实际未来TAA需求才准备一个固定PSO；本方法没有GPU创建或业务发布。
+    /// 只有实际未来TAA需求才准备时序解析、云积分与两种天空合成共四个PSO；本方法没有GPU创建或业务发布。
     pub(in crate::canvas_wgpu) fn stage_programs(
         &self,
         device: &wgpu::Device,
@@ -55,14 +56,14 @@ impl TemporalAaState {
 }
 impl TemporalAaProgramStage {
     pub(in crate::canvas_wgpu) fn pipeline_count(&self) -> u32 {
-        1
+        4
     }
     /// Root先原ProgramBudget准入，再在同Device checked scope调用，不在这里发布。
     pub(in crate::canvas_wgpu) fn prepare(
         self,
         device: &wgpu::Device,
-        _pipelines: &ScenePipelines,
+        pipelines: &ScenePipelines,
     ) -> PreparedTemporalAaProgram {
-        PreparedTemporalAaProgram(Arc::new(pipeline::create(device, self.0)))
+        PreparedTemporalAaProgram(Arc::new(pipeline::create(device, self.0, pipelines)))
     }
 }

@@ -51,6 +51,7 @@ pub(super) mod raster;
 mod shadow_cascade_limits;
 mod shadow_raster;
 mod sky;
+pub(super) use sky::sky_common;
 mod transparency;
 use raster::{ShadowPipelines, SurfacePipelines};
 pub(super) use transparency::TransparentPipelines;

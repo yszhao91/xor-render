@@ -87,7 +87,7 @@ impl SceneRenderer {
             // 在透射快照之前、降水和 Blend 之前，用真正的不透明主深度画天空。
             let late_sky = !prefilled
                 && super::ScenePipelines::sky_under(self.config)
-                && self.moon_bindings.is_none()
+                && (self.moon_bindings.is_none() || self.cloud_composite().is_some())
                 && !self.mesh.indices.is_empty()
                 && views.views().len() == 1
                 && profile != RenderCanvasProfile::Cad
@@ -171,9 +171,12 @@ impl SceneRenderer {
         let mut work = RenderWorkStats::default();
         let slot = view.output_slot as usize;
         let profile = view.profile;
+        let clouds = self.cloud_composite();
         // CAD 视口由 xor-ui Canvas 提供稳定的中性底色；天空渐变只属于场景与游戏域。
         pass.set_pipeline(if profile == RenderCanvasProfile::Cad {
             &self.pipelines.cad_background
+        } else if let Some((pipeline, _)) = clouds {
+            pipeline
         } else if self.moon_bindings.is_some() {
             &self.pipelines.moon.as_ref().expect("已准入月面管线").gpu
         } else {
@@ -187,7 +190,16 @@ impl SceneRenderer {
         );
         work.resource_bind_calls += 1;
         if profile != RenderCanvasProfile::Cad {
-            if let Some(moon) = &self.moon_bindings {
+            if let Some((_, group)) = clouds {
+                if let Some(moon) = &self.moon_bindings {
+                    moon.bind(pass, uploads);
+                    work.resource_bind_calls += 1;
+                    pass.set_bind_group(2, group, &[]);
+                } else {
+                    pass.set_bind_group(1, group, &[]);
+                }
+                work.resource_bind_calls += 1;
+            } else if let Some(moon) = &self.moon_bindings {
                 moon.bind(pass, uploads);
                 work.resource_bind_calls += 1;
             } else if let Some(sky) = &self.sky_bindings {

@@ -4,7 +4,11 @@ use crate::{
     canvas_world::CanvasWorldFrame,
 };
 pub(super) fn bytes(source: &CanvasWeatherShelter) -> u64 {
-    16 + 32 * source.weather_nodes().len() as u64 + 64 * source.surface_volume_count() as u64
+    16 + 32 * source.weather_nodes().len() as u64
+        + 64 * source.surface_volume_count() as u64
+        + source
+            .diffuse_transfer()
+            .map_or(0, |grid| 48 + 16 * grid.samples().len() as u64)
 }
 pub(super) fn encode(
     source: &CanvasWeatherShelter,
@@ -48,6 +52,32 @@ pub(super) fn encode(
             words.push(v.sky_visibility.to_bits());
         }
     }
+    if let Some(grid) = source.diffuse_transfer() {
+        // 第四个旧保留字为末尾传递表的字偏移。无表保持原始头和原有字节数。
+        let dims = grid.resolution();
+        let step = grid.spacing_m();
+        let start = grid.origin_m();
+        let lo = local(start)?;
+        let hi = local(std::array::from_fn(|i| {
+            start[i] + f64::from(step[i]) * f64::from(dims[i])
+        }))?;
+        if (0..3).any(|i| lo[i].abs().max(hi[i].abs()) * f32::EPSILON >= step[i] * 0.5) {
+            return Err(CanvasRenderError::InvalidEnvironment {
+                reason: "天空漫反射探针间距小于当前渲染原点可分辨距离",
+            });
+        }
+        words[3] = words.len() as u32;
+        words.extend(lo.map(f32::to_bits));
+        words.push(0);
+        words.extend(step.map(|x| x.recip().to_bits()));
+        words.push(0);
+        words.extend(dims);
+        words.push(0);
+        for sample in grid.samples() {
+            // 天空通道为负的样点不进插值分母，零亮度的有效点则必须计入。
+            words.extend(sample.unwrap_or([0., 0., 0., -1.]).map(f32::to_bits));
+        }
+    }
     debug_assert_eq!(words.len() as u64 * 4, bytes(source));
     Ok(words)
 }
@@ -56,6 +86,29 @@ pub(super) fn encode(
 mod tests {
     use super::*;
     use crate::canvas_scene::{CanvasShelterShape, CanvasShelterVolume};
+
+    #[test]
+    fn diffuse_transfer_has_independent_origin_null_and_capacity_in_one_shelter_table() {
+        let start = [1e9 + 1., -2., 3.];
+        let mut rows = vec![None; 8];
+        rows[7] = Some([0.25, 0.5, 0.75, 0.]);
+        let grid =
+            crate::canvas_scene::CanvasDiffuseTransfer::new(start, [1., 0.5, 2.], [2; 3], rows)
+                .unwrap();
+        let scene = CanvasWeatherShelter::new(vec![], vec![])
+            .unwrap()
+            .with_diffuse_transfer(Some(grid.into()));
+        let frame = CanvasWorldFrame::new([1e9, 0., 0.], 0.001).unwrap();
+        let t = encode(&scene, frame).unwrap();
+        assert_eq!(bytes(&scene), 16 + 48 + 8 * 16);
+        assert_eq!(&t[..4], &[0, 4, 0, 4]);
+        assert_eq!(&t[4..7], &[1_f32, -2., 3.].map(f32::to_bits));
+        assert_eq!(&t[8..11], &[1_f32, 2., 0.5].map(f32::to_bits));
+        assert_eq!(&t[12..16], &[2, 2, 2, 0]);
+        assert_eq!(f32::from_bits(t[19]), -1.);
+        assert_eq!(&t[44..], &[0.25_f32, 0.5, 0.75, 0.].map(f32::to_bits));
+        assert!(encode(&scene, CanvasWorldFrame::default()).is_err());
+    }
 
     #[test]
     fn single_shelter_preserves_112_byte_layout_and_channel_bits() {

@@ -22,7 +22,23 @@ fn weather_reflected_radiance(reflected:vec3<f32>,roughness:f32)->vec3<f32> {
 }
 // 仅衰减天气提供的间接光。局部探针、作者 HDR 和局部灯各自保留原辐亮度。
 fn weather_diffuse_radiance(normal:vec3<f32>)->vec3<f32> {
-    return sky_ambient_at(normal,ground_exposure)*weather_sky_visibility;
+    let fallback=sky_ambient_at(normal,ground_exposure)*weather_sky_visibility;
+    if weather_sky_visibility<=0.0 {return fallback;}
+    let probe=weather_transfer(weather_receiver);
+    if probe.coverage<=0.0 {return fallback;}
+    let up=clamp(0.5+normal.y*0.5,0.0,1.0);
+    // 同一树冠可能也有作者遮蔽体。较强的遮蔽生效，不再对实测天空重复乘暗。
+    let sky=min(probe.value.a,weather_sky_visibility);
+    let extra=min(1.0,weather_sky_visibility/max(probe.value.a,0.0001));
+    // RGB 存整球均值，开阔地面的回弹集中于下半球，向上仅分配非天空部分。
+    // 只叠加天气造成的反照率变化，湿地和积雪继续接收当前受光点的降水。
+    let base_ground=ground_albedo_at(0.0);
+    let now=ground_albedo_at(ground_exposure);
+    let bounce=2.0*probe.value.rgb*min(vec3<f32>(1.0),now/base_ground)
+        +probe.value.a*max(vec3<f32>(0.0),now-base_ground);
+    let indirect=mix(min(bounce,vec3<f32>(1.0)),probe.value.rgb*(1.0-probe.value.a),up)*extra;
+    let local=sky_upper_radiance(2.0/3.0)*(vec3<f32>(up*sky)+indirect);
+    return mix(fallback,local,probe.coverage);
 }
 fn weather_indirect_lighting(base:vec3<f32>,normal:vec3<f32>,view:vec3<f32>,metallic:f32,
     roughness:f32,occlusion:f32,optics:SpecularSurface)->vec3<f32> {

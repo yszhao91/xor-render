@@ -176,6 +176,18 @@ pub(in crate::production::frame_graph) fn build_with_scene_post_resources(
     if config.gpu_local_lights {
         hdr_inputs.extend_from_slice(&lights.hdr);
     }
+    // 明确临时写、HDR采样、再由时序全覆盖的物理顺序。
+    if color.clouds {
+        let scratch = color_inputs.candidate[0];
+        add_pass(
+            &mut graph,
+            &mut mapped,
+            ProductionPass::CloudTrace,
+            vec![],
+            vec![(scratch, AccessMode::Write)],
+        );
+        hdr_inputs.push((scratch, AccessMode::Read));
+    }
     add_pass(
         &mut graph,
         &mut mapped,

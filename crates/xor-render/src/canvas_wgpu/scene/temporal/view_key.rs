@@ -31,6 +31,7 @@ pub(super) struct TemporalView {
     pub taa: bool,
     /// 仅尾Capture按本帧真实raw-cube背景owner/绑定事实冻结，Preview不得世界重投影。
     pub sky_history: bool,
+    pub cloud: Option<super::color::CloudHistory>,
     pub motion: bool,
     pub lod: bool,
 }
@@ -98,6 +99,7 @@ pub(super) fn views(plan: &FrameViewsPlan) -> Vec<TemporalView> {
                 },
                 taa: view.temporal_aa,
                 sky_history: false,
+                cloud: None,
                 motion: view.auxiliary_outputs.motion_vectors,
                 lod: false,
             }

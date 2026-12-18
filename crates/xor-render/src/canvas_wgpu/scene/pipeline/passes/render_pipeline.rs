@@ -1,6 +1,6 @@
 //! 固定PSO的轻量装配；各调用者明确选择相机或Shadow深度域。
 #[allow(clippy::too_many_arguments)]
-pub(in crate::canvas_wgpu::scene::pipeline) fn render_pipeline(
+pub(in crate::canvas_wgpu::scene) fn render_pipeline(
     device: &wgpu::Device,
     label: &str,
     shader: &wgpu::ShaderModule,

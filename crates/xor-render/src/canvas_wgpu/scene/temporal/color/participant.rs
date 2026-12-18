@@ -107,6 +107,24 @@ pub(super) fn uniform_for(
                     && current.depth_params[2] == 0.0,
             ),
         ];
+        // 云场在世界点加相位处取样，前一帧同密度点必须加「当前减旧」的周期差。
+        if let (Some(a), Some(b)) = (current.cloud, old.cloud) {
+            if a.layer == b.layer && a.flash == b.flash {
+                let delta = |i: usize| {
+                    crate::canvas_scene::CanvasAtmosphere::centered_phase_m(
+                        f64::from(a.phase_m[i]) - f64::from(b.phase_m[i]),
+                    )
+                };
+                uniform.flags[3] = 2;
+                uniform.current_host = [
+                    a.eye_m[0],
+                    a.eye_m[1],
+                    a.eye_m[2],
+                    a.layer[0] + 0.5 * a.layer[1],
+                ];
+                uniform.previous_host = [delta(0), 0., delta(1), 0.];
+            }
+        }
         uniform.jitter[2..].copy_from_slice(&old.jitter);
     }
     uniform

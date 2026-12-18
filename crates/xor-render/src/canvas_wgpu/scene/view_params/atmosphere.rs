@@ -14,6 +14,23 @@ pub(in crate::canvas_wgpu::scene) struct WeatherUniform {
     celestial: [f32; 4],
 }
 
+/// 上传与历史重投影共用同一相位，返回世界 XZ 偏移（m）。
+pub(in crate::canvas_wgpu::scene) fn cloud_phase(sky: &CanvasAtmosphere, seconds: f64) -> [f32; 2] {
+    // 纹理空间每格2400米，256格周期。先用f64折好位移，避免长时钟/大原点的f32损失。
+    let phase = |i: usize| {
+        let velocity = f64::from(sky.wind_xz_mps[i]);
+        let drift = if velocity == 0.0 {
+            0.0
+        } else {
+            seconds.rem_euclid(CanvasAtmosphere::CLOUD_PERIOD_M / velocity.abs()) * velocity
+        };
+        // 围绕零来回平移的细雨保留毫米级f32，不把-0.01米先变成614399.99米。
+        let offset =
+            f64::from(sky.cloud_origin_xz_m[i]) + f64::from(sky.cloud_wind_offset_xz_m[i]) - drift;
+        CanvasAtmosphere::centered_phase_m(offset)
+    };
+    [phase(0), phase(1)]
+}
 impl WeatherUniform {
     /// 原作者真太阳照度供云体与天空漫射共用；地面已经受云影，不能再作为云顶入射光。
     pub(super) fn incident_solar_lux(environment: &CanvasSceneEnvironment) -> f32 {
@@ -31,20 +48,7 @@ impl WeatherUniform {
         if environment.mode == EnvironmentMode::Disabled {
             return Self::default();
         }
-        // 纹理空间每格2400米，256格周期。先用f64折好位移，避免长时钟/大原点的f32损失。
-        let phase = |i: usize| {
-            let velocity = f64::from(sky.wind_xz_mps[i]);
-            let drift = if velocity == 0.0 {
-                0.0
-            } else {
-                seconds.rem_euclid(CanvasAtmosphere::CLOUD_PERIOD_M / velocity.abs()) * velocity
-            };
-            // 围绕零来回平移的细雨保留毫米级f32，不把-0.01米先变成614399.99米。
-            let offset = f64::from(sky.cloud_origin_xz_m[i])
-                + f64::from(sky.cloud_wind_offset_xz_m[i])
-                - drift;
-            CanvasAtmosphere::centered_phase_m(offset)
-        };
+        let phase = cloud_phase(sky, seconds);
         let [sx, sy, sz] = sky.sun_direction_world;
         let [mx, my, mz] = sky.moon_direction_world;
         // Rayleigh 8km、Mie 1.2km为近地标高；低太阳高度穿越更多光学气团。
@@ -78,7 +82,7 @@ impl WeatherUniform {
                 sky.cloud_coverage,
                 sky.cloud_density,
             ],
-            wind: [sky.wind_xz_mps[0], sky.wind_xz_mps[1], phase(0), phase(1)],
+            wind: [sky.wind_xz_mps[0], sky.wind_xz_mps[1], phase[0], phase[1]],
             surface: [sky.rain, sky.snow, sky.wetness, sky.snow_cover],
             light: [sky.lightning_flash, sky.dust, sky.dust_cover, cloud_diffuse],
             celestial: [sky.moon_illuminated_fraction, r, g, b],

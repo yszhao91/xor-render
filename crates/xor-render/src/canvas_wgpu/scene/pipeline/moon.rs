@@ -28,7 +28,24 @@ impl MoonBindings {
     }
 }
 
-fn source() -> String {
+pub(in crate::canvas_wgpu::scene) fn texture_layout(
+    device: &wgpu::Device,
+) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("Xor owned lunar images"),
+        entries: &[
+            bindings::texture_layout_entry(0),
+            bindings::texture_layout_entry(1),
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+        ],
+    })
+}
+pub(in crate::canvas_wgpu::scene) fn source() -> String {
     [
         include_str!("../shaders/scene_uniform.wgsl"),
         include_str!("../shaders/hdr_units.wgsl"),
@@ -46,19 +63,7 @@ impl ScenePipelines {
     ) -> MoonPipeline {
         let sample_count = self.surface_sample_count();
         {
-            let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("Xor owned lunar images"),
-                entries: &[
-                    bindings::texture_layout_entry(0),
-                    bindings::texture_layout_entry(1),
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 2,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                        count: None,
-                    },
-                ],
-            });
+            let layout = texture_layout(device);
             let pipeline_layout = bindings::layout(
                 device,
                 "Xor textured moon sky layout",

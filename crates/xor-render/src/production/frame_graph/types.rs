@@ -88,6 +88,8 @@ pub enum ProductionPass {
     AuthorFullscreen,
     /// TAA候选选色后、Bloom前的真实Scene HDR作者pass。
     AuthorScenePost,
+    /// 在当前时序候选左上区域积分半分辨率云散射和透射率。
+    CloudTrace,
 }
 
 pub type ProductionPassId = PassId;

@@ -68,6 +68,11 @@ pub(super) async fn encode(
             world: frame.world_frame,
             vertex_storage: frame.temporal_vertex_storage,
             color: TemporalColorInputs {
+                cloud: frame.renderer.cloud_history(
+                    &frame.snapshot.environment,
+                    views,
+                    frame.simulation_time_seconds,
+                ),
                 host_extent: [target.width, target.height],
                 shading_changed: true,
             },

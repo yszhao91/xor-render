@@ -4,6 +4,7 @@ use crate::canvas_wgpu::{resource_budget::ResourceLease, uploads::FrameUploads};
 use std::num::NonZeroU64;
 
 pub(super) struct TemporalAaBindings {
+    pub(super) clouds: Option<wgpu::BindGroup>,
     pub(super) gpu: wgpu::BindGroup,
     pub(super) color: TemporalColorBindingsSnapshot,
     leases: Vec<ResourceLease>,
@@ -79,6 +80,14 @@ impl SceneRenderer {
         });
         self.temporal_aa.bindings = Some(TemporalAaBindings {
             gpu,
+            clouds: color.clouds.then(|| {
+                self.temporal_aa
+                    .program
+                    .as_ref()
+                    .unwrap()
+                    .clouds
+                    .bind(device, color.candidate_color().1)
+            }),
             color,
             leases: targets.resource_leases().to_vec(),
         });

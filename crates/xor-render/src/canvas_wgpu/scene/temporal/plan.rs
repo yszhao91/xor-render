@@ -1,20 +1,20 @@
 //! 正常/恢复的未来来源纯计划；先联合收费，再创建候选资源。
 use super::{
-    budget::{TemporalLayout, TemporalLeases, overflow, validate_capture_limits},
+    budget::{overflow, validate_capture_limits, TemporalLayout, TemporalLeases},
     color::{TemporalColorInputs, TemporalColorPlan},
     snapshot::TemporalState,
     view_key::{self, FrameHistoryKey, TemporalView},
 };
 use crate::canvas_wgpu::{
-    CanvasRenderError,
     uploads::{DeferredStagingPlan, FrameUploads},
     views::FrameViewsPlan,
+    CanvasRenderError,
 };
 use crate::canvas_world::CanvasWorldFrame;
 use crate::production::{
     TemporalColorGraphLayout, TemporalGraphBuffer, TemporalGraphBufferUsage, TemporalGraphLayout,
 };
-use std::sync::{Arc, atomic::Ordering};
+use std::sync::{atomic::Ordering, Arc};
 
 pub(in crate::canvas_wgpu) struct SceneTemporalPlan {
     pub(super) epoch: u64,
@@ -191,7 +191,13 @@ impl TemporalState {
                     layout.sources,
                     self.submitted.raw_epoch.load(Ordering::Acquire),
                 ),
-                views: view_key::views(input.views),
+                views: {
+                    let mut views = view_key::views(input.views);
+                    if let [view] = views.as_mut_slice() {
+                        view.cloud = input.color.cloud;
+                    }
+                    views
+                },
                 leases,
                 staging,
                 color,

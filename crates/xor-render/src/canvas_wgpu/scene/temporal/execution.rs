@@ -23,7 +23,7 @@ impl SceneRenderer {
         let mut mask = 0u32;
         for view in &mut candidate.snapshot.views {
             // 此布尔由同帧实际环境执行后的原Cube owner/sky BG资格给出，不用作者mode猜Ready。
-            view.sky_history = sky_history_ready && view.taa;
+            view.sky_history = sky_history_ready && view.taa && view.cloud.is_none();
             view.lod = self.lod_active_views[view.slot as usize];
             if view.lod {
                 mask |= 1 << view.slot;

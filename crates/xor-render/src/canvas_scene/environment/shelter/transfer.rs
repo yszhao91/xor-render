@@ -1,0 +1,131 @@
+//! 局部白天空漫反射传递。表在场景输入处一次校验，之后由投影和设备共享。
+use serde::{Deserialize, Serialize};
+
+const SCHEMA: &str = "xor.diffuse-transfer/1";
+const MAX_PROBES: usize = 262_144;
+
+/// 米制外角起算的探针格，X 最快、Y 次之、Z 最慢。空格不代表黑色。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "Source")]
+pub struct CanvasDiffuseTransfer(Source);
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Source {
+    schema: String,
+    origin_m: [f64; 3],
+    spacing_m: [f32; 3],
+    resolution: [u32; 3],
+    samples: Vec<Option<[f32; 4]>>,
+}
+
+impl TryFrom<Source> for CanvasDiffuseTransfer {
+    type Error = &'static str;
+
+    fn try_from(source: Source) -> Result<Self, Self::Error> {
+        if source.schema != SCHEMA {
+            return Err("天空漫反射传递版本不支持");
+        }
+        let mut count = 1_usize;
+        for axis in 0..3 {
+            let cells = source.resolution[axis];
+            let step = source.spacing_m[axis];
+            let origin = source.origin_m[axis];
+            if cells < 2 || cells as usize > MAX_PROBES / count {
+                return Err("每轴至少两个探针，格点总数不能超过 262144");
+            }
+            count *= cells as usize;
+            let extent = step * cells as f32;
+            if !origin.is_finite()
+                || !step.is_normal()
+                || step <= 0.
+                || !step.recip().is_normal()
+                || !extent.is_finite()
+                || !(origin + f64::from(extent)).is_finite()
+                || origin + f64::from(step) <= origin
+            {
+                return Err("探针外角、正间距、覆盖范围须为可分辨的有限米制量");
+            }
+        }
+        if source.samples.len() != count
+            || source.samples.iter().all(Option::is_none)
+            || source
+                .samples
+                .iter()
+                .flatten()
+                .flatten()
+                .any(|x| !(0.0..=1.0).contains(x))
+        {
+            return Err("探针需覆盖整个网格且至少一个有效，RGB 和天空可见度均须在 [0,1]");
+        }
+        Ok(Self(source))
+    }
+}
+impl CanvasDiffuseTransfer {
+    /// RGB 为静态一次漫反射的球面平均传递，第四通道为余弦加权天空可见度。
+    pub fn new(
+        origin_m: [f64; 3],
+        spacing_m: [f32; 3],
+        resolution: [u32; 3],
+        samples: Vec<Option<[f32; 4]>>,
+    ) -> Result<Self, &'static str> {
+        Source {
+            schema: SCHEMA.into(),
+            origin_m,
+            spacing_m,
+            resolution,
+            samples,
+        }
+        .try_into()
+    }
+    pub fn origin_m(&self) -> [f64; 3] {
+        self.0.origin_m
+    }
+    pub fn spacing_m(&self) -> [f32; 3] {
+        self.0.spacing_m
+    }
+    pub fn resolution(&self) -> [u32; 3] {
+        self.0.resolution
+    }
+    pub fn samples(&self) -> &[Option<[f32; 4]>] {
+        &self.0.samples
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::canvas_scene::CanvasWeatherShelter;
+
+    #[test]
+    fn diffuse_transfer_validates_storage_schema_and_legacy_shelter() {
+        let mut rows = vec![None; 8];
+        rows[3] = Some([0.3; 4]);
+        let make = |step, n, rows| CanvasDiffuseTransfer::new([0.; 3], step, n, rows);
+        for step in [0., -1., f32::NAN, f32::INFINITY, f32::MAX] {
+            assert!(make([step; 3], [2; 3], rows.clone()).is_err());
+        }
+        for n in [[1, 2, 4], [2, 3, 2], [u32::MAX; 3]] {
+            assert!(make([1.; 3], n, rows.clone()).is_err());
+        }
+        for x in [-0.0001, 1.0001, f32::NAN, f32::INFINITY] {
+            assert!(make([1.; 3], [2; 3], vec![Some([x; 4]); 8]).is_err());
+        }
+        assert!(make([1.; 3], [2; 3], vec![None; 8]).is_err());
+        let grid = make([1.; 3], [2; 3], rows).unwrap();
+        let old = CanvasWeatherShelter::new(vec![], vec![]).unwrap();
+        assert_eq!(
+            serde_json::to_value(&old).unwrap(),
+            serde_json::json!({"volumes":[],"portals":[]})
+        );
+        let current = old.clone().with_diffuse_transfer(Some(grid.into()));
+        assert_ne!(old, current);
+        let mut value = serde_json::to_value(&current).unwrap();
+        assert_eq!(
+            serde_json::from_value::<CanvasWeatherShelter>(value.clone()).unwrap(),
+            current
+        );
+        value["diffuse_transfer"]["schema"] = "unknown".into();
+        assert!(serde_json::from_value::<CanvasWeatherShelter>(value).is_err());
+    }
+}

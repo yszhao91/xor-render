@@ -125,7 +125,7 @@ fn cloud_view_sample(point:vec3<f32>,sun_up:bool)->vec2<f32> {
     return vec2<f32>(local,length_m*CLOUD_EXTINCTION_PER_M*sum);
 }
 // 双瓣HG保留小角前向亮边与背光散射。两级多重散射共享光程，逐级趋向各向同性。
-fn sky_cloud_integral(background:vec3<f32>,eye:vec3<f32>,ray:vec3<f32>,start:f32,end:f32)->vec3<f32> {
+fn sky_cloud_integral(eye:vec3<f32>,ray:vec3<f32>,start:f32,end:f32)->vec4<f32> {
     let count=u32(scene.sky_moon.w);let step=(end-start)/f32(count);
     let mu=clamp(dot(ray,scene.sky_sun.xyz),-1.0,1.0);
     let phase=mix(cloud_phase_hg(mu,-0.18),cloud_phase_hg(mu,0.57),0.76);
@@ -163,7 +163,7 @@ fn sky_cloud_integral(background:vec3<f32>,eye:vec3<f32>,ray:vec3<f32>,start:f32
             if transmittance<0.008 {break;}
         }
     }
-    return scatter+transmittance*background;
+    return vec4<f32>(scatter,transmittance);
 }
 
 // 雨幕只计算高度雾之外的局部水滴消光。4 个中点共享世界风位移，水平周期与云层一致。
@@ -212,8 +212,8 @@ fn blowing_weather(background:vec3<f32>,eye:vec3<f32>,ray:vec3<f32>,distance_m:f
     return mix(background,source,1.0-exp(-depth));
 }
 
-fn weather_sky(eye:vec3<f32>,ray:vec3<f32>)->vec3<f32> {
-    var result=sky_celestial(ray);
+// RGB 保存沿视线积分的散射，A 保存无量纲透射率。天体在合成时仍逐像素求值。
+fn weather_cloud_transport(eye:vec3<f32>,ray:vec3<f32>)->vec4<f32> {
     if scene.cloud_layer.z*scene.cloud_layer.w>0.0 {
         let bottom=scene.cloud_layer.x-eye.y;let top=bottom+scene.cloud_layer.y;
         var start=0.0;var end=50000.0;
@@ -223,8 +223,17 @@ fn weather_sky(eye:vec3<f32>,ray:vec3<f32>)->vec3<f32> {
             let t0=bottom/ray.y;let t1=top/ray.y;
             start=max(0.0,min(t0,t1));end=min(end,max(t0,t1));
         }
-        if end>start {result=sky_cloud_integral(result,eye,ray,start,end);}
+        if end>start {return sky_cloud_integral(eye,ray,start,end);}
     }
+    return vec4<f32>(0.0,0.0,0.0,1.0);
+}
+
+fn weather_sky_finish(eye:vec3<f32>,ray:vec3<f32>,cloud:vec4<f32>)->vec3<f32> {
+    var result=cloud.rgb+cloud.a*sky_celestial(ray);
     result+=lightning_radiance()*(0.5+0.5*max(ray.y,0.0));
     return blowing_weather(rain_veil(result,eye,ray,160.0),eye,ray,160.0);
+}
+
+fn weather_sky(eye:vec3<f32>,ray:vec3<f32>)->vec3<f32> {
+    return weather_sky_finish(eye,ray,weather_cloud_transport(eye,ray));
 }

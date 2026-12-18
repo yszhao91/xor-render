@@ -3,6 +3,7 @@ use crate::canvas_wgpu::CanvasRenderError;
 use std::num::NonZeroU64;
 
 pub(super) struct TemporalAaProgram {
+    pub(super) clouds: super::clouds::CloudPrograms,
     pub(super) layout: wgpu::BindGroupLayout,
     pub(super) pipeline: wgpu::RenderPipeline,
 }
@@ -56,7 +57,11 @@ pub(super) fn source(ssil: bool) -> String {
     ]
     .concat()
 }
-pub(super) fn create(device: &wgpu::Device, ssil: bool) -> TemporalAaProgram {
+pub(super) fn create(
+    device: &wgpu::Device,
+    ssil: bool,
+    pipelines: &super::ScenePipelines,
+) -> TemporalAaProgram {
     let mut entries: Vec<_> = (0..10)
         .chain(ssil.then_some(11))
         .map(|binding| wgpu::BindGroupLayoutEntry {
@@ -122,5 +127,9 @@ pub(super) fn create(device: &wgpu::Device, ssil: bool) -> TemporalAaProgram {
         multiview_mask: None,
         cache: None,
     });
-    TemporalAaProgram { layout, pipeline }
+    TemporalAaProgram {
+        layout,
+        pipeline,
+        clouds: super::clouds::CloudPrograms::new(device, pipelines),
+    }
 }

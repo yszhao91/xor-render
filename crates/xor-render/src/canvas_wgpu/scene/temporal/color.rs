@@ -21,4 +21,57 @@ pub(super) use plan::TemporalColorPlan;
 pub(in crate::canvas_wgpu) struct TemporalColorInputs {
     pub host_extent: [u32; 2],
     pub shading_changed: bool,
+    pub cloud: Option<CloudHistory>,
+}
+
+/// 与当前视图同票提交的世界米制相位，撤销帧不会影响下次重投影。
+#[derive(Debug, Clone, Copy)]
+pub(in crate::canvas_wgpu) struct CloudHistory {
+    pub eye_m: [f32; 3],
+    pub layer: [f32; 4],
+    pub phase_m: [f32; 2],
+    pub flash: f32,
+}
+
+impl super::super::SceneRenderer {
+    /// 单透视视图与完整投影矩形才可复用候选，裁切、正交、多视图保持逐像素积分。
+    pub(in crate::canvas_wgpu) fn cloud_history(
+        &self,
+        env: &crate::canvas_scene::CanvasSceneEnvironment,
+        views: &crate::canvas_wgpu::views::FrameViewsPlan,
+        seconds: f64,
+    ) -> Option<CloudHistory> {
+        use crate::{
+            canvas::RenderCanvasProfile, canvas_scene::EnvironmentMode, production::DebugViewMode,
+        };
+        let [view] = views.views() else { return None };
+        if !view.temporal_aa
+            || view.camera.is_orthographic()
+            || !matches!(
+                view.profile,
+                RenderCanvasProfile::Game | RenderCanvasProfile::Scene3D
+            )
+            || view.rect != views.requests()[0].rect
+            || self.config.debug_view != DebugViewMode::Lit
+            || env.mode == EnvironmentMode::Disabled
+        {
+            return None;
+        }
+        let sky = env.atmosphere.as_ref()?;
+        if sky.cloud_coverage * sky.cloud_density <= 0. {
+            return None;
+        }
+        let eye = view.camera.eye();
+        Some(CloudHistory {
+            eye_m: [eye.x, eye.y, eye.z],
+            layer: [
+                sky.cloud_base_height_m as f32,
+                sky.cloud_thickness_m,
+                sky.cloud_coverage,
+                sky.cloud_density,
+            ],
+            phase_m: super::super::view_params::atmosphere::cloud_phase(sky, seconds),
+            flash: sky.lightning_flash,
+        })
+    }
 }

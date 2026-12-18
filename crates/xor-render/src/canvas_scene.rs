@@ -36,12 +36,12 @@ pub use animation::CanvasAnimationPoseUpdate;
 pub use change_log::{CanvasSceneChangeLog, CanvasSceneCursor, CanvasSceneLogChanges};
 pub use delta::{CanvasDeltaError, CanvasInstanceDelta, CanvasInstanceUpdate};
 pub use environment::{
-    CanvasAtmosphere, CanvasEnvironmentError, CanvasFogError, CanvasForecastConfig,
-    CanvasForecastPreset, CanvasForecastWindow, CanvasHeightFog, CanvasMoonTextures,
-    CanvasSceneEnvironment, CanvasSceneEnvironmentUpdate, CanvasShelterShape, CanvasShelterVolume,
-    CanvasWeather, CanvasWeatherExposure, CanvasWeatherForecast, CanvasWeatherPortal,
-    CanvasWeatherReport, CanvasWeatherShelter, CanvasWeatherState, CanvasWeatherSun,
-    EnvironmentMode,
+    CanvasAtmosphere, CanvasDiffuseTransfer, CanvasEnvironmentError, CanvasFogError,
+    CanvasForecastConfig, CanvasForecastPreset, CanvasForecastWindow, CanvasHeightFog,
+    CanvasMoonTextures, CanvasSceneEnvironment, CanvasSceneEnvironmentUpdate, CanvasShelterShape,
+    CanvasShelterVolume, CanvasWeather, CanvasWeatherExposure, CanvasWeatherForecast,
+    CanvasWeatherPortal, CanvasWeatherReport, CanvasWeatherShelter, CanvasWeatherState,
+    CanvasWeatherSun, EnvironmentMode,
 };
 #[cfg(test)]
 pub(crate) use hlod::hlod_author_forest_requires_atomic_membership_and_preserves_legacy_scene;

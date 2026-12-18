@@ -5,6 +5,8 @@ use crate::canvas_wgpu::uploads::FrameUploads;
 
 #[derive(Clone, Debug)]
 pub(in crate::canvas_wgpu::scene) struct TemporalColorBindingsSnapshot {
+    // 绑定早于新帧图正式发布，必须随候选携带同一计划的云通道状态。
+    pub(in crate::canvas_wgpu::scene) clouds: bool,
     pub(super) inputs: [OwnedColorTexture; 4],
     pub(super) output: OwnedColorTexture,
     pub(super) uniform: OwnedBuffer,

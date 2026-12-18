@@ -17,6 +17,7 @@ pub(in crate::production::frame_graph) fn validate_postconditions(
         || ProductionGraphError::InvalidGraph("TAA真实资源读写、捕获或后处理来源合同失败".into());
     if !layout.enabled() {
         return if [
+            ProductionPass::CloudTrace,
             ProductionPass::TemporalAa,
             ProductionPass::TemporalReactive,
             ProductionPass::TemporalReactiveResolve,
@@ -45,6 +46,15 @@ pub(in crate::production::frame_graph) fn validate_postconditions(
         "temporal_color_candidate_color_{}",
         layout.candidates()[0].allocation_id
     ))?;
+    match pass(ProductionPass::CloudTrace) {
+        Some(trace)
+            if layout.clouds
+                && trace.id.0 < hdr.id.0
+                && trace.outputs == vec![(color, AccessMode::Write)]
+                && hdr.inputs.contains(&(color, AccessMode::Read)) => {}
+        None if !layout.clouds => {}
+        _ => return Err(fail()),
+    }
     let hdr_resource = find(format!("hdr_scene_allocation_{}", s.hdr.allocation_id))?;
     let depth_resource = find(format!(
         "{}_allocation_{}",

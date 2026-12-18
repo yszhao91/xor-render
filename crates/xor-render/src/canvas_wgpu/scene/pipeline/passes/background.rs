@@ -20,7 +20,7 @@ pub(in crate::canvas_wgpu::scene::pipeline) fn sky_pipeline(
     )
 }
 
-pub(in crate::canvas_wgpu::scene::pipeline) fn background_pipeline(
+pub(in crate::canvas_wgpu::scene) fn background_pipeline(
     device: &wgpu::Device,
     shader: &wgpu::ShaderModule,
     layout: &wgpu::PipelineLayout,

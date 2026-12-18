@@ -2,8 +2,8 @@
 mod atmosphere;
 mod shelter;
 pub use shelter::{
-    CanvasShelterShape, CanvasShelterVolume, CanvasWeatherExposure, CanvasWeatherPortal,
-    CanvasWeatherShelter,
+    CanvasDiffuseTransfer, CanvasShelterShape, CanvasShelterVolume, CanvasWeatherExposure,
+    CanvasWeatherPortal, CanvasWeatherShelter,
 };
 mod cloud;
 mod moon;

@@ -121,3 +121,27 @@ fn temporal_color_matches_logical_views_and_real_raster_metadata_without_jitter_
     assert_eq!(uniform.flags[0], 1, "正交表面可保history");
     assert_eq!(uniform.flags[3], 0, "正交天空明确current-only");
 }
+
+#[test]
+fn cloud_trace_uses_accepted_phase_across_wrap_and_rejects_lightning() {
+    use super::super::CloudHistory;
+    let mut old = views(&[request("cloud", 0)], 1).remove(0);
+    let mut now = old.clone();
+    let mut cloud = CloudHistory {
+        eye_m: [4., 7., 5.],
+        layer: [1000., 600., 0.7, 0.6],
+        phase_m: [307199., 10.],
+        flash: 0.,
+    };
+    old.cloud = Some(cloud);
+    cloud.phase_m = [-307199., 7.];
+    now.cloud = Some(cloud);
+    let uniform = |a: &TemporalView| uniform_for(a, Some(&old), [96, 64], [96, 64]);
+    assert_eq!(uniform(&now).flags[3], 2);
+    assert_eq!(uniform(&now).current_host, [4., 7., 5., 1300.]);
+    assert_eq!(uniform(&now).previous_host, [2., 0., -3., 0.]);
+    now.cloud.as_mut().unwrap().flash = 0.8;
+    assert_eq!(uniform(&now).flags[3], 0);
+    now.cloud = None;
+    assert_eq!(uniform(&now).flags[3], 0);
+}

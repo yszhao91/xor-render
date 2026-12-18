@@ -13,7 +13,7 @@ pub(super) struct TemporalColorUniform {
     pub current_host: [f32; 4],
     pub previous_host: [f32; 4],
     pub previous_depth_params: [f32; 4],
-    /// history有效、旧logicalView slot、当前slot、双方真实HDR Cube且透视天空history可用。
+    /// history有效、旧logicalView slot、当前slot、天空模式（0拒绝、1无限远、2云层）。模式2用两组host传递眼点/云中高与相位差，单位m。
     pub flags: [u32; 4],
     pub jitter: [f32; 4],
     /// 当前内部固定配方，不是额外作者Config或第二质量策略。

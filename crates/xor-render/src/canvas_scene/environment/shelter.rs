@@ -1,8 +1,11 @@
 //! 世界空间天气遮蔽。序列化仅保作者，冷构造一次共享索引。
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 mod index;
 mod listener;
 mod shape;
+mod transfer;
+pub use transfer::CanvasDiffuseTransfer;
 #[cfg(test)]
 mod tests;
 pub use listener::CanvasWeatherExposure;
@@ -12,6 +15,8 @@ pub use shape::{CanvasShelterShape, CanvasShelterVolume, CanvasWeatherPortal};
 pub struct CanvasWeatherShelter {
     volumes: Vec<CanvasShelterVolume>,
     portals: Vec<CanvasWeatherPortal>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    diffuse_transfer: Option<Arc<CanvasDiffuseTransfer>>,
     #[serde(skip)]
     index: index::ShelterIndex,
 }
@@ -22,17 +27,21 @@ struct Source {
     volumes: Vec<CanvasShelterVolume>,
     #[serde(default)]
     portals: Vec<CanvasWeatherPortal>,
+    #[serde(default)]
+    diffuse_transfer: Option<Arc<CanvasDiffuseTransfer>>,
 }
 impl TryFrom<Source> for CanvasWeatherShelter {
     type Error = &'static str;
     fn try_from(v: Source) -> Result<Self, Self::Error> {
-        Self::new(v.volumes, v.portals)
+        Ok(Self::new(v.volumes, v.portals)?.with_diffuse_transfer(v.diffuse_transfer))
     }
 }
 impl PartialEq for CanvasWeatherShelter {
     fn eq(&self, other: &Self) -> bool {
         std::ptr::eq(self, other)
-            || (self.volumes == other.volumes && self.portals == other.portals)
+            || (self.volumes == other.volumes
+                && self.portals == other.portals
+                && self.diffuse_transfer == other.diffuse_transfer)
     }
 }
 impl CanvasWeatherShelter {
@@ -48,8 +57,17 @@ impl CanvasWeatherShelter {
         Ok(Self {
             volumes,
             portals,
+            diffuse_transfer: None,
             index,
         })
+    }
+    /// 可独立添加静态传递表。共享天气资源寿命，不加入降水或听者索引。
+    pub fn with_diffuse_transfer(mut self, grid: Option<Arc<CanvasDiffuseTransfer>>) -> Self {
+        self.diffuse_transfer = grid;
+        self
+    }
+    pub fn diffuse_transfer(&self) -> Option<&CanvasDiffuseTransfer> {
+        self.diffuse_transfer.as_deref()
     }
     #[cfg(feature = "wgpu-backend")]
     pub(crate) fn weather_nodes(&self) -> &[index::RegionNode] {

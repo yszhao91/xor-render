@@ -178,6 +178,7 @@ impl SceneRenderer {
                 views,
                 *pass == ProductionPass::ScreenAoFilter,
             ),
+            ProductionPass::CloudTrace => self.encode_half_clouds(target.encoder, uploads, views),
             ProductionPass::HdrForward => self.draw_hdr(
                 target.encoder,
                 uploads,

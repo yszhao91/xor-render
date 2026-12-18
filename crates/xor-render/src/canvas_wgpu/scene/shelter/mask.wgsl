@@ -55,3 +55,40 @@ fn weather_shelter_exposure(world:vec3<f32>,channels:u32)->vec2<f32>{
     }
     return exposure;
 }
+
+// 表尾只为漫反射着色读取。表按当前渲染原点编码，格心沿 X、Y、Z 依次展开。
+struct SkyTransfer {
+    value:vec4<f32>,
+    coverage:f32,
+}
+fn weather_transfer(world:vec3<f32>)->SkyTransfer {
+    if (scene.light_counts.w&32u)==0u {return SkyTransfer();}
+    let start=weather_shelters[3];
+    if start==0u {return SkyTransfer();}
+    let uvw=(world-shelter_vec(start))*shelter_vec(start+4u);
+    let size=vec3<u32>(weather_shelters[start+8u],weather_shelters[start+9u],weather_shelters[start+10u]);
+    let extent=vec3<f32>(size);
+    let margin=min(uvw,extent-uvw);
+    let edge=min(margin.x,min(margin.y,margin.z));
+    if edge<=0.0 {return SkyTransfer();}
+    let p=clamp(uvw-0.5,vec3<f32>(0.0),extent-1.0);
+    let base=min(vec3<u32>(p),size-vec3<u32>(2u));
+    let frac=p-vec3<f32>(base);
+    var sum=vec4<f32>(0.0);
+    var valid=0.0;
+    for(var i=0u;i<8u;i++){
+        let delta=vec3<u32>(i&1u,(i>>1u)&1u,i>>2u);
+        let xyz=base+delta;
+        let row=start+12u+4u*(xyz.x+size.x*(xyz.y+size.y*xyz.z));
+        let sky=bitcast<f32>(weather_shelters[row+3u]);
+        if sky>=0.0 {
+            let axis=select(1.0-frac,frac,delta!=vec3<u32>(0u));
+            let w=axis.x*axis.y*axis.z;
+            sum+=vec4<f32>(shelter_vec(row),sky)*w;
+            valid+=w;
+        }
+    }
+    if valid<=0.0 {return SkyTransfer();}
+    // 一个格宽的边缘过渡。靠近地下空格时剔除无效邻点并重新归一。
+    return SkyTransfer(sum/valid,smoothstep(0.0,1.0,edge)*smoothstep(0.0,0.05,valid));
+}
