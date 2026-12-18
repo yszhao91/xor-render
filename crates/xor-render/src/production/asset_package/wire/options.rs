@@ -6,8 +6,8 @@ mod screen_ao;
 mod specular;
 mod streaming;
 use super::super::{
-    RenderAssetPackageError as Error,
     io::{Reader, Writer},
+    RenderAssetPackageError as Error,
 };
 use crate::production::RuntimeRenderOptions;
 pub(in crate::production::asset_package) fn read(
@@ -24,6 +24,7 @@ pub(in crate::production::asset_package) fn read(
     config.temporal_aa = match r.u8()? {
         0 => crate::production::TemporalAaMode::Disabled,
         1 => crate::production::TemporalAaMode::Taa,
+        2 => crate::production::TemporalAaMode::TaaSsil,
         _ => return Err(Error::invalid("配置", "temporal_aa", "未知时序抗锯齿选项")),
     };
 
@@ -53,6 +54,7 @@ pub(in crate::production::asset_package) fn write(
     w.u8(match options.renderer_config().temporal_aa {
         crate::production::TemporalAaMode::Disabled => 0,
         crate::production::TemporalAaMode::Taa => 1,
+        crate::production::TemporalAaMode::TaaSsil => 2,
     })?;
 
     specular::write(w, options)?;

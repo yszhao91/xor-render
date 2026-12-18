@@ -21,6 +21,21 @@ impl SceneRenderer {
     ) -> RenderWorkStats {
         let materials = self.materials.as_ref().expect("材质库须先通过整体准入");
         let mut work = RenderWorkStats::default();
+        // 只复用本帧已解析的原生逐样本深度。玻璃可能推迟着色，作者线与CAD顺序
+        // 不承担主图深度合同；这些情形即使共用物理附件，也先清零并完整绘制。
+        let prefilled = targets.screen_ao_enabled()
+            && self.graph.screen_ao_layout().enabled()
+            && self.graph.auxiliary_outputs_layout().shared_main_depth
+            && !self.glass.active
+            && !self.mesh.has_authored_lines
+            && !self.mesh.indices.is_empty()
+            && views.views().iter().all(|v| {
+                v.profile != RenderCanvasProfile::Cad
+                    && v.auxiliary_outputs.depth
+                    && v.auxiliary_outputs.normal_roughness
+                    && (v.profile == RenderCanvasProfile::Game
+                        || display_style != CanvasDisplayStyle::Wireframe)
+            });
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Xor HDR Forward PBR pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -40,7 +55,11 @@ impl SceneRenderer {
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: &targets.depth,
                 depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(CAMERA_DEPTH_CLEAR),
+                    load: if prefilled {
+                        wgpu::LoadOp::Load
+                    } else {
+                        wgpu::LoadOp::Clear(CAMERA_DEPTH_CLEAR)
+                    },
                     store: wgpu::StoreOp::Store,
                 }),
                 stencil_ops: None,
@@ -64,33 +83,18 @@ impl SceneRenderer {
                 view.visibility_distance,
             );
             set_viewport(&mut pass, view.rect);
-            // CAD 视口由 xor-ui Canvas 提供稳定的中性底色；天空渐变只属于场景与游戏域。
-            pass.set_pipeline(if profile == RenderCanvasProfile::Cad {
-                &self.pipelines.cad_background
-            } else if self.moon_bindings.is_some() {
-                &self.pipelines.moon.as_ref().expect("已准入月面管线").gpu
-            } else {
-                &self.pipelines.sky
-            });
-            self.light_binding(slot).retain_resources(uploads);
-            pass.set_bind_group(
-                0,
-                self.light_binding(slot).gpu(),
-                &[self.view_uniforms.offset(view.output_slot)],
-            );
-            work.resource_bind_calls += 1;
-            if profile != RenderCanvasProfile::Cad {
-                if let Some(moon) = &self.moon_bindings {
-                    moon.bind(&mut pass, uploads);
-                    work.resource_bind_calls += 1;
-                } else if let Some(sky) = &self.sky_bindings {
-                    sky.bind(&mut pass, uploads);
-                    work.resource_bind_calls += 1;
-                }
+            // 透射水面需要保留水后的完整不透明颜色，不能拿含水面的表面深度做早拒。
+            // 在透射快照之前、降水和 Blend 之前，用真正的不透明主深度画天空。
+            let late_sky = !prefilled
+                && super::ScenePipelines::sky_under(self.config)
+                && self.moon_bindings.is_none()
+                && !self.mesh.indices.is_empty()
+                && views.views().len() == 1
+                && profile != RenderCanvasProfile::Cad
+                && style != CanvasDisplayStyle::Wireframe;
+            if !late_sky {
+                work += self.draw_background(&mut pass, uploads, view, prefilled);
             }
-            pass.draw(0..3, 0..1);
-            work.pipeline_bind_calls += 1;
-            work.fullscreen();
             if self.mesh.indices.is_empty() {
                 if profile != RenderCanvasProfile::Cad {
                     work +=
@@ -126,6 +130,9 @@ impl SceneRenderer {
             } else {
                 self.draw_surfaces(&mut pass, materials, uploads, style, routes, view)
             };
+            if late_sky {
+                work += self.draw_background(&mut pass, uploads, view, true);
+            }
             if profile != RenderCanvasProfile::Cad {
                 work += self.draw_precipitation(&mut pass, view.output_slot, precipitation, false);
             }
@@ -151,6 +158,46 @@ impl SceneRenderer {
             work += self.draw_authored_lines(&mut pass, uploads, view);
             work += self.draw_interaction_feedback(&mut pass, uploads, view);
         }
+        work
+    }
+
+    fn draw_background<'a>(
+        &'a self,
+        pass: &mut wgpu::RenderPass<'a>,
+        uploads: &mut FrameUploads<'_>,
+        view: &crate::canvas_wgpu::views::FrameView,
+        depth_test: bool,
+    ) -> RenderWorkStats {
+        let mut work = RenderWorkStats::default();
+        let slot = view.output_slot as usize;
+        let profile = view.profile;
+        // CAD 视口由 xor-ui Canvas 提供稳定的中性底色；天空渐变只属于场景与游戏域。
+        pass.set_pipeline(if profile == RenderCanvasProfile::Cad {
+            &self.pipelines.cad_background
+        } else if self.moon_bindings.is_some() {
+            &self.pipelines.moon.as_ref().expect("已准入月面管线").gpu
+        } else {
+            &self.pipelines.sky
+        });
+        self.light_binding(slot).retain_resources(uploads);
+        pass.set_bind_group(
+            0,
+            self.light_binding(slot).gpu(),
+            &[self.view_uniforms.offset(view.output_slot)],
+        );
+        work.resource_bind_calls += 1;
+        if profile != RenderCanvasProfile::Cad {
+            if let Some(moon) = &self.moon_bindings {
+                moon.bind(pass, uploads);
+                work.resource_bind_calls += 1;
+            } else if let Some(sky) = &self.sky_bindings {
+                sky.bind(pass, uploads);
+                work.resource_bind_calls += 1;
+            }
+        }
+        pass.draw(if depth_test { 3..6 } else { 0..3 }, 0..1);
+        work.pipeline_bind_calls += 1;
+        work.fullscreen();
         work
     }
 }

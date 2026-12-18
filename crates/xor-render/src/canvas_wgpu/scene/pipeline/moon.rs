@@ -77,6 +77,7 @@ impl ScenePipelines {
                 "Xor textured moon sky",
                 "fs_textured_sky",
                 sample_count,
+                false,
             );
             let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
                 label: Some("Xor clamped lunar discs"),

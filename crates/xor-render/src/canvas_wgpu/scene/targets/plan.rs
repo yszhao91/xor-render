@@ -162,7 +162,7 @@ impl FrameTargetLayout {
         Ok(self)
     }
 
-    /// AO原始与保边结果各1B/像素；共享Depth/Normal必须已合并到有效请求。
+    /// AO原始与保边结果各1B/像素。此时Surface必定在HDR之前，原生深度只分配一次。
     pub(in crate::canvas_wgpu) fn with_screen_ao(
         mut self,
         enabled: bool,
@@ -175,10 +175,10 @@ impl FrameTargetLayout {
         }
         let bytes = multiply(multiply(u64::from(self.width), u64::from(self.height))?, 2)?;
         if self.screen_ao {
-            self.logical_bytes -= bytes;
+            self.logical_bytes = add(self.logical_bytes - bytes, self.depth_bytes)?;
         }
         if enabled {
-            self.logical_bytes = add(self.logical_bytes, bytes)?;
+            self.logical_bytes = add(self.logical_bytes - self.depth_bytes, bytes)?;
         }
         self.screen_ao = enabled;
         Ok(self)
@@ -197,12 +197,17 @@ impl FrameTargetLayout {
                     + u32::from(self.auxiliary_outputs.depth)
                     + 2 * u32::from(self.auxiliary_outputs.motion_vectors)
             }
-            + 2 * u32::from(self.screen_ao)
+            + u32::from(self.screen_ao)
             + if self.temporal_aa {
                 3 + u32::from(self.scene_sample_count > 1)
             } else {
                 0
             }
+    }
+
+    /// 非AO图中辅助表面可能位于HDR之后，不能覆盖主深度。
+    pub(in crate::canvas_wgpu) fn shared_surface_depth(self) -> bool {
+        self.screen_ao
     }
 
     #[cfg(test)]

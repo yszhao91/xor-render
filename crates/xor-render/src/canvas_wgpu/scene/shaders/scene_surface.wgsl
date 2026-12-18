@@ -62,10 +62,13 @@ fn fs_scene(input: SceneOutput, @builtin(front_facing) front: bool) -> @location
         let receiver_normal = shadow_receiver_normal(world_dx, world_dy, input.normal, normal, front);
         thin_direct_share=select(0.0,clamp(sampled.a,0.0,1.0),material.coverage.w==1u);
         let incident_normal=thin_shadow_normal(receiver_normal,directional,thin_direct_share);
-        let shadow = shadow_visibility(input.world_position, incident_normal, directional)
-            * cloud_shadow_visibility(input.world_position, directional);
-        lit += evaluate_light(base, normal, view, directional,
-            scene.directional_radiance.xyz, metallic, roughness,optics) * shadow;
+        // 完全遮蔽时太阳项严格为零，半影仍按原完整体采样与光学模型计算。
+        let receiver_visibility = shadow_visibility(input.world_position, incident_normal, directional);
+        if receiver_visibility!=0.0 {
+            let shadow = receiver_visibility * cloud_shadow_visibility(input.world_position, directional);
+            lit += evaluate_light(base, normal, view, directional,
+                scene.directional_radiance.xyz, metallic, roughness,optics) * shadow;
+        }
         thin_direct_share=0.0;
     }
 

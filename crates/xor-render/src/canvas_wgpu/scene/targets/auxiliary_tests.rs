@@ -6,6 +6,48 @@ use crate::{
 };
 
 #[test]
+fn screen_ao_pays_for_one_native_depth_and_retains_resolved_outputs() {
+    for mode in [SceneMsaaMode::Disabled, SceneMsaaMode::Msaa4x] {
+        for taa in [false, true] {
+            let base = FrameTargetLayout::new_with_sampling(
+                &wgpu::Limits::default(),
+                [53, 21],
+                false,
+                true,
+                mode,
+            )
+            .unwrap()
+            .with_auxiliary(CanvasAuxiliaryOutputs {
+                depth: true,
+                normal_roughness: true,
+                object_id: taa,
+                motion_vectors: taa,
+            })
+            .unwrap()
+            .with_temporal_aa(taa)
+            .unwrap();
+            let shared = base.with_screen_ao(true).unwrap();
+            let requests = requests::requests(shared);
+            let count = |role| requests.iter().filter(|r| r.role == role).count();
+            assert_eq!(count(AttachmentRole::Depth), 1);
+            assert_eq!(count(AttachmentRole::AuxiliaryDepthSource), 0);
+            assert_eq!(count(AttachmentRole::AuxiliaryDepth), 1);
+            assert_eq!(requests.len(), shared.resource_count() as usize);
+            let bytes: u64 = requests
+                .iter()
+                .map(|r| r.key.logical_bytes().unwrap())
+                .sum();
+            assert_eq!(bytes, shared.logical_bytes());
+            assert_eq!(
+                bytes + 53 * 21 * 4 * u64::from(mode.sample_count()),
+                base.logical_bytes() + 53 * 21 * 2
+            );
+            assert_eq!(shared.with_screen_ao(false).unwrap(), base);
+        }
+    }
+}
+
+#[test]
 fn auxiliary_atlas_fees_match_independent_pixel_formula_for_requested_roles() {
     let extent = [37, 19];
     for samples in [SceneMsaaMode::Disabled, SceneMsaaMode::Msaa4x] {

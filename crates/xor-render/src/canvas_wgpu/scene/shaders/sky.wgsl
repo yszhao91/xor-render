@@ -11,8 +11,10 @@ fn vs_sky(@builtin(vertex_index) index: u32) -> SkyOutput {
         vec2<f32>(-1.0, 3.0),
     );
     var output: SkyOutput;
-    output.position = vec4<f32>(positions[index], 0.999, 1.0);
-    output.uv = positions[index] * 0.5 + vec2<f32>(0.5);
+    // 0..3 是原全屏，3..6 在已有不透明深度时仅绘制背景。真正远面仍由稍后的表面覆盖。
+    let vertex=positions[index%3u];
+    output.position = vec4<f32>(vertex, select(1.0,0.0,index>=3u), 1.0);
+    output.uv = vertex * 0.5 + vec2<f32>(0.5);
     return output;
 }
 

@@ -110,10 +110,42 @@ fn shadow_receiver_all_quality_families_use_geometry_plane_before_shadow_compare
                         })
                         .collect::<Vec<_>>();
                     assert_eq!(comparisons.len(), 1);
-                    assert_eq!(
-                        comparisons[0][1], result,
-                        "不能把BRDF/贴图normal当作阴影接收平面"
-                    );
+                    // 薄片会按入射面翻转几何法线，必须追到同一次几何计算，
+                    // 并证明翻转函数只能返回原法线或其相反数。
+                    let (thin, flip) = module
+                        .functions
+                        .iter()
+                        .find(|(_, f)| f.name.as_deref() == Some("thin_shadow_normal"))
+                        .unwrap();
+                    let flipped = statements
+                        .iter()
+                        .filter_map(|s| match s {
+                            Statement::Call {
+                                function,
+                                arguments,
+                                result: Some(out),
+                            } if *function == thin => Some((arguments, *out)),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>();
+                    assert_eq!(flipped.len(), 1);
+                    let (incoming, incident) = flipped[0];
+                    assert_eq!(incoming[0], result, "翻面输入必须是几何接收平面");
+                    assert_eq!(incoming[1], comparisons[0][2], "翻面与比较必须共用同一光向");
+                    assert_eq!(comparisons[0][1], incident, "不能把贴图法线传给阴影比较");
+                    let Some(Statement::Return { value: Some(ret) }) = flip.body.last() else {
+                        panic!("薄片翻面必须返回几何法线");
+                    };
+                    let Expression::Select { accept, reject, .. } = flip.expressions[*ret] else {
+                        panic!("薄片只能选择接收面朝向");
+                    };
+                    assert!(matches!(
+                        flip.expressions[reject],
+                        Expression::FunctionArgument(0)
+                    ));
+                    assert!(matches!(flip.expressions[accept], Expression::Unary {
+                        op: wgpu::naga::UnaryOperator::Negate, expr
+                    } if expr == reject));
                 }
             }
         }

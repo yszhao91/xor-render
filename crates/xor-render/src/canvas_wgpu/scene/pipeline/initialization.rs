@@ -75,6 +75,7 @@ impl ScenePipelines {
             legacy,
             &shader,
             scene_sample_count,
+            Self::sky_under(config),
             timing.as_deref_mut(),
         );
         let scene_layout = CreationTiming::pipeline(
@@ -161,6 +162,7 @@ impl ScenePipelines {
                         "Xor CAD neutral background pipeline",
                         "fs_cad_background",
                         scene_sample_count,
+                        false,
                     )
                 },
             ),

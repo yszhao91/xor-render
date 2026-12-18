@@ -15,12 +15,23 @@ pub(super) fn shader_source() -> String {
     .join("\n")
 }
 
+impl super::ScenePipelines {
+    /// 仅这些配置在视图规划阶段保证非 CAD 矩形不重叠，初始目标 alpha 为零。
+    pub(in crate::canvas_wgpu::scene) fn sky_under(
+        config: crate::production::ProductionRendererConfig,
+    ) -> bool {
+        config.screen_ao == crate::production::ScreenAoMode::Ssao
+            || config.temporal_aa != crate::production::TemporalAaMode::Disabled
+    }
+}
+
 pub(super) fn create(
     device: &wgpu::Device,
     uniform: &wgpu::BindGroupLayout,
     legacy: bool,
     main: &wgpu::ShaderModule,
     sample_count: u32,
+    under: bool,
     mut timing: Option<&mut CreationTiming>,
 ) -> (wgpu::RenderPipeline, Option<wgpu::BindGroupLayout>) {
     if legacy {
@@ -32,7 +43,7 @@ pub(super) fn create(
         );
         return (
             CreationTiming::pipeline(timing, "raster_factory", "sky_preview", || {
-                super::passes::sky_pipeline(device, main, &layout, sample_count)
+                super::passes::sky_pipeline(device, main, &layout, sample_count, under)
             }),
             None,
         );
@@ -102,6 +113,7 @@ pub(super) fn create(
             "Xor original HDR Cube sky pipeline",
             "fs_hdr_sky",
             sample_count,
+            under,
         )
     });
     (pipeline, Some(environment))

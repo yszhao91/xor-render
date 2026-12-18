@@ -31,7 +31,8 @@ impl TemporalColorUniform {
             previous_depth_params: [0.0; 4],
             flags: [0, 0, view.slot, 0],
             jitter: [view.jitter[0], view.jitter[1], 0.0, 0.0],
-            response: [0.9, 1.5, 0.01, 32.0],
+            // 混排的非时序视图权重恒为零，首帧时序视图仍需计算当前间接光。
+            response: [if view.taa { 0.9 } else { 0.0 }, 1.5, 0.01, 32.0],
         }
     }
 }

@@ -2,8 +2,8 @@
 use super::{AttachmentRequest, AttachmentRole};
 use crate::canvas::CanvasAuxiliaryOutputs;
 use crate::canvas_wgpu::{
+    scene::targets::{AttachmentKey, FrameTargetLayout, DEPTH_FORMAT, HDR_FORMAT},
     CanvasRenderError,
-    scene::targets::{AttachmentKey, DEPTH_FORMAT, FrameTargetLayout, HDR_FORMAT},
 };
 
 pub(super) fn append(layout: FrameTargetLayout, out: &mut Vec<AttachmentRequest>) {
@@ -20,15 +20,17 @@ pub(super) fn append(layout: FrameTargetLayout, out: &mut Vec<AttachmentRequest>
     };
     let outputs = layout.auxiliary_outputs;
     if !outputs.is_empty() {
-        add(
-            AuxiliaryDepthSource,
-            extent,
-            DEPTH_FORMAT,
-            layout.scene_sample_count,
-            color,
-            "Xor auxiliary depth source",
-            false,
-        );
+        if !layout.shared_surface_depth() {
+            add(
+                AuxiliaryDepthSource,
+                extent,
+                DEPTH_FORMAT,
+                layout.scene_sample_count,
+                color,
+                "Xor auxiliary depth source",
+                false,
+            );
+        }
         if outputs.normal_roughness {
             add(
                 AuxiliaryNormalSource,

@@ -114,3 +114,74 @@ fn e81_screen_ao_actual_surface_indirect_and_owned_lifecycle() {
     }
     lifecycle::run(&context);
 }
+
+#[test]
+#[ignore = "真实GPU：SSAO原生深度早拒与混合CAD保守清深度路径逐字节对照"]
+fn shared_depth_matches_clear_for_mask_blend_visible_msaa_and_taa() {
+    use crate::{
+        canvas_scene::{CanvasAtmosphere, EnvironmentMode},
+        production::TemporalAaMode,
+    };
+    let context = super::shared_surface::fixture::context(false);
+    let (mut scene, assets) = super::shared_surface::fixture::scene_assets();
+    scene.environment.mode = EnvironmentMode::Preview;
+    scene.environment.atmosphere = Some(CanvasAtmosphere::default());
+    let extent = [128, 64];
+    let views = fixture::requests(&scene, extent);
+    for (samples, visible, taa) in [
+        (SceneMsaaMode::Disabled, false, TemporalAaMode::Disabled),
+        (SceneMsaaMode::Msaa4x, true, TemporalAaMode::Disabled),
+        (SceneMsaaMode::Msaa4x, true, TemporalAaMode::Taa),
+    ] {
+        let mut options = config(samples, ScreenAoMode::Ssao, u64::MAX);
+        options.gpu_visibility = visible;
+        options.temporal_aa = taa;
+        let mut fast = renderer(&context, &scene, &assets, options);
+        let mut control = renderer(&context, &scene, &assets, options);
+        // 同一主视图加入另一个非重叠CAD视口，强制执行保守的全屏天空和完整深度重绘。
+        let a = tracked_hdr(&mut fast, &context, extent, &views[..1]);
+        let b = tracked_hdr(&mut control, &context, extent, &views);
+        let targets = fast.scene.targets.as_ref().unwrap();
+        let native = targets.auxiliary.as_ref().unwrap().views().depth_source;
+        assert_eq!(native, &targets.depth);
+        assert_eq!(native.texture().sample_count(), samples.sample_count());
+        let pixels = region(&a, extent, 0, 64);
+        assert!(pixels
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .any(|v| v[..6].iter().any(|b| *b != 0)));
+        assert_eq!(pixels, region(&b, extent, 0, 64), "{samples:?} {taa:?}");
+    }
+}
+
+#[test]
+#[ignore = "真实GPU：透射背景、天空与后方实体保真"]
+fn late_sky_preserves_transmission_snapshot_and_opaque_background() {
+    use crate::{
+        canvas_scene::{CanvasAtmosphere, EnvironmentMode},
+        production::TemporalAaMode,
+    };
+    let context = super::shared_surface::fixture::context(false);
+    let (mut scene, assets) = super::glass_transmission::fixture::data();
+    scene.environment.mode = EnvironmentMode::Preview;
+    scene.environment.atmosphere = Some(CanvasAtmosphere::default());
+    let extent = [128, 64];
+    let views = fixture::requests(&scene, extent);
+    for samples in [SceneMsaaMode::Disabled, SceneMsaaMode::Msaa4x] {
+        let mut options = config(samples, ScreenAoMode::Ssao, u64::MAX);
+        options.temporal_aa = TemporalAaMode::TaaSsil;
+        let mut single = renderer(&context, &scene, &assets, options);
+        let mut mixed = renderer(&context, &scene, &assets, options);
+        let a = tracked_hdr(&mut single, &context, extent, &views[..1]);
+        let b = tracked_hdr(&mut mixed, &context, extent, &views);
+        assert!(single.scene.glass.active && mixed.scene.glass.active);
+        let pixels = region(&a, extent, 0, 64);
+        assert!(pixels
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .any(|v| v[..6].iter().any(|b| *b != 0)));
+        assert_eq!(pixels, region(&b, extent, 0, 64), "{samples:?}");
+    }
+}

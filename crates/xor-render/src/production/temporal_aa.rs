@@ -8,4 +8,6 @@ pub enum TemporalAaMode {
     Disabled,
     /// 静态与刚体Opaque/Mask的HDR历史过滤；形变需独立真实previous支持。
     Taa,
+    /// 在时序合成前以本帧可见表面估算一次近场漫反射，额外需要法线和粗糙度。
+    TaaSsil,
 }

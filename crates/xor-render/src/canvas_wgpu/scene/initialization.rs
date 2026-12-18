@@ -177,7 +177,7 @@ impl SceneRenderer {
                 )
             }),
             author_post: Default::default(),
-            temporal_aa: super::post::TemporalAaState::new(),
+            temporal_aa: super::post::TemporalAaState::new(config),
             glass: Default::default(),
             screen_ao: Default::default(),
             local_shadows: Default::default(),

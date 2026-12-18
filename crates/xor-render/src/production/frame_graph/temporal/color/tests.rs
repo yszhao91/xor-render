@@ -276,3 +276,22 @@ fn temporal_color_rejects_aliases_incomplete_internal_inputs_and_old_depth_subst
     assert!(AuxiliaryGraphLayout::new(views, aux.source_ids()).is_err());
     assert!(super::validation::validate_frame(&layout, None, &aux, &motion, 1).is_err());
 }
+
+#[test]
+fn temporal_depth_reuse_requires_explicit_matching_surface_source() {
+    for samples in [1, 4] {
+        let mut aux = (*auxiliary(samples)).clone();
+        let mut s = sources(samples);
+        s.main_depth = aux.views()[0].source_depth;
+        let color = color_layout();
+        let motion = motion();
+        let validate = |s, aux: &AuxiliaryGraphLayout| {
+            super::validation::validate_frame(&color, Some(s), aux, &motion, samples)
+        };
+        assert!(validate(s, &aux).is_err());
+        aux.shared_main_depth = true;
+        validate(s, &aux).unwrap();
+        s.main_depth.allocation_id = aux.views()[0].depth.unwrap().allocation_id;
+        assert!(validate(s, &aux).is_err());
+    }
+}

@@ -170,6 +170,42 @@ pub(super) fn region(hdr: &[u8], extent: [u32; 2], left: usize, right: usize) ->
         .flat_map(|row| row[left * 8..right * 8].iter().copied())
         .collect()
 }
+/// TAA 依赖真实提交回执。主画面和对照画面的 HDR 都随各自的原始生产帧一次提交。
+pub(super) fn tracked_hdr(
+    renderer: &mut WgpuCanvasRenderer,
+    context: &Arc<GpuContext>,
+    extent: [u32; 2],
+    requests: &[RenderCanvasRequest],
+) -> Vec<u8> {
+    use super::super::target_budget::{probe, support};
+    let device = context.device();
+    let output = support::texture(device, FORMAT, extent);
+    let view = output.create_view(&Default::default());
+    let mut frame = context.create_frame_encoder(Some("SSAO shared depth comparison"));
+    renderer
+        .render_frame(
+            &mut frame,
+            crate::canvas_wgpu::WgpuCanvasAttachments {
+                color_view: &view,
+                resolve_target: None,
+                format: FORMAT,
+                width: extent[0],
+                height: extent[1],
+                sample_count: 1,
+            },
+            requests,
+        )
+        .unwrap();
+    let hdr = probe::draw(
+        device,
+        frame.encoder_mut(),
+        &renderer.scene.targets.as_ref().unwrap().hdr,
+        extent,
+        false,
+    );
+    context.submit_frame(frame.finish()).unwrap();
+    support::read(&hdr, 8, device, context.queue())
+}
 pub(super) fn settle(r: &mut WgpuCanvasRenderer, context: &Arc<GpuContext>) {
     super::super::target_budget::support::wait(context.device());
     drop(r.upload_pool.begin(context.device()).unwrap());

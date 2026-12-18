@@ -4,7 +4,13 @@ use wgpu::naga::{AddressSpace, ImageClass, ScalarKind, TypeInner};
 
 #[test]
 fn temporal_aa_shader_validates_actual_texture_types_and_late_uniform_256_bytes() {
-    let source = pipeline::source();
+    for ssil in [false, true] {
+        validate_shader(ssil);
+    }
+}
+
+fn validate_shader(ssil: bool) {
+    let source = pipeline::source(ssil);
     let module = wgpu::naga::front::wgsl::parse_str(&source)
         .unwrap_or_else(|error| panic!("{}", error.emit_to_string(&source)));
     wgpu::naga::valid::Validator::new(
@@ -24,17 +30,17 @@ fn temporal_aa_shader_validates_actual_texture_types_and_late_uniform_256_bytes(
         })
         .collect();
     bindings.sort_by_key(|(binding, _)| *binding);
-    assert_eq!(bindings.len(), 11);
+    assert_eq!(bindings.len(), 11 + usize::from(ssil));
     for (expected, (binding, value)) in bindings.iter().enumerate() {
         assert_eq!(*binding, expected as u32);
         assert_eq!(value.binding.as_ref().unwrap().group, 0);
-        if expected < 10 {
+        if expected != 10 {
             let TypeInner::Image {
                 class: ImageClass::Sampled { kind, multi },
                 ..
             } = &module.types[value.ty].inner
             else {
-                panic!("十个真实1×纹理");
+                panic!("必须是单采样纹理");
             };
             assert!(!multi);
             if expected == 9 {
@@ -73,7 +79,13 @@ fn temporal_aa_texture_and_uniform_limits_reject_one_less_without_creating_resou
         max_dynamic_uniform_buffers_per_pipeline_layout: 1,
         ..Default::default()
     };
-    pipeline::validate(&exact).unwrap();
+    pipeline::validate(&exact, false).unwrap();
+    assert!(pipeline::validate(&exact, true).is_err());
+    let mut ssil = exact.clone();
+    ssil.max_sampled_textures_per_shader_stage += 1;
+    assert!(pipeline::validate(&ssil, true).is_err());
+    ssil.max_bindings_per_bind_group += 1;
+    pipeline::validate(&ssil, true).unwrap();
     for limits in [
         wgpu::Limits {
             max_sampled_textures_per_shader_stage: 9,
@@ -93,7 +105,7 @@ fn temporal_aa_texture_and_uniform_limits_reject_one_less_without_creating_resou
         },
     ] {
         assert!(matches!(
-            pipeline::validate(&limits),
+            pipeline::validate(&limits, false),
             Err(crate::canvas_wgpu::CanvasRenderError::UnsupportedTemporalAa { .. })
         ));
     }

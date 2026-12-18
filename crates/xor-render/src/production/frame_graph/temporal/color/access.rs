@@ -125,6 +125,7 @@ pub(in crate::production::frame_graph) fn attach_resolve(
     imported: &ImportedColor,
     attachments: &fg::resources::Attachments,
     mut reactive_inputs: Vec<(ResourceId, AccessMode)>,
+    ssil: bool,
 ) -> Option<ResourceId> {
     let reactive = imported.reactive?;
     reactive_inputs.push((attachments.depth, AccessMode::Read));
@@ -157,6 +158,12 @@ pub(in crate::production::frame_graph) fn attach_resolve(
         fg::AuxiliaryGraphRole::PredictedPreviousDepth,
     ] {
         inputs.push((resolved(graph, auxiliary, role), AccessMode::Read));
+    }
+    if ssil {
+        inputs.push((
+            resolved(graph, auxiliary, fg::AuxiliaryGraphRole::NormalRoughness),
+            AccessMode::Read,
+        ));
     }
     inputs.extend(imported.input.iter().map(|id| (*id, AccessMode::Read)));
     inputs.push((imported.uniform.expect("颜色参数"), AccessMode::Read));

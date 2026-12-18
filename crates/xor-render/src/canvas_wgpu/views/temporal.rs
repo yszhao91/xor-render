@@ -50,6 +50,7 @@ impl FrameViewsPlan {
             view.auxiliary_outputs.depth = true;
             view.auxiliary_outputs.object_id = true;
             view.auxiliary_outputs.motion_vectors = true;
+            view.auxiliary_outputs.normal_roughness |= mode == TemporalAaMode::TaaSsil;
         }
         self
     }

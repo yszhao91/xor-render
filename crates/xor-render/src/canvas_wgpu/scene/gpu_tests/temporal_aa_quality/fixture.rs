@@ -59,12 +59,27 @@ pub(super) fn renderer(
     samples: SceneMsaaMode,
     taa: bool,
 ) -> WgpuCanvasRenderer {
-    let config = ProductionRendererConfig {
-        temporal_aa: if taa {
+    renderer_mode(
+        context,
+        scene,
+        assets,
+        samples,
+        if taa {
             TemporalAaMode::Taa
         } else {
             TemporalAaMode::Disabled
         },
+    )
+}
+pub(super) fn renderer_mode(
+    context: &Arc<GpuContext>,
+    scene: &CanvasSceneSnapshot,
+    assets: &RenderAssetSnapshot,
+    samples: SceneMsaaMode,
+    temporal_aa: TemporalAaMode,
+) -> WgpuCanvasRenderer {
+    let config = ProductionRendererConfig {
+        temporal_aa,
         scene_msaa: samples,
         gpu_visibility: false,
         gpu_environment_ibl: false,

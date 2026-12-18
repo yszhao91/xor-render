@@ -127,7 +127,15 @@ fn current_temporal_preserves_options_uv_aliases_and_rejects_unknown_mode_bytes(
     let empty =
         encode_render_asset_package(&RenderAssetSnapshot::default(), &options, limits).unwrap();
     assert_eq!(empty.metadata().len(), 344);
-    for tag in [2, 255] {
+    config.temporal_aa = TemporalAaMode::TaaSsil;
+    let ssil = RuntimeRenderOptions::new(config).unwrap();
+    let package = encode_render_asset_package(&assets, &ssil, limits).unwrap();
+    assert_eq!(package.metadata()[259], 2);
+    assert_eq!(package.payload(), encoded.payload());
+    let loaded =
+        decode_render_asset_package(package.metadata(), package.payload(), limits).unwrap();
+    assert_eq!(loaded.options.renderer_config(), config);
+    for tag in [3, 255] {
         let mut broken = encoded.metadata().to_vec();
         broken[259] = tag;
         assert!(decode_render_asset_package(&broken, encoded.payload(), limits).is_err());

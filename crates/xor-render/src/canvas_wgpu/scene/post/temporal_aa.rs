@@ -10,15 +10,18 @@ use crate::canvas_wgpu::CanvasRenderError;
 use std::sync::Arc;
 
 pub(in crate::canvas_wgpu) struct TemporalAaState {
+    ssil: bool,
     program: Option<Arc<pipeline::TemporalAaProgram>>,
     bindings: Option<bindings::TemporalAaBindings>,
 }
-pub(in crate::canvas_wgpu) struct TemporalAaProgramStage;
+pub(in crate::canvas_wgpu) struct TemporalAaProgramStage(bool);
 pub(in crate::canvas_wgpu) struct PreparedTemporalAaProgram(Arc<pipeline::TemporalAaProgram>);
 
 impl TemporalAaState {
-    pub(in crate::canvas_wgpu) fn new() -> Self {
+    pub(in crate::canvas_wgpu) fn new(config: crate::production::ProductionRendererConfig) -> Self {
         Self {
+            ssil: config.temporal_aa == crate::production::TemporalAaMode::TaaSsil
+                && config.debug_view == crate::production::DebugViewMode::Lit,
             program: None,
             bindings: None,
         }
@@ -43,8 +46,8 @@ impl TemporalAaState {
         if !enabled || self.program.is_some() {
             return Ok(None);
         }
-        pipeline::validate(&device.limits())?;
-        Ok(Some(TemporalAaProgramStage))
+        pipeline::validate(&device.limits(), self.ssil)?;
+        Ok(Some(TemporalAaProgramStage(self.ssil)))
     }
     pub(in crate::canvas_wgpu) fn publish(&mut self, prepared: PreparedTemporalAaProgram) {
         self.program = Some(prepared.0);
@@ -60,6 +63,6 @@ impl TemporalAaProgramStage {
         device: &wgpu::Device,
         _pipelines: &ScenePipelines,
     ) -> PreparedTemporalAaProgram {
-        PreparedTemporalAaProgram(Arc::new(pipeline::create(device)))
+        PreparedTemporalAaProgram(Arc::new(pipeline::create(device, self.0)))
     }
 }

@@ -1,4 +1,4 @@
-//! 十张真实纹理加256B动态lateUniform；不借含对象表的Scene BG做全屏Resolve。
+//! 十张时序纹理及可选的法线粗糙度加256B动态lateUniform；不借含对象表的Scene BG做全屏Resolve。
 use crate::canvas_wgpu::CanvasRenderError;
 use std::num::NonZeroU64;
 
@@ -6,16 +6,16 @@ pub(super) struct TemporalAaProgram {
     pub(super) layout: wgpu::BindGroupLayout,
     pub(super) pipeline: wgpu::RenderPipeline,
 }
-pub(super) fn validate(limits: &wgpu::Limits) -> Result<(), CanvasRenderError> {
+pub(super) fn validate(limits: &wgpu::Limits, ssil: bool) -> Result<(), CanvasRenderError> {
     for (limit, required, available) in [
         (
             "max_sampled_textures_per_shader_stage",
-            10,
+            10 + u64::from(ssil),
             u64::from(limits.max_sampled_textures_per_shader_stage),
         ),
         (
             "max_bindings_per_bind_group",
-            11,
+            11 + u64::from(ssil),
             u64::from(limits.max_bindings_per_bind_group),
         ),
         (
@@ -39,17 +39,26 @@ pub(super) fn validate(limits: &wgpu::Limits) -> Result<(), CanvasRenderError> {
     }
     Ok(())
 }
-pub(super) fn source() -> String {
+pub(super) fn source(ssil: bool) -> String {
+    // 普通时序路径不声明或绑定法线，保留原设备门槛。
+    let indirect = if ssil {
+        include_str!("indirect.wgsl")
+    } else {
+        "fn bounce(pixel: vec2<i32>, direct: vec3<f32>) -> vec3<f32> { return vec3<f32>(0.0); }\n"
+    };
     [
+        include_str!("../../shaders/hdr_units.wgsl"),
         include_str!("input.wgsl"),
         include_str!("sampling.wgsl"),
         include_str!("sky.wgsl"),
+        indirect,
         include_str!("resolve.wgsl"),
     ]
     .concat()
 }
-pub(super) fn create(device: &wgpu::Device) -> TemporalAaProgram {
+pub(super) fn create(device: &wgpu::Device, ssil: bool) -> TemporalAaProgram {
     let mut entries: Vec<_> = (0..10)
+        .chain(ssil.then_some(11))
         .map(|binding| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::FRAGMENT,
@@ -86,7 +95,7 @@ pub(super) fn create(device: &wgpu::Device) -> TemporalAaProgram {
     });
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("Xor HDR temporal AA shader"),
-        source: wgpu::ShaderSource::Wgsl(source().into()),
+        source: wgpu::ShaderSource::Wgsl(source(ssil).into()),
     });
     let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("Xor HDR temporal AA resolve"),

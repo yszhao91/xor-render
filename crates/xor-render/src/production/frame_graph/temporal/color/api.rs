@@ -48,7 +48,18 @@ impl CompiledProductionGraph {
         layout: Arc<TemporalColorGraphLayout>,
         sources: Option<TemporalColorGraphSources>,
     ) -> Result<Self, ProductionGraphError> {
-        if layout.enabled() && config.temporal_aa != crate::production::TemporalAaMode::Taa {
+        if config.temporal_aa == crate::production::TemporalAaMode::TaaSsil
+            && self
+                .auxiliary_outputs
+                .views()
+                .iter()
+                .any(|v| v.predicted_previous_depth.is_some() && v.normal_roughness.is_none())
+        {
+            return Err(ProductionGraphError::InvalidGraph(
+                "屏幕空间间接光需要每个时序视图的法线和粗糙度".into(),
+            ));
+        }
+        if layout.enabled() && config.temporal_aa == crate::production::TemporalAaMode::Disabled {
             return Err(ProductionGraphError::InvalidGraph(
                 "关闭TAA的配置不能导入有效颜色history".into(),
             ));

@@ -23,4 +23,6 @@ pub struct AuxiliaryGraphLayout {
     views: Vec<AuxiliaryGraphView>,
     source_ids: Option<AuxiliaryGraphBuffer>,
     accesses: Vec<AuxiliaryGraphAccess>,
+    /// 仅由实际附件计划设置，表示同帧AO的源深度就是主相机原生深度。
+    pub(crate) shared_main_depth: bool,
 }

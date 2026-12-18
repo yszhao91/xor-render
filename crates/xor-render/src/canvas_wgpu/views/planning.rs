@@ -93,7 +93,7 @@ impl FrameViewsPlan {
         let independent = requests.iter().any(|r| r.view_camera.is_some());
         // 请求共享附件时也必须有稳定且互不重叠的有效身份；相机继承语义保持原样。
         let strict_identity = ((screen_ao
-            || temporal_aa == crate::production::TemporalAaMode::Taa)
+            || temporal_aa != crate::production::TemporalAaMode::Disabled)
             && requests.iter().any(|r| {
                 r.profile != RenderCanvasProfile::Cad
                     && renderable(r)

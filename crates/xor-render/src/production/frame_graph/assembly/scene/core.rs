@@ -235,6 +235,7 @@ pub(in crate::production::frame_graph) fn build_with_scene_post_resources(
         &color_inputs,
         &attachments,
         reactive_inputs,
+        config.temporal_aa == crate::production::TemporalAaMode::TaaSsil,
     ) {
         attachments.hdr = color;
     }

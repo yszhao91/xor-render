@@ -1,7 +1,7 @@
 //! 同版获准租约映射图目录；实际GPU创建只能消费这些相同身份。
 use super::{SceneRenderer, TargetFramePlan};
 use crate::{
-    canvas_wgpu::{CanvasRenderError, scene::targets::AttachmentRole, views::FrameViewsPlan},
+    canvas_wgpu::{scene::targets::AttachmentRole, views::FrameViewsPlan, CanvasRenderError},
     production::{
         AuxiliaryGraphBuffer, AuxiliaryGraphFormat, AuxiliaryGraphLayout, AuxiliaryGraphTexture,
         AuxiliaryGraphView,
@@ -24,13 +24,18 @@ impl SceneRenderer {
                 current.clone()
             });
         }
-        let (extent, samples) = match plan {
-            TargetFramePlan::Replace { layout, .. } => (layout.extent(), layout.sample_count()),
+        let (extent, samples, shared_main_depth) = match plan {
+            TargetFramePlan::Replace { layout, .. } => (
+                layout.extent(),
+                layout.sample_count(),
+                layout.shared_surface_depth(),
+            ),
             TargetFramePlan::Reuse => {
                 let targets = self.targets.as_ref().expect("Reuse必须有当前真实附件");
                 (
                     [targets.width, targets.height],
                     targets.scene_sample_count(),
+                    targets.screen_ao_enabled(),
                 )
             }
             TargetFramePlan::NoRender => unreachable!(),
@@ -38,6 +43,12 @@ impl SceneRenderer {
         let texture = |role| -> Option<AuxiliaryGraphTexture> {
             let (lease, format) = match plan {
                 TargetFramePlan::Replace { allocations, .. } => {
+                    let role = if shared_main_depth && role == AttachmentRole::AuxiliaryDepthSource
+                    {
+                        AttachmentRole::Depth
+                    } else {
+                        role
+                    };
                     let entry = allocations.get(role)?;
                     (entry.lease(), entry.key().format)
                 }
@@ -72,7 +83,8 @@ impl SceneRenderer {
             .views()
             .iter()
             .filter(|view| !view.auxiliary_outputs.is_empty());
-        let matches = current.source_ids() == source_ids
+        let matches = current.shared_main_depth == shared_main_depth
+            && current.source_ids() == source_ids
             && current.views().len() == enabled.clone().count()
             && current
                 .views()
@@ -175,7 +187,10 @@ impl SceneRenderer {
             })
             .collect();
         AuxiliaryGraphLayout::new(entries, source_ids)
-            .map(Arc::new)
+            .map(|mut layout| {
+                layout.shared_main_depth = shared_main_depth;
+                Arc::new(layout)
+            })
             .map_err(|_| CanvasRenderError::InvalidCanvasView {
                 view_id: String::new(),
                 reason: "辅助附件图目录的身份、尺寸、请求或源目录不一致",

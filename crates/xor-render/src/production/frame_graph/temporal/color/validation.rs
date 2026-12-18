@@ -115,6 +115,14 @@ pub(super) fn validate_frame(
     for id in auxiliary
         .accesses()
         .iter()
+        // 只允许同一真实主深度本身在前置Surface写入。历史、解析输出、Reactive等继续独占。
+        .filter(|a| {
+            !(auxiliary.shared_main_depth
+                && a.role == fg::AuxiliaryGraphRole::SourceDepth
+                && a.texture == s.main_depth
+                && a.sample_count == samples
+                && a.extent == s.extent)
+        })
         .map(|a| a.texture.allocation_id)
         .chain(auxiliary.source_ids().map(|b| b.allocation_id))
         .chain(motion.buffers().iter().skip(2).map(|b| b.allocation_id))

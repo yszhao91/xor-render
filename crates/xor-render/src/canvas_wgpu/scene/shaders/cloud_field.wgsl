@@ -34,6 +34,8 @@ fn weather_cloud_density(point:vec3<f32>)->f32 {
         // 收缩端点的垂直偏移，保持云底与云顶处密度严格为零。
         let h=height+warp*(4.0*height*(1.0-height));
         density=authored_cloud_density(horizontal+vec2<f32>(billow,ripple)*0.065,h);
+        // 空体元后续只会乘有限遮罩，跳过不会改变积分点、权重或采样精度。
+        if density==0.0 {return 0.0;}
         // 覆盖度只给出区域平均值。480 m 量级的垂直气团形成连贯云隙，避免斜视时各高度噪声相互填满。
         let column=cloud_noise(vec3<f32>(horizontal*5.0,13.25))+0.33*billow+0.12*ripple;
         let edge=0.78-0.64*scene.cloud_layer.z;

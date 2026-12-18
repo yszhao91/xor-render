@@ -24,6 +24,7 @@ mod movement;
 mod oracle;
 mod quality;
 mod reactive;
+mod ssil;
 
 const EXTENT: [u32; 2] = [96, 48];
 const SCALE: u32 = 8;

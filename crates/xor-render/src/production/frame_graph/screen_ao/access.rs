@@ -16,8 +16,45 @@ pub(super) fn extend(
     let mut ids = std::collections::HashMap::new();
     let mut resources = old.resources().cloned().collect::<Vec<_>>();
     resources.sort_by_key(|r| r.id.0);
+    // SSAO提前执行Surface并完成独立解析后，主图在原生深度上继续绘制。
+    // 不增设第二资源，也不让两个同名allocation绕过图上的WAR/WAW依赖。
+    let shared = if auxiliary.shared_main_depth {
+        let depth = auxiliary
+            .accesses()
+            .iter()
+            .find(|a| a.role == fg::AuxiliaryGraphRole::SourceDepth)
+            .ok_or_else(fail)?;
+        let name = fg::auxiliary::access::resource_name(depth);
+        let surface = resources
+            .iter()
+            .find(|r| r.name == name)
+            .ok_or_else(fail)?
+            .id;
+        let base = if depth.sample_count > 1 {
+            "scene_depth_msaa"
+        } else {
+            "scene_depth"
+        };
+        let canonical = format!("{base}_allocation_{}", depth.texture.allocation_id);
+        let main = resources
+            .iter_mut()
+            .find(|r| r.name == base || r.name == canonical)
+            .ok_or_else(fail)?;
+        main.name = canonical;
+        main.size = Some(depth.texture.logical_bytes);
+        main.width = Some(depth.extent[0]);
+        main.height = Some(depth.extent[1]);
+        Some((surface, main.id))
+    } else {
+        None
+    };
     for r in resources {
-        ids.insert(r.id, graph.create_resource(r));
+        if shared.is_none_or(|(surface, _)| surface != r.id) {
+            ids.insert(r.id, graph.create_resource(r));
+        }
+    }
+    if let Some((surface, main)) = shared {
+        ids.insert(surface, ids[&main]);
     }
     let mut source = vec![];
     for access in auxiliary.accesses().iter().filter(|a| {
@@ -107,6 +144,9 @@ pub(super) fn extend(
                 vec![(filtered, A::Write)],
             );
             inputs.push((filtered, A::Read));
+            if let Some((_, main)) = shared {
+                inputs.push((ids[&main], A::Read));
+            }
             inserted = true;
         }
         // 玻璃及普通Blend也用同indirect函数；不同渲染族仍读同一真实atlas。

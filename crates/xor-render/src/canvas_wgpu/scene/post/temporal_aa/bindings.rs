@@ -1,5 +1,5 @@
 //! BG从已获准private input/candidate装配；持原owner，不能借取消颜色当baseline。
-use super::super::super::{SceneRenderer, temporal::TemporalColorBindingsSnapshot};
+use super::super::super::{temporal::TemporalColorBindingsSnapshot, SceneRenderer};
 use crate::canvas_wgpu::{resource_budget::ResourceLease, uploads::FrameUploads};
 use std::num::NonZeroU64;
 
@@ -57,6 +57,16 @@ impl SceneRenderer {
                 size: NonZeroU64::new(256),
             }),
         });
+        if self.temporal_aa.ssil {
+            entries.push(wgpu::BindGroupEntry {
+                binding: 11,
+                resource: wgpu::BindingResource::TextureView(
+                    views
+                        .normal_resolved
+                        .expect("间接光必须有同帧已解析的法线和粗糙度"),
+                ),
+            });
+        }
         let gpu = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Xor immutable HDR temporal inputs"),
             layout: &self

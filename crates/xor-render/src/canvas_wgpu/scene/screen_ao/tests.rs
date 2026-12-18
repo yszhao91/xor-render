@@ -81,17 +81,15 @@ fn e81_screen_ao_shader_view_target_budget_and_actual_graph_contract() {
         Outputs::NONE,
         "CAD不自动分配Surface"
     );
-    assert!(
-        FrameViewsPlan::plan_for_effects(
-            &[game.clone(), game.clone()],
-            [64, 32],
-            &orbit,
-            1,
-            config,
-            0
-        )
-        .is_err()
-    );
+    assert!(FrameViewsPlan::plan_for_effects(
+        &[game.clone(), game.clone()],
+        [64, 32],
+        &orbit,
+        1,
+        config,
+        0
+    )
+    .is_err());
     let mut overlap = cad;
     overlap.rect = Rect::new(31, 0, 32, 32);
     assert!(
@@ -138,9 +136,14 @@ fn e81_screen_ao_shader_view_target_budget_and_actual_graph_contract() {
             .unwrap();
         assert_eq!(
             ao.logical_bytes() - base.logical_bytes(),
-            (12 * (u64::from(mode.sample_count()) + 1) + 2) * 32 * 16
+            (8 * u64::from(mode.sample_count()) + 12 + 2) * 32 * 16
         );
-        assert_eq!(ao.resource_count() - base.resource_count(), 6);
+        assert_eq!(ao.resource_count() - base.resource_count(), 5);
+        assert_eq!(ao.with_screen_ao(true).unwrap(), ao);
+        assert_eq!(
+            ao.with_screen_ao(false).unwrap(),
+            base.with_auxiliary(outputs).unwrap()
+        );
         assert!(ao.with_auxiliary(Outputs::NONE).is_err());
         assert!(base.with_screen_ao(true).is_err());
     }
@@ -177,32 +180,26 @@ fn e81_screen_ao_shader_view_target_budget_and_actual_graph_contract() {
         graph.screen_ao_layout().uniform().unwrap().logical_bytes,
         uniform_bytes
     );
-    assert!(
-        ScreenAoGraphLayout::new(
-            [32, 16],
-            layout.views().to_vec(),
-            tex(5, 512, crate::production::AuxiliaryGraphFormat::R8Unorm),
-            layout.filtered().unwrap(),
-            ScreenAoGraphUniform {
-                allocation_id: 5,
-                logical_bytes: uniform_bytes,
-                stride: u64::from(stride)
-            },
-            &auxiliary
-        )
-        .is_err()
-    );
+    assert!(ScreenAoGraphLayout::new(
+        [32, 16],
+        layout.views().to_vec(),
+        tex(5, 512, crate::production::AuxiliaryGraphFormat::R8Unorm),
+        layout.filtered().unwrap(),
+        ScreenAoGraphUniform {
+            allocation_id: 5,
+            logical_bytes: uniform_bytes,
+            stride: u64::from(stride)
+        },
+        &auxiliary
+    )
+    .is_err());
     let off = ProductionRendererConfig::default();
-    assert!(
-        CompiledProductionGraph::compile(off)
-            .unwrap()
-            .passes()
-            .iter()
-            .all(|p| !matches!(p, P::ScreenAo | P::ScreenAoFilter))
-    );
-    assert!(
-        graph
-            .with_screen_ao_resources(off, Arc::new(layout))
-            .is_err()
-    );
+    assert!(CompiledProductionGraph::compile(off)
+        .unwrap()
+        .passes()
+        .iter()
+        .all(|p| !matches!(p, P::ScreenAo | P::ScreenAoFilter)));
+    assert!(graph
+        .with_screen_ao_resources(off, Arc::new(layout))
+        .is_err());
 }

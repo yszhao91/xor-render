@@ -41,6 +41,13 @@ impl AuxiliaryTargets {
             return None;
         }
         let get = |role| {
+            // 解析前与主图共用同一份逐样本深度。解析输出仍由独立单采样纹理持有。
+            let role =
+                if layout.shared_surface_depth() && role == AttachmentRole::AuxiliaryDepthSource {
+                    AttachmentRole::Depth
+                } else {
+                    role
+                };
             allocated
                 .iter()
                 .find(|(kind, _)| *kind == role)

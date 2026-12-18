@@ -1,7 +1,11 @@
 // Godot4.6/UnityHDRP17.0.3与CGF2020的重投影/验证/邻域裁剪原则；独立WGSL实现。
 @fragment fn fs_temporal_aa(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     let pixel = current_pixel(vec2<i32>(position.xy));
-    let current = textureLoad(current_color, pixel, 0);
+    let direct = textureLoad(current_color, pixel, 0);
+    if taa.response.x == 0.0 || !finite3(direct.rgb) { return direct; }
+    // 只从当前线性光照采样，不让上一帧的间接光递归成为光源。
+    let indirect = bounce(pixel, direct.rgb);
+    let current = vec4<f32>(direct.rgb + indirect, direct.a);
     // first/rejected/nonTAA view均精确写current，不把未初始化历史当颜色。
     if taa.flags.x == 0u || !finite3(current.rgb) { return current; }
     let neighbors = neighborhood(pixel);
@@ -42,8 +46,10 @@
     if !history_taps_valid(previous_uv, proxy.id, predicted_distance) { return current; }
     var history = history_color(previous_uv);
     if !finite3(history) { return current; }
-    let lower = max(neighbors.lower, neighbors.mean - taa.response.y * neighbors.deviation);
-    let upper = min(neighbors.upper, neighbors.mean + taa.response.y * neighbors.deviation);
+    // 将直接光邻域整体平移到当前间接光，避免平坦接收面把反射色裁掉。
+    let shift = ycocg(indirect);
+    let lower = shift + max(neighbors.lower, neighbors.mean - taa.response.y * neighbors.deviation);
+    let upper = shift + min(neighbors.upper, neighbors.mean + taa.response.y * neighbors.deviation);
     // 先计算裁剪前的偏差。风吹叶片与云影可能明度接近而色度不同，
     // 只比较裁剪后的明度会把超出当前邻域的旧色误当成稳定样本。
     let previous_ycc = ycocg(history);
