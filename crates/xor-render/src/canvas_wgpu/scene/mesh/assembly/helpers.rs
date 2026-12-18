@@ -108,8 +108,9 @@ pub(super) fn resolve_material(
     inline_graphs: &super::inline_graphs::InlineGraphPrograms,
 ) -> Result<(ResolvedRenderMaterial, bool), crate::canvas_wgpu::CanvasRenderError> {
     let requested = object.material.selected_key(slot, mesh_default);
-    if let Some(material) = requested.and_then(|key| library.get(key)) {
-        Ok((material.clone(), false))
+    let (mut material, inline) = if let Some(material) = requested.and_then(|key| library.get(key))
+    {
+        (material.clone(), false)
     } else {
         let mut material = ResolvedRenderMaterial::inline(
             format!("inline:{}:{slot}", object.id),
@@ -119,8 +120,11 @@ pub(super) fn resolve_material(
             .textures
             .clone_from(&object.material.inline_textures);
         material.program = inline_graphs.get(&object.material.inline_graph);
-        Ok((material, true))
-    }
+        (material, true)
+    };
+    // 对象开关跟随当前槽位副本，不污染其它对象共享的源材质。
+    material.thin_diffuse_from_alpha = object.material.thin_diffuse_from_alpha;
+    Ok((material, inline))
 }
 
 pub(super) fn append_object_gizmo(

@@ -69,10 +69,24 @@ fn fresnel_schlick(cos_theta: f32, f0: vec3<f32>) -> vec3<f32> {
     return f0 + (vec3<f32>(1.0) - f0) * pow(clamp(1.0 - cos_theta, 0.0, 1.0), 5.0);
 }
 
+// 仅方向光求值期间有效，默认零。保留原高光、环境、局部光及各种涂层的组合入口。
+var<private> thin_direct_share:f32;
 fn evaluate_light(base: vec3<f32>, normal: vec3<f32>, view: vec3<f32>, light: vec3<f32>,
     radiance: vec3<f32>, metallic: f32, roughness: f32, optics:SpecularSurface) -> vec3<f32> {
     let ndotl = clamp(dot(normal, light), 0.0, 1.0);
     let ndotv = clamp(dot(normal, view), 0.0, 1.0);
+    // 无厚度漫透用入射侧的余弦，背面没有镜面项。对置方向用V-L求半向，不计算零长V+L。
+    if thin_direct_share>0.0 && ndotv>0.0 && dot(normal,light)<0.0 {
+        let h=unit_direction(view-light);
+        let cosine=clamp(dot(h,view),0.0,1.0);
+        var reflected=fresnel_schlick(cosine,vec3<f32>(0.04));
+        if optics.enabled {
+            reflected=vec3<f32>(largest_specular(dielectric_specular_fresnel(optics,cosine)));
+        }
+        let projected=clamp(-dot(normal,light),0.0,1.0);
+        return (vec3<f32>(1.0)-reflected)*(1.0-metallic)*physical_reflectance(base)
+            * (thin_direct_share*projected/PI)*radiance;
+    }
     // 同时保护相反方向的零半向量，不让0/0再交给颜色clamp处理。
     if ndotl == 0.0 || ndotv == 0.0 { return vec3<f32>(0.0); }
     let half_vector = unit_direction(view + light);
@@ -90,5 +104,6 @@ fn evaluate_light(base: vec3<f32>, normal: vec3<f32>, view: vec3<f32>, light: ve
     // None逐式保留原公式；新扩展按KHR max(RGB)转标量，不产生反色漫反射。
     var diffuse = (vec3<f32>(1.0) - fresnel) * (1.0 - metallic) * reflectance * ndotl / PI;
     if optics.enabled {diffuse=(1.0-largest_specular(dielectric))*(1.0-metallic)*reflectance*ndotl/PI;}
+    diffuse*=1.0-thin_direct_share;
     return (diffuse + specular) * radiance;
 }

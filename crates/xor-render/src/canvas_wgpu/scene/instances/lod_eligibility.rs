@@ -26,6 +26,8 @@ impl InstanceRecord {
             && (self.material == object.material
                 || (numeric_material
                     && self.material.use_inline == object.material.use_inline
+                    // 开关也影响引用材质，不能由只更新内联行的数值增量吞掉。
+                    && self.material.thin_diffuse_from_alpha == object.material.thin_diffuse_from_alpha
                     && self.material.slots == object.material.slots
                     // 改图会改变原共享程序目录，不能由标量Delta吞掉。
                     && self.material.inline_graph == object.material.inline_graph

@@ -37,6 +37,9 @@ pub struct CanvasMaterialBinding {
     /// 与use_inline同源选择；None不声明图，Disabled显式恢复内建。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inline_graph: Option<xor_asset::MaterialGraphOverride>,
+    /// 双面不透明PBR的底色贴图A为方向光漫透比例。零保留原反射，几何覆盖与投影不变。
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub thin_diffuse_from_alpha: bool,
 }
 
 impl Default for CanvasMaterialBinding {
@@ -50,6 +53,7 @@ impl Default for CanvasMaterialBinding {
             },
             inline_textures: RenderMaterialTextures::default(),
             inline_graph: None,
+            thin_diffuse_from_alpha: false,
         }
     }
 }

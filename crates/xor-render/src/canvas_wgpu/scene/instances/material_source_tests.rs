@@ -1,10 +1,90 @@
 //! 材质变化只在同版本引用内计划；未获准数据与派生图/Lightmap行不得被静默覆盖。
 use super::super::{
     materials::MaterialParameters,
-    mesh::{build_scene, PrimitiveMeshes, SceneMesh},
+    mesh::{PrimitiveMeshes, SceneMesh, build_scene},
 };
 use super::*;
 use crate::production::CompiledMaterialLibrary;
+
+#[test]
+fn thin_diffuse_batching_preserves_each_opt_in_and_inline_edits() {
+    for storage in [false, true] {
+        let mut scene = CanvasSceneSnapshot::default();
+        for enabled in [false, true] {
+            let mut object =
+                CanvasSceneObject::new(format!("sheet-{enabled}"), CanvasSceneShape::Cube);
+            object.material.inline_surface.double_sided = true;
+            object.material.inline_textures.base_color = Some("pigment".into());
+            object.material.thin_diffuse_from_alpha = enabled;
+            scene.objects.push(object);
+        }
+        let mesh = build_scene(
+            &scene,
+            CanvasGizmoMode::Hidden,
+            &PrimitiveMeshes::new(),
+            &HashMap::new(),
+            &CompiledMaterialLibrary::default(),
+            storage,
+        );
+        assert_eq!(mesh.batches.len(), if storage { 1 } else { 2 });
+        let mut switches = mesh
+            .instance_materials
+            .iter()
+            .map(|slot| {
+                let row = mesh.material_parameters[*slot as usize];
+                row.validate().unwrap();
+                assert_eq!(row.flags[3], -1.);
+                assert_eq!(row.coverage[0], 0);
+                row.coverage[3]
+            })
+            .collect::<Vec<_>>();
+        switches.sort_unstable();
+        assert_eq!(switches, [0, 1]);
+        let mut cache = PersistentInstances::default();
+        cache.capture(&scene, &mesh, CanvasGizmoMode::Hidden);
+        scene.objects[1].material.thin_diffuse_from_alpha = false;
+        assert!(
+            cache
+                .plan_delta_with_mesh(&scene, &[1], CanvasGizmoMode::Hidden, storage, &mesh)
+                .is_none()
+        );
+        if storage {
+            scene.objects[1].material.thin_diffuse_from_alpha = true;
+            scene.objects[1].material.inline_surface.roughness = 0.37;
+            let plan = cache
+                .plan_delta_with_mesh(&scene, &[1], CanvasGizmoMode::Hidden, true, &mesh)
+                .unwrap();
+            assert_eq!(plan.materials.len(), 1);
+            assert_eq!(plan.materials[0].1.coverage[3], 1);
+        }
+    }
+}
+
+#[test]
+fn thin_diffuse_rejects_non_opaque_single_sided_and_missing_sources() {
+    use crate::production::RenderAlphaMode;
+    let mut binding = crate::canvas_scene::CanvasMaterialBinding {
+        thin_diffuse_from_alpha: true,
+        ..Default::default()
+    };
+    binding.inline_surface.double_sided = true;
+    assert_eq!(MaterialParameters::from_binding(&binding).coverage[3], 0);
+    binding.inline_textures.base_color = Some("pigment".into());
+    for (alpha, double_sided, unlit) in [
+        (RenderAlphaMode::Opaque, false, false),
+        (RenderAlphaMode::Mask, true, false),
+        (RenderAlphaMode::Blend, true, false),
+        (RenderAlphaMode::Opaque, true, true),
+    ] {
+        binding.inline_surface.alpha_mode = alpha;
+        binding.inline_surface.double_sided = double_sided;
+        binding.inline_surface.unlit = unlit;
+        let mut row = MaterialParameters::from_binding(&binding);
+        assert_eq!(row.coverage[3], 0);
+        row.coverage[3] = 1;
+        assert!(row.validate().is_err());
+    }
+}
 
 fn capture() -> (CanvasSceneSnapshot, PersistentInstances, SceneMesh) {
     let scene = CanvasSceneSnapshot {
@@ -75,11 +155,13 @@ fn numeric_material_plan_preserves_derived_fields_per_draw_and_drops_without_mut
     );
     let accepted = plan();
     cache.commit(accepted);
-    assert!(cache
-        .plan_delta_with_mesh(&scene, &[0, 1], CanvasGizmoMode::Hidden, true, &mesh)
-        .unwrap()
-        .materials
-        .is_empty());
+    assert!(
+        cache
+            .plan_delta_with_mesh(&scene, &[0, 1], CanvasGizmoMode::Hidden, true, &mesh)
+            .unwrap()
+            .materials
+            .is_empty()
+    );
     assert_eq!(cache.records.as_ptr(), pointer);
     assert_eq!(cache.capacity_bytes(), capacity);
 }

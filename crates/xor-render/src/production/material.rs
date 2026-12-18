@@ -102,6 +102,8 @@ pub struct RenderMaterialInstanceAsset {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedRenderMaterial {
+    /// 仅在解析具体对象的材质槽后启用，资产库和共享父材质保持关闭。
+    pub thin_diffuse_from_alpha: bool,
     /// 已按真实程序接口解析的不可变typed cells。
     pub named_parameters: xor_xsl::MaterialParameterBindings,
     pub key: String,
@@ -116,6 +118,7 @@ pub struct ResolvedRenderMaterial {
 impl ResolvedRenderMaterial {
     pub fn inline(key: impl Into<String>, surface: RenderMaterialSurface) -> Self {
         Self {
+            thin_diffuse_from_alpha: false,
             key: key.into(),
             revision: 0,
             label: "Inline Material".to_string(),

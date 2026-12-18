@@ -51,10 +51,8 @@ impl PersistentInstances {
             }
             if record.material.inline_surface != object.material.inline_surface {
                 changes.has_shading_changes = true;
-                let parameters = super::super::materials::MaterialParameters::from_inline(
-                    &object.material.inline_surface,
-                    &object.material.inline_textures,
-                );
+                let parameters =
+                    super::super::materials::MaterialParameters::from_binding(&object.material);
                 for slot in &record.inline_slots {
                     let mut current = parameters;
                     if let Some(source) = planning_mesh {

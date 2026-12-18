@@ -26,7 +26,7 @@ pub(in crate::canvas_wgpu::scene) struct MaterialParameters {
     pub sheen: [f32; 4],
     /// ABI7追加atlas affine；只有同源冷资格Ready才将optics.w置1。
     pub lightmap_atlas: [f32; 4],
-    /// mode/cutoff原位/factor原位/保留零；概率已经烤factor，Shader不二次相乘。
+    /// mode/cutoff原位/factor原位/方向光漫透开关，前三项保留原覆盖率语义。
     pub coverage: [u32; 4],
     /// ABI9追加同次named bank描述：base cell/count/layout token。
     pub named_parameters: [u32; 4],
@@ -34,7 +34,8 @@ pub(in crate::canvas_wgpu::scene) struct MaterialParameters {
 
 impl From<&ResolvedRenderMaterial> for MaterialParameters {
     fn from(material: &ResolvedRenderMaterial) -> Self {
-        let mut row = Self::from_inline(&material.surface, &material.textures);
+        let mut row = Self::from_inline(&material.surface, &material.textures)
+            .with_thin_diffuse(material.thin_diffuse_from_alpha, &material.textures);
         row.optics[2] = f32::from(material.program.is_some());
         row
     }
@@ -138,8 +139,8 @@ impl From<&RenderMaterialSurface> for MaterialParameters {
 }
 
 impl MaterialParameters {
-    /// ABI10：optics.z仅为局部0/1标记，程序由同批Host摘要选择。
-    pub(in crate::canvas_wgpu::scene) const ABI_VERSION: u32 = 10;
+    /// ABI11使用原coverage.w保留字。行长不变，Uniform批和Storage行签名均含此位。
+    pub(in crate::canvas_wgpu::scene) const ABI_VERSION: u32 = 11;
     /// 实际CPU结构即唯一字节预算/偏移来源，禁止另写历史144B或112B。
     pub(in crate::canvas_wgpu::scene) const BYTE_SIZE: u64 = std::mem::size_of::<Self>() as u64;
     pub(in crate::canvas_wgpu::scene) const WORDS: usize = std::mem::size_of::<Self>() / 4;
@@ -174,6 +175,32 @@ impl MaterialParameters {
         parameters
     }
 
+    // 材质槽和内联增量共用同一资格。没有原底色贴图时不能把白色占位当作满透。
+    fn with_thin_diffuse(
+        mut self,
+        enabled: bool,
+        textures: &crate::production::RenderMaterialTextures,
+    ) -> Self {
+        self.coverage[3] =
+            u32::from(enabled && textures.base_color.is_some() && self.thin_eligible());
+        self
+    }
+
+    fn thin_eligible(&self) -> bool {
+        self.flags[0] == 0.0
+            && self.flags[1] == 1.0
+            && self.flags[3] == -1.0
+            && self.transmission[2] == 0.0
+            && self.coverage[0] == 0
+    }
+
+    pub(in crate::canvas_wgpu::scene) fn from_binding(
+        binding: &crate::canvas_scene::CanvasMaterialBinding,
+    ) -> Self {
+        Self::from_inline(&binding.inline_surface, &binding.inline_textures)
+            .with_thin_diffuse(binding.thin_diffuse_from_alpha, &binding.inline_textures)
+    }
+
     /// 完整/稀疏上传共用预检；Blend使用独立排序/混合PSO，仍拒绝非法阈值。
     pub(in crate::canvas_wgpu::scene) fn validate(self) -> Result<(), &'static str> {
         if self.named_parameters[1] > 32
@@ -181,8 +208,11 @@ impl MaterialParameters {
         {
             return Err("命名参数descriptor count或空描述非法");
         }
-        if self.coverage[0] > 1 || self.coverage[3] != 0 {
-            return Err("面积覆盖mode/保留位必须符合显式ABI");
+        if self.coverage[0] > 1
+            || self.coverage[3] > 1
+            || (self.coverage[3] != 0 && !self.thin_eligible())
+        {
+            return Err("覆盖模式或双面不透明漫透标志与材质不符");
         }
         if self.coverage[0] == 1
             && (self.flags[3] < 0.0

@@ -11,3 +11,8 @@ fn shadow_receiver_normal(world_dx: vec3<f32>, world_dy: vec3<f32>,
     }
     return shading_fallback;
 }
+
+// 薄片用入射面的几何法线计算方向阴影偏移。即使法线贴图改变受光，也不改变偏置平面。
+fn thin_shadow_normal(receiver:vec3<f32>,light:vec3<f32>,share:f32)->vec3<f32> {
+    return select(receiver,-receiver,share>0.0 && dot(receiver,light)<0.0);
+}

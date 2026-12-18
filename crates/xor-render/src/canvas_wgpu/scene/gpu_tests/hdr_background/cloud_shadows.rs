@@ -5,6 +5,72 @@ use crate::canvas_scene::{
 };
 
 #[test]
+#[ignore = "真实GPU：方向光切换两面，验证纹理A只重分配漫反射，不改变几何覆盖"]
+fn thin_diffuse_transfers_direct_energy_without_opening_a_hole() {
+    use crate::production::{RenderTextureAsset, RenderTextureMip};
+    let context = super::super::data_layers::fixture::context(true);
+    let assets = RenderAssetSnapshot {
+        textures: vec![RenderTextureAsset {
+            key: "pigment".into(),
+            revision: 1,
+            srgb: true,
+            cooked_bc7: None,
+            mip_provenance: Some(
+                xor_asset::TextureMipProvenance::v1(xor_asset::TextureMipRecipe::Color {
+                    alpha: xor_asset::TextureAlphaFilter::Independent,
+                })
+                .unwrap(),
+            ),
+            mips: vec![RenderTextureMip {
+                width: 1,
+                height: 1,
+                rgba8: vec![225, 210, 173, 128].into(),
+            }],
+        }],
+        ..Default::default()
+    };
+    let mut scene = CanvasSceneSnapshot::default();
+    let mut sheet = CanvasSceneObject::new("thin-sheet", CanvasSceneShape::Cube);
+    sheet.scale = [30., 0.05, 30.];
+    sheet.material.use_inline = true;
+    sheet.material.inline_surface.double_sided = true;
+    sheet.material.inline_surface.roughness = 0.8;
+    sheet.material.inline_textures.base_color = Some("pigment".into());
+    scene.objects.push(sheet);
+    let mut sun = CanvasSceneLight::new("sun", CanvasLightKind::Directional);
+    sun.intensity = 50_000.;
+    sun.direction = [0., -1., 0.];
+    scene.lights.push(sun);
+    let mut renderer = fixture::renderer(&context, &scene, &assets);
+    let mut requests = fixture::views();
+    let camera = &mut requests[1].view_camera.as_mut().unwrap().camera;
+    camera.position = [0., 6., 3.];
+    camera.target = Some([0., 0., 0.]);
+    let mut sample = |vertical, enabled| {
+        scene.lights[0].direction[1] = vertical;
+        scene.objects[0].material.thin_diffuse_from_alpha = enabled;
+        renderer.set_scene(&scene);
+        let capture = fixture::encode(&mut renderer, &context, &requests).submit(&context);
+        reference::pixel(&capture.hdr, 24, 16)
+    };
+    let front = sample(-1., false);
+    let partial = sample(-1., true);
+    let back = sample(1., false);
+    let through = sample(1., true);
+    for pixel in [front, partial, back, through] {
+        assert_eq!(pixel[3], 1.);
+    }
+    for c in 0..3 {
+        let loss = front[c] - partial[c];
+        let gain = through[c] - back[c];
+        assert!(
+            loss > 0. && gain > 0. && (loss - gain).abs() < 0.02 * loss,
+            "通道{c}，前面减少{loss}，背面增加{gain}"
+        );
+    }
+}
+
+#[test]
 #[ignore = "真实GPU：云影衰减天空方向灯，闪电照亮不透明地表，同帧局部布局不变"]
 fn cloud_shadows_and_lightning_reach_lit_surfaces() {
     let context = super::super::data_layers::fixture::context(true);

@@ -6,7 +6,7 @@
 //! 上述SHA只标记历史底稿，当前参考不再是该原件的逐字副本。
 use super::super::bounds::SceneBounds;
 use super::super::materials::MaterialParameters;
-use super::super::mesh::{build_scene, geometry::business_tint, PrimitiveMeshes, SceneMesh};
+use super::super::mesh::{PrimitiveMeshes, SceneMesh, build_scene, geometry::business_tint};
 use super::*;
 use crate::canvas_wgpu::object_transform;
 use crate::production::{
@@ -31,11 +31,12 @@ impl FrozenChanges {
         assert_eq!(self.surfaces, current.surfaces);
         assert_eq!(self.writes, current.writes);
         assert_eq!(self.materials, current.materials);
-        assert!(self
-            .transforms
-            .iter()
-            .copied()
-            .eq(current.prepared_transforms()));
+        assert!(
+            self.transforms
+                .iter()
+                .copied()
+                .eq(current.prepared_transforms())
+        );
     }
 
     pub(super) fn assert_reference(&self, other: &Self) {
@@ -112,10 +113,7 @@ pub(super) fn plan<const RESERVE: bool>(
             return None;
         }
         if record.material.inline_surface != object.material.inline_surface {
-            let parameters = MaterialParameters::from_inline(
-                &object.material.inline_surface,
-                &object.material.inline_textures,
-            );
+            let parameters = MaterialParameters::from_binding(&object.material);
             changes
                 .materials
                 .extend(record.inline_slots.iter().map(|slot| (*slot, parameters)));

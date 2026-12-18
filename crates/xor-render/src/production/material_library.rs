@@ -132,6 +132,7 @@ fn resolve(
             return Err("Surface材质/实例不能引用PostProcess域".into());
         }
         ResolvedRenderMaterial {
+            thin_diffuse_from_alpha: false,
             key: asset.key.clone(),
             revision: asset.revision,
             label: asset.label.clone(),

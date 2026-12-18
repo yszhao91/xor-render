@@ -61,10 +61,13 @@ fn fs_scene(input: SceneOutput, @builtin(front_facing) front: bool) -> @location
     if (input.interaction_lighting.y & scene.directional_direction.mask) != 0u {
         let directional = normalize(-scene.directional_direction.xyz);
         let receiver_normal = shadow_receiver_normal(world_dx, world_dy, input.normal, normal, front);
-        let shadow = shadow_visibility(input.world_position, receiver_normal, directional)
+        thin_direct_share=select(0.0,clamp(sampled.a,0.0,1.0),material.coverage.w==1u);
+        let incident_normal=thin_shadow_normal(receiver_normal,directional,thin_direct_share);
+        let shadow = shadow_visibility(input.world_position, incident_normal, directional)
             * cloud_shadow_visibility(input.world_position, directional);
         lit += evaluate_light(base, normal, view, directional,
             scene.directional_radiance.xyz, metallic, roughness,optics) * shadow;
+        thin_direct_share=0.0;
     }
 
     lit = local_lighting(lit, input, base, normal, view, metallic, roughness,optics);

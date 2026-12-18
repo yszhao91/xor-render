@@ -16,7 +16,7 @@ struct MaterialParams {
     sheen: vec4<f32>,
     // ABI7/192B；旧176B各字段偏移不变。
     lightmap_atlas: vec4<f32>,
-    // ABI8独立208B，保192B前缀；mode/原cutoff位/原factor位/保留。
+    // ABI11沿用原行宽。mode/原cutoff位/原factor位/底色A驱动的方向光漫透。
     coverage: vec4<u32>,
     // ABI9/224B；真实参数银行的cell范围和布局交叉检查。
     named_parameters: vec4<u32>,
