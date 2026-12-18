@@ -266,7 +266,13 @@ pub(in crate::canvas_wgpu::scene) fn build_scene_with_lightmaps<const STREAM: bo
         output.visible_objects += u32::from(object.visible);
         output.shadow_caster_opt_in_count += usize::from(object.shadow_caster_policy.is_opt_in());
         output.shadow_casters += u32::from(shadow_caster);
-        if !feedback && object.visible && object.selected && gizmo_mode != CanvasGizmoMode::Hidden {
+        // 后台编辑场景预留工具实例，选择只写显示层，不再重建整个几何银行。
+        let interactive = !STREAM && assets.joint_cpu_limit.is_some();
+        if !feedback
+            && object.visible
+            && (object.selected || interactive)
+            && gizmo_mode != CanvasGizmoMode::Hidden
+        {
             gizmos.push(object);
         }
     }

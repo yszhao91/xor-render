@@ -20,9 +20,17 @@ fn build(
     cancel: Option<&AtomicBool>,
     joint: Option<u64>,
 ) -> Result<SceneMesh, CanvasRenderError> {
+    with_mode(scene, cancel, joint, CanvasGizmoMode::Hidden)
+}
+fn with_mode(
+    scene: &CanvasSceneSnapshot,
+    cancel: Option<&AtomicBool>,
+    joint: Option<u64>,
+    mode: CanvasGizmoMode,
+) -> Result<SceneMesh, CanvasRenderError> {
     build_scene_with_lightmaps::<false>(
         scene,
-        CanvasGizmoMode::Hidden,
+        mode,
         &PrimitiveMeshes::new(),
         SceneMeshAssetView {
             meshes: &HashMap::new(),
@@ -122,4 +130,25 @@ fn scene_cpu_preparation_original_full_validator_keeps_bad_some_and_returns_same
     });
     assert!(crate::production::validate_render_scene_assets_prepared(&scene, &bad).is_err());
     assert!(crate::production::validate_render_scene_assets(&scene, &bad).is_err());
+}
+
+#[test]
+fn scene_cpu_preparation_selection_updates_tool_without_repacking_pages() {
+    let mut scene = scene();
+    let mode = CanvasGizmoMode::Move;
+    let mesh = with_mode(&scene, None, Some(1 << 20), mode).unwrap();
+    let mut cache = super::super::instances::PersistentInstances::default();
+    cache.capture(&scene, &mesh, mode);
+    assert_eq!(mesh.gizmo_instances.len(), 2);
+    let tool = mesh.gizmo_instances[0].0;
+    assert_eq!(mesh.instances[tool as usize].layers(), 0);
+    for selected in [true, false] {
+        scene.objects[0].selected = selected;
+        let changes = cache
+            .plan_with_mesh(&scene, mode, &mesh)
+            .expect("选择不重建几何");
+        let row = changes.writes.iter().find(|(i, _)| *i == tool).unwrap();
+        assert_eq!(row.1.layers() != 0, selected);
+        cache.commit(changes);
+    }
 }

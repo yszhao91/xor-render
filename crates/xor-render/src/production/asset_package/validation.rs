@@ -217,7 +217,20 @@ fn texture_names(
 pub(in crate::production) fn validate_snapshot_for_scene(
     assets: &RenderAssetSnapshot,
 ) -> Result<CompiledMaterialLibrary, Error> {
-    let limits = Limits::default();
+    // 已构造的地形持有同一批 Arc。此处只建借用索引，不再次解码或分配这些数组。
+    // 普通资产仍按原限额核验，文件读写入口继续严格采用调用方给出的容量。
+    let mut limits = Limits::default();
+    for pair in &assets.terrain_grids {
+        let bytes = pair.working_bytes();
+        for value in [
+            &mut limits.max_payload_bytes,
+            &mut limits.max_decoded_payload_bytes,
+        ] {
+            *value = value
+                .checked_add(bytes)
+                .ok_or_else(|| Error::invalid("地形", pair.mesh_key(), "场景驻留容量溢出"))?;
+        }
+    }
     let mut stats = Stats::default();
     counts(assets, limits, &mut stats)?;
     let _banks = SourceBanks::collect(assets, limits, &mut stats)?;

@@ -74,9 +74,10 @@ impl PersistentInstances {
             if state == record.state {
                 continue;
             }
-            // 增删工具实例改变批次；工具用自身作者基底，不跟随对象缩放/旋转。
+            // 无预留实例的旧路径仍需完整装配。编辑场景选中和取消只改工具层。
             if object.visible
                 && gizmo_mode != CanvasGizmoMode::Hidden
+                && record.gizmo_slots.is_empty()
                 && state.selected != record.state.selected
             {
                 return None;
@@ -112,7 +113,8 @@ impl PersistentInstances {
                     .writes
                     .extend(record.slots.iter().map(|slot| (*slot, instance)));
             }
-            if (state.position != record.state.position
+            if (state.selected != record.state.selected
+                || state.position != record.state.position
                 || state.gizmo_basis != record.state.gizmo_basis
                 || state.layers != record.state.layers
                 || state.lighting_layers != record.state.lighting_layers)
@@ -121,6 +123,7 @@ impl PersistentInstances {
                 if RESERVE_DELTA && changes.writes.is_empty() {
                     changes.writes.reserve(changed_capacity);
                 }
+                let layers = if state.selected { state.layers } else { 0 };
                 let gizmo = if state.position == record.state.position
                     && state.gizmo_basis == record.state.gizmo_basis
                 {
@@ -132,13 +135,13 @@ impl PersistentInstances {
                 .unwrap_or_else(|| {
                     SceneInstance::new(state.gizmo_basis.transform(state.position), [1.0; 4])
                 })
-                .with_layers(state.layers)
+                .with_layers(layers)
                 .with_lighting_layers(state.lighting_layers)
                 .with_debug_passthrough();
                 changes.metadata.push(ObjectMetaWrite {
                     owner: ObjectKey::Gizmo(record.id.clone()),
                     interaction_flags: 4,
-                    layers: state.layers,
+                    layers,
                     lighting_layers: state.lighting_layers,
                     shadow_flags: 0,
                 });

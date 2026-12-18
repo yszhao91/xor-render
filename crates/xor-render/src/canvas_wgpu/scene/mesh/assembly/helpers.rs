@@ -131,19 +131,34 @@ pub(super) fn append_object_gizmo(
     parameters: &mut HashMap<super::ParameterKey, u32>,
     storage_parameters: bool,
 ) {
-    let index_start = output.indices.len() as u32;
-    append_gizmo(
-        &mut output.vertices,
-        &mut output.indices,
-        vec3([0.0; 3]),
-        gizmo_mode,
-        primitives,
-    );
+    // 同一装配的工具模式一致。复用唯一索引区间，每个锚点仅增加实例。
+    let index_start = if output.gizmo_instances.is_empty() {
+        let start = output.indices.len() as u32;
+        append_gizmo(
+            &mut output.vertices,
+            &mut output.indices,
+            vec3([0.0; 3]),
+            gizmo_mode,
+            primitives,
+        );
+        start
+    } else {
+        output
+            .batches
+            .last()
+            .expect("工具批次连续追加")
+            .indices
+            .start
+    };
     let instance_start = output.instances.len() as u32;
     output.instances.push(
         SceneInstance::new(object.gizmo_basis.transform(object.position), [1.0; 4])
             .with_debug_passthrough()
-            .with_layers(object.layers.bits())
+            .with_layers(if object.selected {
+                object.layers.bits()
+            } else {
+                0
+            })
             .with_lighting_layers(object.lighting_layers.bits()),
     );
     output.instance_objects.push(None);
@@ -215,12 +230,14 @@ pub(super) fn append_scene_gizmos(
     assets: &SceneMeshAssetView<'_>,
 ) -> Result<(), crate::canvas_wgpu::CanvasRenderError> {
     for object in gizmos {
-        geometry_family::check_gizmo(
-            output,
-            gizmo_mode,
-            primitives,
-            assets.geometry_prepare_limit_bytes,
-        )?;
+        if output.gizmo_instances.is_empty() {
+            geometry_family::check_gizmo(
+                output,
+                gizmo_mode,
+                primitives,
+                assets.geometry_prepare_limit_bytes,
+            )?;
+        }
         append_object_gizmo(
             output,
             object,
