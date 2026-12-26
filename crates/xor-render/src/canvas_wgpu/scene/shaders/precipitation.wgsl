@@ -52,7 +52,7 @@ fn precip_unit(key: u32) -> f32 {
     let cross_axis = cross(ray,axis);
     var side = vec3<f32>(1,0,0);
     if dot(cross_axis,cross_axis)>0.000001 {side=normalize(cross_axis);}
-    let along = select(axis,cross(side,ray),snow);
+    let along = cross(side,ray);
     // 雨滴直径约2–4.5毫米，雪片约7–16毫米。按实际相机投影抗锯齿，
     // 小于一个像素的投影扩大栅格覆盖，并按原始覆盖率降低透明度。
     let physical = select(0.0016,0.006,snow)*(0.6 + 0.8*jitter.x);
@@ -62,14 +62,17 @@ fn precip_unit(key: u32) -> f32 {
     let pixels_per_m = length((projected_side.xy-center.xy/center.w*projected_side.w)*scene.viewport_rect.zw)/(2.0*center.w);
     let half_width = max(physical,0.55/max(0.001,pixels_per_m));
     let coverage = physical / half_width;
-    let half_length = select(0.070+0.045*jitter.y,half_width+gust*min(length(cross(ray,velocity)),12.0)/240.0,snow);
+    // 近雨滴按约 0.01 s 的曝光投影，迎面落下时只留下短小亮点。
+    let projected_speed=length(cross(ray,velocity));
+    let rain_length=max(half_width,projected_speed*(0.004+0.002*jitter.y));
+    let half_length = select(rain_length,half_width+gust*min(projected_speed,12.0)/240.0,snow);
     let world = eye + delta + side * (uv.x * half_width) + along * (uv.y * half_length);
     // 六面边缘均淡出，改变相机所属格时没有突现平面；近裁剪处也淡出。
     let box_edge = max(max(abs(delta.x)/10.0,abs(delta.z)/10.0),abs(delta.y)/6.0);
     let fade = (1.0-smoothstep(0.8,1.0,box_edge))*smoothstep(0.12,0.50,range);
     let daylight = clamp(dot(scene.directional_radiance.xyz,vec3<f32>(0.2126,0.7152,0.0722)),0.0,4.0);
     let color = select(vec3<f32>(0.68,0.78,0.88),vec3<f32>(0.92,0.95,1.0),snow) * (0.06+daylight);
-    return PrecipVertex(scene.view_projection*vec4<f32>(world,1.0),uv,vec4<f32>(encode_hdr(color),fade*coverage*select(0.62,0.9,snow)),world);
+    return PrecipVertex(scene.view_projection*vec4<f32>(world,1.0),uv,vec4<f32>(encode_hdr(color),fade*coverage*select(0.24,0.9,snow)),world);
 }
 
 fn precipitation_alpha(v: PrecipVertex) -> f32 {

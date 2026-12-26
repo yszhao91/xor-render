@@ -57,8 +57,10 @@ fn heightfield_terrain_actual_gpu_lod_seams_actor_ids_and_lifetime() {
         .iter()
         .all(|id| id.as_deref() == Some("terrain-actor")));
     variants::precise_and_shadow(&context, &scene, &assets, config, &views);
-    lifecycle::frames(&mut actual, &context, &scene, &assets, &views);
+    // 负控重放的是冷启动视图。交换 object_id 与取消恢复会累积其它表面变体，
+    // 不能拿后续帧的常驻管线总数作为首帧必需数。
     lifecycle::early_rejection(&context, &scene, &assets, config, &views, &actual);
+    lifecycle::frames(&mut actual, &context, &scene, &assets, &views);
     lifecycle::last_owner(actual, &context);
     let weak = super::shared_surface::fixture::context(true);
     let mut a = f::renderer(&weak, &scene, &assets, config, false);

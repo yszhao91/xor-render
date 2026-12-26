@@ -36,22 +36,29 @@ fn taps(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
             .unwrap();
         }
     }
-    code.push_str("return r; }\nlet tri=ag_terrain_triangle(uv);\nfor(var i=0u;i<3u;i++) {\nlet tap=ag_terrain_tap(uv,tri.ids[i],origin,border,margin);\n");
-    for &slot in slots {
-        let (_, tex, smp, _) = sampling::slot_info(slot);
-        let sample = format!("textureSampleLevel({tex},{smp},tap.coordinate,lod)");
-        let sample = if slot == 1 {
-            format!("ag_terrain_unrotate_normal({sample},tap.seed)")
-        } else {
-            sample
-        };
+    // 与单槽路径一致，显式给出三个地址，避免动态索引和逐顶点重复分支。
+    code.push_str("return r; }\nlet tri=ag_terrain_triangle(uv);\n");
+    for i in 0..3 {
         writeln!(
             code,
-            "if (enabled & (1u<<{slot}u))!=0u {{r.s{slot}+={sample}.rgb*tri.weights[i];}}"
+            "let tap{i}=ag_terrain_tap(uv,tri.ids[{i}],origin,border,margin);"
         )
         .unwrap();
     }
-    code.push_str("}\n");
+    for &slot in slots {
+        let (_, tex, smp, _) = sampling::slot_info(slot);
+        writeln!(code, "if (enabled & (1u<<{slot}u))!=0u {{").unwrap();
+        for i in 0..3 {
+            let sample = format!("textureSampleLevel({tex},{smp},tap{i}.coordinate,lod)");
+            let sample = if slot == 1 {
+                format!("ag_terrain_unrotate_normal({sample},tap{i}.seed)")
+            } else {
+                sample
+            };
+            writeln!(code, "r.s{slot}+={sample}.rgb*tri.weights[{i}];").unwrap();
+        }
+        code.push_str("}\n");
+    }
     if slots.contains(&1) {
         code.push_str(
             "r.s1=mix(r.s1,vec3<f32>(0.5,0.5,1.0),smoothstep(0.125,0.25,exp2(lod)/width));\n",
@@ -64,7 +71,15 @@ fn filter(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
     writeln!(code, "fn ag_group_filter_{mask}(uv:vec2<f32>,gx:vec2<f32>,gy:vec2<f32>,origin:vec2<f32>,border:f32,dim:vec2<f32>,maximum:f32,enabled:u32)->{ty} {{").unwrap();
     code.push_str("let span=0.5-2.0*border;let shape=ag_terrain_filter(gx*dim,gy*dim,dim.x*span);let lod=ag_terrain_phase_lod(shape.footprint,dim.x*span,maximum);let margin=vec2<f32>(0.5*exp2(min(lod+1.0,maximum)))/dim;\n");
     writeln!(code, "var total:{ty};").unwrap();
-    code.push_str("let count=ag_terrain_sample_count(shape,margin);for(var i=0u;i<count;i++){\nlet point=ag_terrain_sample_point(uv,shape,i,count);\n");
+    code.push_str("let count=ag_terrain_sample_count(shape,margin);");
+    writeln!(
+        code,
+        "if count==1u {{return ag_group_sample_{mask}(uv,origin,border,margin,lod,dim.x,enabled);}}"
+    )
+    .unwrap();
+    code.push_str(
+        "for(var i=0u;i<count;i++){\nlet point=ag_terrain_sample_point(uv,shape,i,count);\n",
+    );
     writeln!(
         code,
         "let v=ag_group_sample_{mask}(point,origin,border,margin,lod,dim.x,enabled);"
@@ -103,7 +118,10 @@ fn layer(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
     writeln!(code, "}}let v=ag_group_filter_{mask}(uv*inverse,gx*inverse*span,gy*inverse*span,origin,border,dim,maximum,enabled);").unwrap();
     for &slot in slots {
         if slot == 1 {
-            code.push_str("if (enabled & 2u)!=0u {let n=normalize(v.s1*2.0-vec3<f32>(1.0));r.s1+=ag_terrain_whiteout(n,g,t,b,face)*weight;}\n");
+            // 合并槽只复用细节层的地址，法线仍需在白化投影前补回中尺度起伏。
+            // 从原始导数取长轴，使单采样和多次各向异性采样采用同一过渡。
+            let (_, tex, smp, _) = sampling::slot_info(slot);
+            writeln!(code, "if (enabled & 2u)!=0u {{let major=max(length(gx*inverse*span*dim),length(gy*inverse*span*dim));let normal=ag_terrain_meso({tex},{smp},uv*inverse,origin,border,dim,span,major,maximum,v.s1);let n=normalize(normal*2.0-vec3<f32>(1.0));r.s1+=ag_terrain_whiteout(n,g,t,b,face)*weight;}}").unwrap();
         } else {
             writeln!(code, "r.s{slot}+=v.s{slot}*weight;").unwrap();
         }

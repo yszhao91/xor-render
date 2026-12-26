@@ -119,7 +119,28 @@ pub(super) fn early_rejection(
     assert_eq!(budget.used_bytes(), before);
     assert!(quota.scene.lod.is_none());
     assert!(quota.scene.terrain_programs.is_none());
-    let required = measured.diagnostics().scene_programs.prepared_pipelines;
+    let first = measured.diagnostics().scene_programs;
+    // 无贴图快路径可按额度省略。零额度预检直接读取同一视图真正不可省略的联合需求，
+    // 再逐一检查差一条、恰好够用两侧，不能把可选优化也计入必须拒绝的边界。
+    let mut probe = f::renderer(
+        context,
+        scene,
+        assets,
+        ProductionRendererConfig {
+            scene_optional_pipeline_limit: 0,
+            ..config
+        },
+        false,
+    );
+    let required = match capture::encode(&mut probe, context, views).err() {
+        Some(crate::canvas_wgpu::CanvasRenderError::SceneProgramBudgetExceeded {
+            prepared_pipelines: 0,
+            requested_pipelines,
+            max_pipelines: 0,
+        }) => requested_pipelines,
+        other => panic!("零额度必须返回首帧需求 {other:?}"),
+    };
+    assert!(required <= first.frame_created_pipelines);
     assert!(required >= 3);
     let mut pso = f::renderer(
         context,
@@ -131,12 +152,26 @@ pub(super) fn early_rejection(
         },
         false,
     );
-    assert!(matches!(
-        capture::encode(&mut pso, context, views),
-        Err(crate::canvas_wgpu::CanvasRenderError::SceneProgramBudgetExceeded { .. })
-    ));
+    let error = capture::encode(&mut pso, context, views).err();
+    assert!(
+        matches!(
+            error,
+            Some(crate::canvas_wgpu::CanvasRenderError::SceneProgramBudgetExceeded {
+                prepared_pipelines, requested_pipelines, max_pipelines
+            }) if prepared_pipelines + requested_pipelines == required && max_pipelines == required - 1
+        ),
+        "冷启动可选管线诊断 {first:?}，拒绝结果 {error:?}"
+    );
     assert!(pso.scene.terrain_programs.is_none());
     assert_eq!(pso.scene.lod_budget.used_bytes(), 0);
+    pso.scene.config.scene_optional_pipeline_limit = required;
+    let exact_frame = capture::encode(&mut pso, context, views).unwrap();
+    capture::submit(exact_frame, context, "heightfield-exact-pipelines");
+    assert!(pso.scene.terrain_programs.is_some());
+    assert_eq!(
+        pso.diagnostics().scene_programs.frame_created_pipelines,
+        required
+    );
 }
 pub(super) fn last_owner(actual: WgpuCanvasRenderer, context: &Arc<xor_gpu::GpuContext>) {
     let held = owners(&actual);

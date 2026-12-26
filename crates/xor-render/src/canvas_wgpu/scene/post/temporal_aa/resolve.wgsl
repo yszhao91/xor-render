@@ -40,19 +40,9 @@
         motion_pixels = length((uv - previous_uv) * taa.current_rect.zw);
     }
     if !history_taps_valid(previous_uv, proxy.id, predicted_distance) {
-        // 细叶旁的最近表面通常偏离像素中心。静止轮廓若投影到了另一层，
-        // 只允许当前中心表面凭自身的零运动、预测深度和身份重新证明历史。
-        // 风动、透明、真实露出、天空或相机移动均不能借邻居的历史。
-        if !neighbors.edge || motion_pixels != 0.0 || all(proxy.pixel == pixel) { return fallback; }
-        let center_id = textureLoad(current_id, pixel, 0).r;
-        if center_id == 0u { return fallback; }
-        let center_motion = textureLoad(current_motion, pixel, 0);
-        if center_motion.w < 0.5 || center_motion.z < 0.5 || !finite2(center_motion.xy)
-            || any(physical_motion(center_motion.xy) != vec2<f32>(0.0)) { return fallback; }
-        let center_distance = view_depth(textureLoad(predicted_depth, pixel, 0).r);
-        if !finite(center_distance) || !history_taps_valid(uv, center_id, center_distance) {
-            return fallback;
-        }
+        // 最近表面重投影失败时，仅允许慢于每帧 1/8 像素的覆盖在原像素重验。
+        // 仍需检查旧层本身，不能凭最近代理的速度放行远层。快速运动只重建当前帧。
+        if !neighbors.edge || motion_pixels > 0.125 || !coverage_history(pixel,uv,neighbors.multi_surface) { return fallback; }
         previous_uv = uv;
     }
     var history = history_color(previous_uv);

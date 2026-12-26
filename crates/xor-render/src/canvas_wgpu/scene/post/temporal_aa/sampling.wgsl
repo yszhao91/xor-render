@@ -9,29 +9,61 @@ fn history_position(uv: vec2<f32>) -> vec2<f32> {
 // 颜色双线性足迹与资格检查共用同一clamp；nearest合格不代表其余颜色tap同源。
 // 零权重tap不参与；sky只接受背景ID0，几何逐tap沿原预测深度阈值检查。
 // 任一真实旧Blend/工具覆盖均拒绝；当前遮罩为零也不能证明旧HDR干净。
+fn valid_history_pixel(tap: vec2<i32>, token: u32, predicted_distance: f32) -> bool {
+    if textureLoad(previous_reactive, tap, 0).r > 0.0 ||
+        textureLoad(previous_id, tap, 0).r != token { return false; }
+    if token == 0u { return true; }
+    let distance = view_depth(textureLoad(previous_depth, tap, 0).r);
+    return finite(distance) && abs(distance - predicted_distance) <= taa.response.z * predicted_distance;
+}
+
 fn history_taps_valid(uv: vec2<f32>, token: u32, predicted_distance: f32) -> bool {
     let position = history_position(uv);
     let base = vec2<i32>(floor(position));
     let fraction = fract(position);
+    if all(fraction == vec2<f32>(0.0)) {
+        return valid_history_pixel(previous_pixel(base), token, predicted_distance);
+    }
     for (var y = 0; y < 2; y++) {
         for (var x = 0; x < 2; x++) {
             let weight_x = select(1.0 - fraction.x, fraction.x, x == 1);
             let weight_y = select(1.0 - fraction.y, fraction.y, y == 1);
             if weight_x == 0.0 || weight_y == 0.0 { continue; }
             let tap = previous_pixel(base + vec2<i32>(x, y));
-            if textureLoad(previous_reactive, tap, 0).r > 0.0 { return false; }
-            if textureLoad(previous_id, tap, 0).r != token { return false; }
-            if token != 0u {
-                let distance = view_depth(textureLoad(previous_depth, tap, 0).r);
-                if !finite(distance)
-                    || abs(distance - predicted_distance) > taa.response.z * predicted_distance {
-                    return false;
-                }
-            }
+            if !valid_history_pixel(tap, token, predicted_distance) { return false; }
         }
     }
     return true;
 }
+// 细叶的一像素足迹可能交替命中数个表面。只有上次的获胜面仍在当前足迹内，
+// 且自身运动与预测深度独立成立，才允许复用原像素已积分的覆盖色。禁止从旁边借颜色。
+fn coverage_history(pixel: vec2<i32>, uv: vec2<f32>, layered: bool) -> bool {
+    if any(taa.previous_rect.zw != taa.current_rect.zw) { return false; }
+    let tap = previous_pixel(pixel - vec2<i32>(taa.current_rect.xy) + vec2<i32>(taa.previous_rect.xy));
+    if textureLoad(previous_reactive,tap,0).r > 0.0 { return false; }
+    let id = textureLoad(previous_id,tap,0).r;
+    // 单层细枝一度完全落在像素之间时，背景无遮挡；下一帧不能用它冲淡新出现的细枝。
+    // 只有三种以上身份交叠的足迹才重验非中心层。普通轮廓保持中心同源的规则。
+    if !layered && id != textureLoad(current_id,pixel,0).r { return false; }
+    if id == 0u {
+        let sky = sky_previous_uv(uv);
+        if sky.z == 0.0 || length(physical_motion(uv-sky.xy)*taa.current_rect.zw) > 0.125 { return false; }
+    }
+    for (var i=0; i<9; i++) {
+        // 先查中心，其余八点按行走。运动和预测深度只为命中的身份读取。
+        let k = (i + 4) % 9;
+        let p = current_pixel(pixel + vec2<i32>(k%3-1,k/3-1));
+        if textureLoad(current_id,p,0).r != id { continue; }
+        if id == 0u { return true; }
+        let motion = textureLoad(current_motion,p,0);
+        if motion.w < 0.5 || motion.z < 0.5 || !finite2(motion.xy)
+            || length(physical_motion(motion.xy)*taa.current_rect.zw) > 0.125 { continue; }
+        let d = view_depth(textureLoad(predicted_depth,p,0).r);
+        if finite(d) && valid_history_pixel(tap,id,d) { return true; }
+    }
+    return false;
+}
+
 fn history_color(uv: vec2<f32>) -> vec3<f32> {
     let position = history_position(uv);
     let base = vec2<i32>(floor(position));
@@ -68,6 +100,7 @@ struct Neighborhood {
     coverage: vec3<f32>,
     rejected: vec3<f32>,
     edge: bool,
+    multi_surface: bool,
 }
 
 // 相位 j 在 [-0.5, 0.5] 像素内。线性帐篷核和二次 B 样条都保常量与一阶矩。
@@ -94,7 +127,8 @@ fn neighborhood(pixel: vec2<i32>) -> Neighborhood {
     let ry = coverage_kernel(taa.jitter.y, 0.56);
     var rejected = vec3<f32>(0.0);
     let center = textureLoad(current_id, pixel, 0).r;
-    var edge = false;
+    var other = center;
+    var multi_surface = false;
     var farthest = 1.0;
     // 同一遍取颜色、覆盖和反向深度。表面解析保证有效几何 ID 非零，只取胜出者的速度。
     for (var y = -1; y <= 1; y++) {
@@ -109,7 +143,8 @@ fn neighborhood(pixel: vec2<i32>) -> Neighborhood {
             reactive = max(reactive, textureLoad(reactive_mask, tap, 0).r);
             let token = textureLoad(current_id, tap, 0).r;
             let depth = textureLoad(current_depth, tap, 0).r;
-            edge = edge || token != center;
+            multi_surface = multi_surface || (token != center && other != center && token != other);
+            other = select(other,token,token != center);
             farthest = min(farthest, depth);
             coverage += raw * (kx[x+1] * ky[y+1]);
             rejected += raw * (rx[x+1] * ry[y+1]);
@@ -123,5 +158,5 @@ fn neighborhood(pixel: vec2<i32>) -> Neighborhood {
     let contrast = upper.x - lower.x > 0.09 * max(upper.x, 1e-5);
     mean /= 9.0;
     let deviation = sqrt(max(square / 9.0 - mean * mean, vec3<f32>(0.0)));
-    return Neighborhood(mean, deviation, lower, upper, reactive, proxy, coverage, rejected, (edge || layered) && contrast);
+    return Neighborhood(mean, deviation, lower, upper, reactive, proxy, coverage, rejected, (other != center || layered) && contrast, multi_surface);
 }

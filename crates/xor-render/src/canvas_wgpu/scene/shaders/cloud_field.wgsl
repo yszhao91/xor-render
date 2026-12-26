@@ -5,13 +5,39 @@ fn weather_hash(cell:vec3<i32>)->f32 {
     h=(h ^ (h >> 16u))*2246822519u;
     return f32((h ^ (h >> 13u)) >> 8u) * (1.0/16777216.0);
 }
+// 每轴只算低、高两个哈希乘积，复用到八个格点。按无符号位模式回绕，
+// 负坐标及跨周期的端点与 weather_hash 完全一致，插值仍按 X、Y、Z 次序。
+fn cloud_corners(x:vec2<u32>,y:vec2<u32>,z:u32)->vec4<f32> {
+    var h=x.xyxy ^ y.xxyy ^ vec4<u32>(z);
+    h=(h ^ (h >> vec4<u32>(16u)))*2246822519u;
+    return vec4<f32>((h ^ (h >> vec4<u32>(13u))) >> vec4<u32>(8u))*(1.0/16777216.0);
+}
+fn cloud_plane(v:vec4<f32>,u:vec2<f32>)->f32 {
+    return mix(mix(v.x,v.y,u.x),mix(v.z,v.w,u.x),u.y);
+}
+struct CloudCell { low:vec4<f32>, high:vec4<f32> }
+fn cloud_cell(p:vec3<f32>)->CloudCell {
+    let c=vec3<u32>(vec3<i32>(floor(p))) & vec3<u32>(255u);
+    let d=(c+vec3<u32>(1u)) & vec3<u32>(255u);
+    let x=vec2<u32>(c.x,d.x)*1597334677u;
+    let y=vec2<u32>(c.y,d.y)*3812015801u;
+    let z=vec2<u32>(c.z,d.z)*2798796415u;
+    return CloudCell(cloud_corners(x,y,z.x),cloud_corners(x,y,z.y));
+}
+fn cloud_in_cell(cell:CloudCell,p:vec3<f32>)->f32 {
+    let f=fract(p); let u=f*f*(vec3<f32>(3.0)-2.0*f);
+    return mix(cloud_plane(cell.low,u.xy),cloud_plane(cell.high,u.xy),u.z);
+}
 fn cloud_noise(p:vec3<f32>)->f32 {
-    let k=vec3<i32>(floor(p)); let f=fract(p); let u=f*f*(vec3<f32>(3.0)-2.0*f);
-    let x00=mix(weather_hash(k),weather_hash(k+vec3<i32>(1,0,0)),u.x);
-    let x10=mix(weather_hash(k+vec3<i32>(0,1,0)),weather_hash(k+vec3<i32>(1,1,0)),u.x);
-    let x01=mix(weather_hash(k+vec3<i32>(0,0,1)),weather_hash(k+vec3<i32>(1,0,1)),u.x);
-    let x11=mix(weather_hash(k+vec3<i32>(0,1,1)),weather_hash(k+vec3<i32>(1,1,1)),u.x);
-    return mix(mix(x00,x10,u.y),mix(x01,x11,u.y),u.z);
+    return cloud_in_cell(cloud_cell(p),p);
+}
+// 地面蓄水只查询 Y=0 截面。沿 X、Z 插值时，另一层的四角权重恒为零。
+fn ground_noise(xz:vec2<f32>)->f32 {
+    let c=vec2<u32>(vec2<i32>(floor(xz))) & vec2<u32>(255u);
+    let d=(c+vec2<u32>(1u)) & vec2<u32>(255u);
+    let f=fract(xz);
+    return cloud_plane(cloud_corners(vec2<u32>(c.x,d.x)*1597334677u,
+        vec2<u32>(c.y,d.y)*2798796415u,0u),f*f*(vec2<f32>(3.0)-2.0*f));
 }
 // 米制体消光系数，背景积分、云内自遮蔽和落在地物上的云影共用。
 const CLOUD_EXTINCTION_PER_M:f32=0.003;

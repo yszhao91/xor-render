@@ -8,10 +8,7 @@ use wgpu::util::DeviceExt;
 type Point = [[f32; 4]; 5];
 
 fn shader(mask: u8) -> String {
-    let mut src = xor_asset::terrain_substrate_shader_library();
-    src.push_str("struct AuthorSurface { connected:u32, normal:vec3<f32> }\n");
-    src.push_str(include_str!("../../terrain.wgsl"));
-    src.push_str(include_str!("../stochastic.wgsl"));
+    let mut src = super::terrain_prelude();
     src.push_str("@group(0) @binding(0) var<storage,read> points:array<array<vec4f,5>>;\n@group(0) @binding(1) var<storage,read_write> image:array<vec4f>;\n");
     for slot in 0..3 {
         let (_, tex, smp, _) = slot_info(slot);

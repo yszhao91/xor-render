@@ -10,7 +10,7 @@ fn temporal_aa_thin_coverage_is_stable_with_fixed_and_moving_camera() {
     scene.objects[0].material.inline_textures = Default::default();
     scene.objects[0].material.inline_surface.base_color = [0.88, 0.93, 1., 1.];
     scene.objects[1].material.inline_surface.base_color = [0.04, 0.16, 0.05, 1.];
-    for step in [0usize, 1] {
+    for step in [0usize, 1, 2] {
         let mut renderer =
             fixture::renderer(&context, &scene, &assets, SceneMsaaMode::Disabled, true);
         let mut last: Option<[Vec<f64>; 2]> = None;
@@ -19,8 +19,12 @@ fn temporal_aa_thin_coverage_is_stable_with_fixed_and_moving_camera() {
         for phase in 0..9 {
             let mut requests = fixture::requests(1, true);
             let camera = &mut requests[0].view_camera.as_mut().unwrap().camera;
-            let shift = phase * step;
+            // 第三组交替微移 0.1 像素，观察双线性历史跨过细条两侧时的跳变。
+            let shift = if step == 2 { 0 } else { phase * step };
             camera.position[0] = shift as f32 * 0.05;
+            if step == 2 {
+                camera.position[0] += (phase % 2) as f32 * 0.005;
+            }
             camera.target.as_mut().unwrap()[0] = camera.position[0];
             let frame = capture::draw(
                 &mut renderer,
@@ -45,7 +49,7 @@ fn temporal_aa_thin_coverage_is_stable_with_fixed_and_moving_camera() {
             }
             last = Some(rows);
         }
-        eprintln!("leaf shift_px={step}, delta={delta:?}, darkness={darkness:?}");
+        eprintln!("leaf motion_case={step}, delta={delta:?}, darkness={darkness:?}");
         assert!(
             delta[0] > 0. && delta[1] < delta[0] * 0.85,
             "轮廓跳动没有收敛"

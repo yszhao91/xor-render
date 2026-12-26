@@ -1,19 +1,26 @@
 // 源图册按Z切片8列4行紧排，保持原mip0四通道，三个轴均在体素边界回绕。
 @group(0) @binding(8) var<storage,read> weather_voxels:array<u32>;
 
-fn weather_voxel(ijk:vec3<i32>)->vec2<f32>{
-    let c=vec3<u32>(ijk)&vec3<u32>(31u);
-    let w=weather_voxels[c.x+32u*(c.z&7u)+256u*(c.y+32u*(c.z>>3u))];
-    return vec2<f32>(f32(w&255u),f32((w>>16u)&255u))*(1.0/255.0);
+// 将同一体素行的相邻 X 地址配成一对。32³ 八列切片图册仍是原始 RGBA8，
+// X 与 Y 的回绕不能向相邻切片进位，Z 的第 7→8 层和第 31→0 层独立跨行。
+fn weather_pair(row:u32, x:vec2<u32>, weight:f32)->vec2<f32> {
+    let pair=vec2<u32>(weather_voxels[row+x.x],weather_voxels[row+x.y]);
+    let red=vec2<f32>(pair & vec2<u32>(255u))*(1.0/255.0);
+    let blue=vec2<f32>((pair>>vec2<u32>(16u)) & vec2<u32>(255u))*(1.0/255.0);
+    return mix(vec2<f32>(red.x,blue.x),vec2<f32>(red.y,blue.y),weight);
 }
-// 体素中心与GPU Repeat+Linear的规范化采样一致。G/A仍完整保存在只读银行中。
+// 先按轴生成两个独立周期坐标，再复用四个行首，仍按 X、Y、Z 顺序浮点插值。
 fn weather_formation_rb(uvw:vec3<f32>)->vec2<f32>{
     let address=fract(uvw)*32.0-0.5;
-    let c=vec3<i32>(floor(address));
+    let c=vec3<u32>(vec3<i32>(floor(address))) & vec3<u32>(31u);
+    let d=(c+vec3<u32>(1u)) & vec3<u32>(31u);
     let f=fract(address);
-    let x=vec3<i32>(1,0,0);let y=vec3<i32>(0,1,0);let z=vec3<i32>(0,0,1);
-    let a=mix(mix(weather_voxel(c),weather_voxel(c+x),f.x),mix(weather_voxel(c+y),weather_voxel(c+y+x),f.x),f.y);
-    let b=mix(mix(weather_voxel(c+z),weather_voxel(c+z+x),f.x),mix(weather_voxel(c+z+y),weather_voxel(c+z+y+x),f.x),f.y);
+    let x=vec2<u32>(c.x,d.x);
+    let row=vec2<u32>(c.y,d.y)*256u;
+    let z=vec2<u32>(c.z,d.z);
+    let slice=(z & vec2<u32>(7u))*32u+(z>>vec2<u32>(3u))*8192u;
+    let a=mix(weather_pair(slice.x+row.x,x,f.x),weather_pair(slice.x+row.y,x,f.x),f.y);
+    let b=mix(weather_pair(slice.y+row.x,x,f.x),weather_pair(slice.y+row.y,x,f.x),f.y);
     return mix(a,b,f.z);
 }
 // R控制主体，B分别控制低垂云底和细节侵蚀。独立体采样只依赖Scene和图册，风场扰动由调用方传入。

@@ -167,20 +167,36 @@ fn sky_cloud_integral(eye:vec3<f32>,ray:vec3<f32>,start:f32,end:f32)->vec4<f32> 
 }
 
 // 雨幕只计算高度雾之外的局部水滴消光。4 个中点共享世界风位移，水平周期与云层一致。
-// 160 m 内积分额外雨幕，平均消光距离约 500 m（满雨量），上升到云底前平滑减弱。
+// 在 160 m 内积分，离地越高消光越弱。近景四个中点落在同一格时共享八角散列。
+fn rain_layer(p:vec3<f32>,sheet:f32)->f32 {
+    let layer=exp(-max(p.y-scene.fog_density_height.z,0.0)/90.0);
+    return layer*smoothstep(0.26,0.74,sheet);
+}
 fn rain_veil(background:vec3<f32>,eye:vec3<f32>,ray:vec3<f32>,distance_m:f32)->vec3<f32> {
     let rain=scene.weather_surface.x;
     if rain<=0.0 || scene.sky_moon.w<12.0 {return background;}
     let range_m=min(distance_m,160.0);
     let origin=eye+vec3<f32>(scene.cloud_wind.z,0.0,scene.cloud_wind.w);
     var column=0.0;
-    for(var i=0u;i<4u;i++) {
-        let p=origin+ray*(range_m*(f32(i)+0.5)*0.25);
-        let layer=exp(-max(p.y-scene.fog_density_height.z,0.0)/90.0);
-        let sheet=cloud_noise(p/vec3<f32>(48.0,120.0,48.0));
-        column+=layer*smoothstep(0.26,0.74,sheet);
+    let size=vec3<f32>(48.0,120.0,48.0);
+    let a=(origin+ray*(range_m*0.125))/size;
+    let b=(origin+ray*(range_m*0.875))/size;
+    // 直线段在凸格子内。比较未回绕的整数坐标，跨格时逐点独立取值。
+    if all(floor(a)==floor(b)) {
+        let cell=cloud_cell(a);
+        for(var i=0u;i<4u;i++) {
+            let p=origin+ray*(range_m*(f32(i)+0.5)*0.25);
+            column+=rain_layer(p,cloud_in_cell(cell,p/size));
+        }
+    } else {
+        for(var i=0u;i<4u;i++) {
+            let p=origin+ray*(range_m*(f32(i)+0.5)*0.25);
+            column+=rain_layer(p,cloud_noise(p/size));
+        }
     }
-    let depth=range_m*0.25*column*rain*rain*0.004;
+    // 满强度暴雨时低空连续水幕的平均消光长度约 77 m。小雨沿用原稀疏水滴。
+    let extinction=mix(0.004,0.026,smoothstep(0.55,1.0,rain));
+    let depth=range_m*0.25*column*rain*rain*extinction;
     let source=sky_cloud_radiance()+lightning_radiance();
     return mix(background,source,1.0-exp(-depth));
 }

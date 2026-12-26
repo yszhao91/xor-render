@@ -1,6 +1,7 @@
 //! 同一网格左右半部测量真实导出粗糙度，雨雪地表状态按片元而非听者位置。
 use super::*;
 mod octants;
+mod wet_film;
 use crate::canvas_scene::{
     CanvasAtmosphere, CanvasDiffuseTransfer, CanvasShelterShape, CanvasShelterVolume,
     CanvasWeatherShelter,

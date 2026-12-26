@@ -52,15 +52,38 @@ fn gpu_cloud_trilinear_matches_independent_periodic_xyz_oracle() {
     });
     let output = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
-        size: 48,
+        size: 192,
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     });
-    let wgsl=[include_str!("../../../shaders/scene_uniform.wgsl"),
-        include_str!("../../../cloud_volume/formation.wgsl"),
+    // 对同一位置独立逐角求和，覆盖负格坐标、255→0 和跨图册行的 7→8 回绕。
+    let field = include_str!("../../../shaders/cloud_field.wgsl");
+    let wgsl = [
+        include_str!("../../../shaders/scene_uniform.wgsl"),
+        &field.replace(
+            "fn authored_cloud_density(horizontal:vec2<f32>,height:f32)->f32 {return -1.0;}",
+            include_str!("../../../cloud_volume/formation.wgsl"),
+        ),
         "@group(0) @binding(1) var<storage,read> coords:array<vec4<f32>>;
-        @group(0) @binding(2) var<storage,read_write> results:array<vec2<f32>>;
-        @compute @workgroup_size(1) fn probe(@builtin(global_invocation_id) id:vec3<u32>){results[id.x]=weather_formation_rb(coords[id.x].xyz);}"].join("\n");
+        @group(0) @binding(2) var<storage,read_write> results:array<vec4<f32>>;
+        @compute @workgroup_size(1) fn probe(@builtin(global_invocation_id) id:vec3<u32>){
+            let uv=coords[id.x].xyz;
+            let p=uv*256.0-0.375;
+            let u=smoothstep(vec3<f32>(0.0),vec3<f32>(1.0),fract(p));
+            var expected=0.0;
+            for(var k=0u;k<8u;k++){
+                let corner=vec3<u32>(k,k>>1u,k>>2u) & vec3<u32>(1u);
+                let w=select(vec3<f32>(1.0)-u,u,corner!=vec3<u32>(0u));
+                expected+=w.x*w.y*w.z*weather_hash(vec3<i32>(floor(p))+vec3<i32>(corner));
+            }
+            results[id.x]=vec4<f32>(weather_formation_rb(uv),cloud_noise(p),expected);
+            // 同一格内的另一雨幕采样点必须可复用散列值，不能复用插值权重。
+            let shifted=floor(p)+0.75*(1.0-fract(p));
+            results[6u+id.x]=vec4<f32>(ground_noise(p.xz),cloud_noise(vec3<f32>(p.x,0.0,p.z)),
+                cloud_in_cell(cloud_cell(p),shifted),cloud_noise(shifted));
+        }",
+    ]
+    .join("\n");
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: None,
         source: wgpu::ShaderSource::Wgsl(wgsl.into()),
@@ -91,10 +114,26 @@ fn gpu_cloud_trilinear_matches_independent_periodic_xyz_oracle() {
         pass.dispatch_workgroups(6, 1, 1);
     }
     gpu.queue().submit([encoder.finish()]);
-    let actual = super::super::super::visibility::read_buffer(device, gpu.queue(), &output, 0, 48);
+    let actual = super::super::super::visibility::read_buffer(device, gpu.queue(), &output, 0, 192);
     for (i, uv) in SAMPLES.iter().enumerate() {
+        let offset = 4 * (SAMPLES.len() + i);
+        let ground = f32::from_bits(actual[offset]);
+        let plane = f32::from_bits(actual[offset + 1]);
+        assert!(
+            (ground - plane).abs() < 2e-6,
+            "地表截面 {uv:?} {ground} {plane}"
+        );
+        let shared = f32::from_bits(actual[offset + 2]);
+        let full = f32::from_bits(actual[offset + 3]);
+        assert!((shared - full).abs() < 2e-6, "雨幕 {uv:?} {shared} {full}");
+        let noise = f32::from_bits(actual[4 * i + 2]);
+        let reference_noise = f32::from_bits(actual[4 * i + 3]);
+        assert!(
+            (noise - reference_noise).abs() < 2e-6,
+            "格点噪声 {uv:?} {noise} {reference_noise}"
+        );
         for (axis, expected) in reference(*uv).into_iter().enumerate() {
-            let got = f64::from(f32::from_bits(actual[2 * i + axis]));
+            let got = f64::from(f32::from_bits(actual[4 * i + axis]));
             assert!(
                 (got - expected).abs() < 2e-6,
                 "UVW={uv:?} 分量={axis} {got} 与 {expected}"

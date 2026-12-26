@@ -110,16 +110,20 @@ fn ag_terrain_stochastic(tex: texture_2d<f32>, smp: sampler, uv: vec2<f32>,
         return textureSampleLevel(tex, smp, origin + vec2<f32>(0.25), lod);
     }
     let tri = ag_terrain_triangle(uv);
-    var result = vec4<f32>(0.0);
-    for (var i = 0u; i < 3u; i++) {
-        let tap = ag_terrain_tap(uv,tri.ids[i],origin,border,margin);
-        var sample = textureSampleLevel(tex, smp, tap.coordinate, lod);
-        if normal_map {
-            // 将源法线按采样旋转的逆变换还原到当前投影切线系，再按相同权重混合。
-            sample = ag_terrain_unrotate_normal(sample,tap.seed);
-        }
-        result += sample * tri.weights[i];
+    // 固定三角的下标不必动态寻址。先给出三组独立纹理请求，
+    // 再按原来的顶点顺序累加，保留每一个旋转种子与权重。
+    let a = ag_terrain_tap(uv, tri.ids[0], origin, border, margin);
+    let b = ag_terrain_tap(uv, tri.ids[1], origin, border, margin);
+    let c = ag_terrain_tap(uv, tri.ids[2], origin, border, margin);
+    var first = textureSampleLevel(tex, smp, a.coordinate, lod);
+    var second = textureSampleLevel(tex, smp, b.coordinate, lod);
+    var third = textureSampleLevel(tex, smp, c.coordinate, lod);
+    if normal_map {
+        first = ag_terrain_unrotate_normal(first, a.seed);
+        second = ag_terrain_unrotate_normal(second, b.seed);
+        third = ag_terrain_unrotate_normal(third, c.seed);
     }
+    var result = first * tri.weights.x + second * tri.weights.y + third * tri.weights.z;
     if normal_map {
         // 接近安全 mip 尾部时，逐渐滤掉随机方向在单个像素内无法解析的残留倾斜。
         let width = exp2(lod) / f32(textureDimensions(tex).x);

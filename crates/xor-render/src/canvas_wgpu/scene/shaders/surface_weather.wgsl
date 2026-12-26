@@ -16,13 +16,13 @@ fn weather_deposition(world:vec3<f32>,normal:vec3<f32>,slope_normal:vec3<f32>,un
         // 决定滞水的坡度取实际表面方向，不能让扫描法线的每一粒砂都变成陡坡。
         let up=slope_normal.y;
         let retention=smoothstep(0.969,0.999,up);
-        let p=vec3<f32>(world.x,0.0,world.z);
+        let p=world.xz;
         var wet=amounts.x*(0.3+0.7*smoothstep(-0.2,0.55,up));
         var pool=0.0;
         var snow=0.0;
         if wet>0.0 || amounts.y>0.0 {
             // 低频微洼地与颗粒尺度的复合蓄水阈值。该项只表征表面水膜，不参与水动力。
-            let basin=cloud_noise(p*0.42)*0.68+cloud_noise(p*1.7)*0.24+cloud_noise(p*6.0)*0.08;
+            let basin=ground_noise(p*0.42)*0.68+ground_noise(p*1.7)*0.24+ground_noise(p*6.0)*0.08;
             let moisture=smoothstep(0.19,0.81,basin);
             let thickness=amounts.y*(0.75+0.45*moisture);
             snow=smoothstep(0.0,1.0,thickness)*smoothstep(0.26,0.86,0.75*up+0.25*normal.y);
@@ -48,7 +48,10 @@ fn weather_albedo(base:vec3<f32>,deposition:vec4<f32>)->vec3<f32> {
 }
 fn weather_roughness(dry:f32,deposition:vec4<f32>)->f32 {
     let film = min(dry,0.09+0.23*dry);
-    let wet = mix(dry,film,deposition.x);
+    // 水膜只覆盖部分微表面。以 GGX 的 α=r² 混合，粗糙基底的凸部在潮湿时仍有散射。
+    // 用干态粗糙度作覆盖率代理，不推断材质类别。真正的洼地积水仍由 w 独立接管。
+    let coverage = deposition.x*(1.0-0.48*smoothstep(0.60,0.90,dry));
+    let wet = select(dry,sqrt(mix(dry*dry,film*film,coverage)),coverage>0.0);
     return mix(mix(mix(wet,0.91,deposition.z),0.84,deposition.y),0.055,deposition.w);
 }
 

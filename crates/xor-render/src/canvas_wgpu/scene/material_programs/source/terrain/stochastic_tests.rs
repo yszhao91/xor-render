@@ -6,11 +6,18 @@ mod grazing;
 #[path = "stochastic_tests/grouped.rs"]
 mod grouped;
 
-fn source() -> String {
+// 独立采样探针复用生产法线函数。即使入口只取一个槽，模块内的世界法线函数也需绑定。
+fn terrain_prelude() -> String {
     let mut wgsl = xor_asset::terrain_substrate_shader_library();
+    wgsl.push_str(include_str!("../../../shaders/stable_normal.wgsl"));
     wgsl.push_str("struct AuthorSurface { connected:u32, normal:vec3<f32> }\n");
     wgsl.push_str(include_str!("../terrain.wgsl"));
     wgsl.push_str(include_str!("stochastic.wgsl"));
+    wgsl
+}
+
+fn source() -> String {
+    let mut wgsl = terrain_prelude();
     wgsl.push_str(&super::function(1, true));
     wgsl.push_str(
         r#"
@@ -24,7 +31,16 @@ fn source() -> String {
     let n = ag_terrain_1(vec3<f32>(p.xy,0.0),vec3<f32>(0.,0.,1.),
         vec3<f32>(d,0.,0.),vec3<f32>(0.,d,0.),vec3<f32>(1.,0.,0.),
         vec3<f32>(1.0),0.03125);
-    results[id.x] = n[u32(p.w)];
+    if p.w >= 3.0 {
+        // 另读细尺度分量，确认中尺度的叠加没有掩盖原层的尾部错误。
+        let lod=ag_terrain_phase_lod(exp2(p.z),28.,5.);
+        let margin=vec2<f32>(0.5*exp2(min(lod+1.,5.))/64.);
+        let fine=ag_terrain_stochastic(normal_texture,normal_sampler,p.xy,
+            vec2<f32>(0.),0.03125,margin,lod,true);
+        results[id.x]=2.*fine[u32(p.w)-3u]-1.;
+    } else {
+        results[id.x] = n[u32(p.w)];
+    }
 }"#,
     );
     wgsl
@@ -67,8 +83,33 @@ fn stochastic_terrain_gpu_signed_edges_inverse_normals_and_tail() {
             }
         }
     }
-    for lod in [4.0 - 0.0001, 4.0, 4.0 + 0.0001, 5.0, 10.0] {
-        case(world(-1.17, 0.7), lod, [0., 0.], 1.);
+    // 此点细层已平坦，八倍周期的格点位于 (-1,0)、(0,0)、(-1,1)。
+    // 用已知三角形的重心权与定向常量纹素独立求解叠加结果，再校验远景收敛。
+    let uv = world(-1.17, 0.7);
+    let weights = [0.47_f32 / 8., 1. - 1.17 / 8., 0.7 / 8.].map(|v| v.powi(3));
+    let normals = [
+        rotated_normal(-1, 0),
+        rotated_normal(0, 0),
+        rotated_normal(-1, 1),
+    ];
+    let meso = std::array::from_fn::<_, 2, _>(|axis| {
+        (0..3).map(|i| weights[i] * normals[i][axis]).sum::<f32>() / weights.iter().sum::<f32>()
+    });
+    let ramp = |v: f32| {
+        let x = v.clamp(0., 1.);
+        x * x * (3. - 2. * x)
+    };
+    let levels = [3.9999_f32, 4., 4.0001, 5., 56_f32.log2(), 10.];
+    for lod in levels {
+        let major = lod.exp2();
+        let w = 0.42 * ramp((major - 6.) / 36.) * (1. - ramp((major / 28. - 0.45) / 1.55));
+        case(uv, lod, meso.map(|v| v * w), 1. + w * (nz - 1.));
+    }
+    for lod in levels {
+        for (axis, value) in [0., 0., 1.].into_iter().enumerate() {
+            points.push([uv[0], uv[1], lod, 3. + axis as f32]);
+            expected.push(value);
+        }
     }
     let actual = super::gpu_probe::read(source(), &points, true);
     for ((point, expected), actual) in points.iter().zip(expected).zip(actual) {
