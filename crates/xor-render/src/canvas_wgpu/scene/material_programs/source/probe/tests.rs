@@ -84,7 +84,11 @@ fn terrain_material_probe_uses_original_fine_binding_and_observes_actual_lod() {
                     1
                 );
             }
-            assert!(source.contains("ag_terrain_base_normal(input.uv.xy"));
+            assert!(
+                source.contains("ag_terrain_frame(input.uv.xy,input.world_position,input.normal)")
+            );
+            assert!(source.contains("normalize(terrain_frame.base)"));
+            assert!(source.contains("let ag_observe_layers=true;"));
             assert!(source.contains("terrain_material_dx=dpdx(terrain_material_position)"));
         }
     }

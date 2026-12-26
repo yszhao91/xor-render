@@ -5,8 +5,7 @@ mod staging;
 impl FrameUploads<'_> {
     /// begin已限制挂起帧；与replay_pending逐项复制完全相同的同域费用。
     pub(in crate::canvas_wgpu) fn pending_material_texture_replay_bytes(&self) -> u64 {
-        self.pool
-            .pending
+        self.replay_log()
             .iter()
             .flat_map(|p| &p.frame.transfers)
             .filter_map(|t| {

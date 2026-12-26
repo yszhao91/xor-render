@@ -48,6 +48,11 @@ pub(in crate::canvas_wgpu::scene) fn shader_one(
         "probe_values[1]=vec4<f32>({prefix}{weights},0.0);probe_values[2]=vec4<f32>({prefix}{micro},0.0);probe_values[3]={prefix}{};probe_values[4]={prefix}{};probe_values[5]={prefix}{};\n",
         arms[0], arms[1], arms[2]
     );
+    // 诊断输出直接读取三层的原始值，独立于最终混合权重。
+    patch.replace_generated(
+        "let ag_observe_layers=false;",
+        "let ag_observe_layers=true;",
+    );
     patch.prelude.push_str(&observation);
     // 单程序导数一致执行；quad输入由真实屏幕相邻点提供，而非CPU sin权重模拟。
     let fragment = format!(

@@ -35,10 +35,10 @@ impl EnvironmentReplaySnapshot {
 
 impl FrameUploads<'_> {
     /// begin 完成非阻塞 poll / retirement 后，整帧纯计划只读一次此快照。
-    /// 已 Complete 但未 retirement 的日志依然会被 replay，不能漏收其 bytes。
+    /// 费用与实际复制读同一份帧首快照，未确认入队的日志仍按原费用保留。
     pub(in crate::canvas_wgpu) fn environment_replay_snapshot(&self) -> EnvironmentReplaySnapshot {
         let mut snapshot = EnvironmentReplaySnapshot::default();
-        for pending in &self.pool.pending {
+        for pending in self.replay_log() {
             for transfer in &pending.frame.transfers {
                 snapshot.add(transfer);
             }

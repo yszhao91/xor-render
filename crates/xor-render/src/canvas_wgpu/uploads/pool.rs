@@ -104,6 +104,7 @@ impl FrameUploadPool {
             environment_programs: Vec::new(),
             author_programs: Vec::new(),
             pool: self,
+            tracked: None,
             tail_reserve: 0,
             chunks: Vec::new(),
             bytes: 0,

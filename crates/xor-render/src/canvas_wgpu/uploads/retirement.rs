@@ -30,12 +30,11 @@ impl Drop for CompletionGuard {
 }
 
 impl FrameUploads<'_> {
-    /// 同队列按编码顺序提交；重放尚未完成的补丁，使后续帧不依赖先前帧被提交。
+    /// 同队列已提交的前缀由队列顺序保证。仅重放仍不能证明提交的后缀。
     /// 只编码 GPU 复制，不二次复制 CPU 字节；代价由重放诊断独立报告。
     pub(in crate::canvas_wgpu) fn replay_pending(&mut self, encoder: &mut wgpu::CommandEncoder) {
         self.dependencies = self
-            .pool
-            .pending
+            .replay_log()
             .iter()
             .map(|pending| pending.frame.clone())
             .collect();
@@ -159,6 +158,7 @@ impl FrameUploads<'_> {
             drop(guard);
         });
         self.pool.pending.push(PendingUploads {
+            submission: self.tracked.take().map(|(ticket, _)| ticket),
             _environment_programs: environment_programs,
             frame,
             _read_resources: read_resources,

@@ -120,9 +120,11 @@ impl SceneRenderer {
         &mut self,
         context: Arc<xor_gpu::GpuContext>,
         ordinal: u64,
+        upload_ticket: crate::canvas_wgpu::uploads::UploadTicket,
     ) -> Option<Box<dyn xor_gpu::GpuFrameParticipant>> {
         self.temporal.pending.take().map(|frame| {
             Box::new(TemporalParticipant {
+                upload_ticket,
                 owner: self.temporal.submitted.clone(),
                 context,
                 claim: ordinal,

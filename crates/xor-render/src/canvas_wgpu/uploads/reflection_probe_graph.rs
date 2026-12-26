@@ -23,7 +23,7 @@ impl FrameUploads<'_> {
     ) -> Vec<ReflectionProbeReplayWrite> {
         let mut seen = std::collections::HashSet::new();
         let mut result = Vec::new();
-        for pending in &self.pool.pending {
+        for pending in self.replay_log() {
             for transfer in &pending.frame.transfers {
                 let value = match transfer {
                     UploadTransfer::Texture(c)

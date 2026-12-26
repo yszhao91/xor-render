@@ -22,7 +22,7 @@ impl FrameUploads<'_> {
     }
     pub(in crate::canvas_wgpu) fn pending_named_parameter_replay(&self) -> Vec<(u64, u64)> {
         let mut values = BTreeMap::new();
-        for pending in &self.pool.pending {
+        for pending in self.replay_log() {
             for transfer in &pending.frame.transfers {
                 match transfer {
                     UploadTransfer::Copy(copy) if copy.named_parameters => {

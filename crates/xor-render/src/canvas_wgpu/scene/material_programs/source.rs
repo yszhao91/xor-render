@@ -19,6 +19,7 @@ mod terrain;
 mod terrain_group_shader;
 mod terrain_groups;
 mod terrain_layers;
+mod terrain_usage;
 pub(in crate::canvas_wgpu::scene) use control::generate_controlled_one;
 pub(in crate::canvas_wgpu::scene) use generate::{generate_one, program_affects_surface};
 pub(in crate::canvas_wgpu::scene) use sampling::append_bindings as append_sampling_bindings;

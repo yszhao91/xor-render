@@ -190,3 +190,48 @@ fn validate_terrain_shader(recipe: xor_asset::TerrainMaterialRecipe) {
         }
     }
 }
+
+#[test]
+fn terrain_arm_skip_requires_all_consumers_to_use_the_same_weight() {
+    let mut recipe = recipe();
+    recipe.version = 2;
+    recipe.terrain_sampling = xor_asset::TerrainSampling::Stochastic;
+    recipe.micro_height = Some(xor_asset::TerrainMaterialMicroHeight {
+        sources: std::array::from_fn(|_| "asset:0000000000000004".into()),
+        strength: 0.5,
+        transition: 0.2,
+    });
+    let mut graph = recipe.graph().unwrap();
+    let verify = |graph, expected| {
+        let program = xor_asset::CompiledMaterialProgram::from_graph(
+            xor_asset::shared_material_graph_program(Arc::new(graph)).unwrap(),
+        );
+        let host = super::super::super::pipeline::test_author_family_source(
+            false,
+            true,
+            true,
+            crate::production::SpecularAaMode::Disabled,
+            0,
+            false,
+            false,
+            false,
+        );
+        let fragment = generate_one(&program, ProgramConsumer::Main, 7)
+            .unwrap()
+            .apply(host, ProgramConsumer::Main, false)
+            .unwrap();
+        let source = fragment.host();
+        assert_eq!(source.matches("if ag_observe_layers ||").count(), expected);
+        assert_eq!(
+            source.matches("textureLoad(terrain_fine_normals,").count(),
+            4
+        );
+        super::shaders::validate(source);
+    };
+    verify(graph.clone(), 3);
+    // 遮蔽改为直接读第一层。即使混合权重为零，第一层也不能再裁剪。
+    if let Op::Swizzle { input, .. } = &mut graph.nodes[14].operation {
+        *input = 7;
+    }
+    verify(graph, 2);
+}

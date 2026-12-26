@@ -40,9 +40,14 @@ fn gpu_cloud_trilinear_matches_independent_periodic_xyz_oracle() {
     let device = gpu.device();
     let bank = assets(1, author);
     let bytes = &bank.textures[0].mips[0].rgba8;
+    // 走生产重排，参考值仍独立从作者逐角计算。
+    let mut pairs = vec![0; bytes.len()];
+    crate::canvas_wgpu::scene::cloud_volume::packing::write_pairs(bytes, |offset, row| {
+        pairs[offset..offset + row.len()].copy_from_slice(row)
+    });
     let input = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: None,
-        contents: bytes,
+        contents: &pairs,
         usage: wgpu::BufferUsages::STORAGE,
     });
     let coords = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {

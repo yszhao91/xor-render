@@ -7,6 +7,7 @@ use crate::canvas_wgpu::{
 use crate::production::RenderAssetSnapshot;
 use std::sync::Arc;
 mod graph;
+pub(super) mod packing;
 mod shader;
 pub(super) use crate::production::CLOUD_FORMATION_BYTES as BYTES;
 pub(in crate::canvas_wgpu::scene) use shader::{compose, layout_entry, supported};
@@ -133,15 +134,19 @@ impl SceneRenderer {
             } => {
                 // 直接填入已计费、尚未发布的不可变GPU目标。与帧encoder无依赖，丢帧后无需重放。
                 let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("Xor RGBA8 authored cloud volume"),
+                    label: Some("Xor authored cloud RB X pairs"),
                     size: BYTES,
                     usage: wgpu::BufferUsages::STORAGE,
                     mapped_at_creation: true,
                 });
-                buffer
-                    .slice(..)
-                    .get_mapped_range_mut()
-                    .copy_from_slice(&source);
+                {
+                    let mut mapped = buffer.slice(..).get_mapped_range_mut();
+                    packing::write_pairs(&source, |offset, row| {
+                        mapped
+                            .slice(offset..offset + row.len())
+                            .copy_from_slice(row);
+                    });
+                }
                 buffer.unmap();
                 Some(CloudVolume {
                     key,

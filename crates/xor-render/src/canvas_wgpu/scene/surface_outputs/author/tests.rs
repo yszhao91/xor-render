@@ -160,7 +160,7 @@ fn base_color_only_terrain_keeps_real_surface_selector_and_fine_normal_shader() 
             .apply(original, ProgramConsumer::SurfaceRoughness, storage)
             .unwrap();
         let body = &patched.host()[patched.host().find("@fragment fn fs_surface(").unwrap()..];
-        assert!(body.contains("ag_terrain_surface_normal(input.uv.xy,original_normal,front)"));
+        assert!(body.contains("ag_terrain_surface_normal(terrain_frame,original_normal,front)"));
         let module = wgpu::naga::front::wgsl::parse_str(patched.host()).unwrap();
         wgpu::naga::valid::Validator::new(
             wgpu::naga::valid::ValidationFlags::all(),

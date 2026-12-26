@@ -21,6 +21,8 @@ mod retirement;
 mod scatter;
 mod selection;
 mod status;
+mod submission;
+pub(super) use submission::UploadTicket;
 mod texture;
 mod texture_blocks;
 mod texture_copy;
@@ -81,6 +83,7 @@ impl Drop for Chunk {
 
 pub(super) struct FrameUploads<'a> {
     pool: &'a mut FrameUploadPool,
+    tracked: Option<(UploadTicket, usize)>,
     tail_reserve: u64,
     chunks: Vec<(Chunk, u64)>,
     pub(super) bytes: u64,
@@ -133,6 +136,7 @@ struct EncodedUploads {
 
 /// 日志和原帧保留附件读者；重放仅持实际复制依赖，不能继承旧帧的附件读者。
 struct PendingUploads {
+    submission: Option<UploadTicket>,
     _environment_programs: Arc<Vec<Arc<crate::canvas_wgpu::scene::CookPipelines>>>,
     frame: Arc<EncodedUploads>,
     _read_resources: Arc<Vec<ResourceLease>>,

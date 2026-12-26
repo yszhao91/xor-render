@@ -41,7 +41,7 @@ pub(super) fn verify(
 @group(0) @binding(0) var<storage,read> cases:array<vec4<f32>>;
 @group(0) @binding(1) var<storage,read_write> results:array<vec4<f32>>;
 @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id:vec3<u32>){
-    results[id.x]=vec4<f32>(ag_terrain_material_position(cases[id.x].xy,vec3<f32>(91.0,-7.0,53.0)),1.0);
+    results[id.x]=vec4<f32>(ag_terrain_frame(cases[id.x].xy,vec3<f32>(91.0,-7.0,53.0),vec3<f32>(0.0,1.0,0.0)).position,1.0);
 }"#;
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("生产细表面三角Shader"),

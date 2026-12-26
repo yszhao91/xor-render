@@ -21,6 +21,7 @@ pub(super) fn emit(
 ) -> Result<Emitted, CanvasRenderError> {
     let reachable = reachability::reachable(graph, consumer);
     let groups = super::terrain_groups::plan(graph, &reachable);
+    let gates = super::terrain_usage::gates(graph, &reachable, consumer);
     let prefix = "ag1";
     let mut result = Emitted {
         body: String::new(),
@@ -29,6 +30,9 @@ pub(super) fn emit(
         arm_layers: 0,
         terrain_groups: 0,
     };
+    if gates.iter().any(Option::is_some) {
+        result.body.push_str("let ag_observe_layers=false;\n");
+    }
     for (node, instruction) in graph.instructions().iter().enumerate() {
         if !reachable[node] {
             continue;
@@ -81,6 +85,14 @@ pub(super) fn emit(
                 result.body.push_str(&format!(
                     "let {prefix}_n{node}={prefix}_group{}.s{slot};\n",
                     group.first
+                ));
+            } else if let Some((weight, channel)) = gates[node] {
+                // 正常权重域内，零项乘高度和颜色都严格为零。全零时保留原第一层回退。
+                // 仅 ARM 的显式 LOD 采样进分支，屏幕导数和诊断用的全部层仍有效。
+                let value =
+                    expression::expression(graph, node, &format!("{prefix}_n"), "author_material")?;
+                result.body.push_str(&format!(
+                    "var {prefix}_n{node}=vec4<f32>(0.0);if ag_observe_layers || {prefix}_n{weight}[{channel}]!=0.0 || !any({prefix}_n{weight}>vec3<f32>(0.0)) {{{prefix}_n{node}={value};}}\n"
                 ));
             } else {
                 result.body.push_str(&format!(

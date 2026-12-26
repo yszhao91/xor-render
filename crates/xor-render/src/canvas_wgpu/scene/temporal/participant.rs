@@ -8,6 +8,7 @@ use std::sync::{atomic::Ordering, Arc};
 use xor_gpu::{GpuContext, GpuFrameParticipant, GpuFrameSubmission, GpuFrameSubmitError};
 
 pub(super) struct TemporalParticipant {
+    pub upload_ticket: crate::canvas_wgpu::uploads::UploadTicket,
     pub owner: Arc<TemporalSubmittedState>,
     pub context: Arc<GpuContext>,
     pub claim: u64,
@@ -97,6 +98,7 @@ impl GpuFrameParticipant for TemporalParticipant {
     }
     fn submitted(mut self: Box<Self>, receipt: &GpuFrameSubmission) {
         assert!(self.prepared && Arc::ptr_eq(receipt.context(), &self.context));
+        self.upload_ticket.submitted(receipt);
         if let Some(particles) = self.particles_ready.take() {
             particles.submitted(receipt, self.claim);
         }

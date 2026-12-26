@@ -18,7 +18,7 @@ impl FrameUploads<'_> {
     ) -> Vec<LightmapReplayWrite> {
         let mut out = Vec::new();
         let mut seen = HashSet::new();
-        for pending in &self.pool.pending {
+        for pending in self.replay_log() {
             for transfer in &pending.frame.transfers {
                 let UploadTransfer::Texture(copy) = transfer else {
                     continue;

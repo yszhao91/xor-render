@@ -101,6 +101,7 @@ impl WgpuCanvasRenderer {
             consumer,
             tracked,
             vertex_storage,
+            None,
         ))
     }
 
@@ -111,6 +112,7 @@ impl WgpuCanvasRenderer {
         consumer: Option<&mut dyn crate::canvas_wgpu::WgpuCanvasOutputConsumer>,
         tracked: bool,
         vertex_storage: bool,
+        upload_ticket: Option<crate::canvas_wgpu::uploads::UploadTicket>,
     ) -> Result<(), CanvasRenderError> {
         // 不支持的显式距离策略在环境回收、上传池和附件创建之前拒绝。
         self.scene.validate_visibility_distance(views)?;
@@ -136,6 +138,9 @@ impl WgpuCanvasRenderer {
         self.scene.begin_cpu_preparation();
         let started = Instant::now();
         let mut uploads = self.upload_pool.begin(target.device)?;
+        if let Some(ticket) = upload_ticket {
+            uploads.track_submission(ticket);
+        }
         // begin先回收实际完成journal；完整候选才驱动原质量事务重新绑定。
         if self.scene.texture_streaming_promotion_ready() {
             self.texture_residency_dirty = true;

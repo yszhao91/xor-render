@@ -6,8 +6,8 @@ use crate::canvas_wgpu::{
     uploads::{CompletionGuard, EncodedUploads, PendingUploads},
 };
 use std::sync::{
-    Arc,
     atomic::{AtomicU8, Ordering},
+    Arc,
 };
 
 fn frame(copies: Vec<ResourceLease>) -> Arc<EncodedUploads> {
@@ -31,6 +31,7 @@ fn replay_owner_keeps_copy_but_does_not_inherit_original_reads() {
     let original = frame(batch.copies);
     let reads = Arc::new(batch.reads);
     let pending = PendingUploads {
+        submission: None,
         _author_programs: Default::default(),
         _environment_programs: Default::default(),
         frame: original.clone(),
@@ -73,6 +74,7 @@ fn completion_marker_and_finish_do_not_refund_last_host_reader() {
     let original = frame(batch.copies);
     let reads = Arc::new(batch.reads);
     let pending = PendingUploads {
+        submission: None,
         _author_programs: Default::default(),
         _environment_programs: Default::default(),
         frame: original.clone(),

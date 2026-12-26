@@ -16,8 +16,9 @@ struct Result { position:vec4<f32>, normal:vec4<f32>, weights:vec4<f32> }
 @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id:vec3<u32>) {
  if id.x<arrayLength(&probes) {
   let probe=probes[id.x];let uv=probe.uv.xy;
-  let p=ag_terrain_material_position(uv,vec3<f32>(0.0));
-  let n=ag_terrain_base_normal(uv,vec3<f32>(0.0,1.0,0.0));
+  let frame=ag_terrain_frame(uv,vec3<f32>(0.0),vec3<f32>(0.0,1.0,0.0));
+  let p=frame.position;
+  let n=frame.base;
   results[id.x].position=vec4<f32>(p,1.0);
   results[id.x].normal=vec4<f32>(n,0.0);
   results[id.x].weights=vec4<f32>(ag_terrain_weights(p,n,probe.ranges.xy,probe.ranges.zw,probe.scale.x),1.0);

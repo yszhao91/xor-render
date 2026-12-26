@@ -67,7 +67,7 @@ impl ProgramShaderPatch {
         replace_binding(
             &mut body,
             "normal",
-            "ag_terrain_normal(ag_terrain_surface_normal(input.uv.xy,original_normal,front),author_result,material.pbr.w,front)",
+            "ag_terrain_normal(ag_terrain_surface_normal(terrain_frame,original_normal,front),author_result,material.pbr.w,front)",
         )?;
         if body.contains("geometric_variance + texture_variance") {
             replace_once(

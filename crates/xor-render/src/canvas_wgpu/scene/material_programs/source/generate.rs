@@ -22,7 +22,7 @@ pub(in crate::canvas_wgpu::scene) fn generate_one(
     declarations.push_str(include_str!("height_blend.wgsl"));
     declarations.push_str(include_str!("../../terrain/surface_normals/sampling.wgsl"));
     let mut prelude = String::from(
-        "let author_material = peek_material(input);\nlet terrain_material_position=ag_terrain_material_position(input.uv.xy,input.world_position);\nlet terrain_material_dx=dpdx(terrain_material_position);let terrain_material_dy=dpdy(terrain_material_position);\n",
+        "let author_material = peek_material(input);\nlet terrain_frame=ag_terrain_frame(input.uv.xy,input.world_position,input.normal);\nlet terrain_material_position=terrain_frame.position;\nlet terrain_material_dx=dpdx(terrain_material_position);let terrain_material_dy=dpdy(terrain_material_position);\n",
     );
     let (emitted, native_bindings) = if let Some(module) = program.as_wgsl() {
         let native = native::emit(

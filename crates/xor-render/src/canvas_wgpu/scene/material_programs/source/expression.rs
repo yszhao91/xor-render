@@ -51,7 +51,7 @@ pub(super) fn expression(
             height,
             macro_scale,
         } => format!(
-            "ag_terrain_weights(terrain_material_position,ag_terrain_base_normal(input.uv.xy,input.normal),{},{},{})",
+            "ag_terrain_weights(terrain_material_position,terrain_frame.base,{},{},{})",
             name(*slope),
             name(*height),
             name(*macro_scale)
@@ -66,7 +66,7 @@ pub(super) fn expression(
             meters_per_tile,
             gutter_fraction,
         } => format!(
-            "ag_terrain_arm_{layer}(terrain_material_position,normalize(ag_terrain_base_normal(input.uv.xy,input.normal)),terrain_material_dx,terrain_material_dy,{},{})",
+            "ag_terrain_arm_{layer}(terrain_material_position,normalize(terrain_frame.base),terrain_material_dx,terrain_material_dy,{},{})",
             name(*meters_per_tile),
             constant(V::Scalar(*gutter_fraction))
         ),
@@ -177,7 +177,7 @@ pub(super) fn terrain_sample_arguments(op: &Op, prefix: &str) -> String {
         unreachable!("仅为地形采样生成参数")
     };
     format!(
-        "terrain_material_position,normalize(ag_terrain_base_normal(input.uv.xy,input.normal)),terrain_material_dx,terrain_material_dy,{prefix}{weights},{prefix}{meters_per_tile},{}",
+        "terrain_material_position,normalize(terrain_frame.base),terrain_material_dx,terrain_material_dy,{prefix}{weights},{prefix}{meters_per_tile},{}",
         constant(V::Scalar(*gutter_fraction))
     )
 }

@@ -153,8 +153,19 @@ impl WgpuCanvasRenderer {
             height: attachments.height,
             sample_count: attachments.sample_count,
         };
+        // 与已经过 Context 检查的历史参与者绑定。准备中、无视口或丢弃均无提交证明。
+        let ticket = owner
+            .as_ref()
+            .map(|_| crate::canvas_wgpu::uploads::UploadTicket::default());
         let result = self
-            .render_planned_async(target, &views, consumer, true, vertex_storage)
+            .render_planned_async(
+                target,
+                &views,
+                consumer,
+                true,
+                vertex_storage,
+                ticket.clone(),
+            )
             .await;
         // Pending 只从完整 CPU 几何计划、Canvas commit 编码之前返回。
         // 宿主会继续提交 UI 等待帧，不能将不存在的 Canvas 登记为参与者。
@@ -182,7 +193,11 @@ impl WgpuCanvasRenderer {
         if let Some(slot) = slot {
             let participant = self
                 .scene
-                .take_temporal_participant(context, slot.ordinal())
+                .take_temporal_participant(
+                    context,
+                    slot.ordinal(),
+                    ticket.expect("真实视口独占上传票据"),
+                )
                 .expect("真实Render必须已准入motion或轻量history gap参与者");
             slot.install(participant);
         }
