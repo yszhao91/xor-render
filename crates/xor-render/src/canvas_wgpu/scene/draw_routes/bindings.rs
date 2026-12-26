@@ -6,6 +6,7 @@ use crate::{canvas_wgpu::uploads::FrameUploads, production::RenderWorkStats};
 pub(in crate::canvas_wgpu::scene) struct RasterBindings<'a> {
     pipeline: Option<&'a wgpu::RenderPipeline>,
     page: Option<GeometryPageSlot>,
+    surface: bool,
 }
 
 fn changed<T: PartialEq>(current: &mut Option<T>, next: T) -> bool {
@@ -17,6 +18,14 @@ fn changed<T: PartialEq>(current: &mut Option<T>, next: T) -> bool {
 }
 
 impl<'a> RasterBindings<'a> {
+    /// 同一段只消费一种索引视图，主图及需缓存基色的生产者固定使用原始视图。
+    pub(in crate::canvas_wgpu::scene) fn surface() -> Self {
+        Self {
+            surface: true,
+            ..Self::default()
+        }
+    }
+
     /// 比较实际设备对象。相同光栅参数的不同作者程序仍须重绑。
     pub(in crate::canvas_wgpu::scene) fn pipeline(
         &mut self,
@@ -43,7 +52,12 @@ impl<'a> RasterBindings<'a> {
         work: &mut RenderWorkStats,
     ) {
         if changed(&mut self.page, page) {
-            scene.geometry_pages.bind(page, pass, uploads);
+            let first = if self.surface && !scene.pipelines.surface_memo {
+                scene.mesh.geometry_pages[page.0 as usize].surface_offset
+            } else {
+                0
+            };
+            scene.geometry_pages.bind_from(page, first, pass, uploads);
             work.geometry_page_bind_calls += 1;
         }
     }

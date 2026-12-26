@@ -16,7 +16,10 @@ use fixture::*;
 use std::sync::Arc;
 #[test]
 fn e81_screen_ao_shader_view_target_budget_and_actual_graph_contract() {
-    let module = wgpu::naga::front::wgsl::parse_str(include_str!("screen_ao.wgsl")).unwrap();
+    let shader = super::pipeline::shader();
+    assert_eq!(shader.matches("obscurance += gather_tap(").count(), 32);
+    assert_eq!(shader.matches("sum += filter_tap(").count(), 25);
+    let module = wgpu::naga::front::wgsl::parse_str(&shader).unwrap();
     wgpu::naga::valid::Validator::new(
         wgpu::naga::valid::ValidationFlags::all(),
         wgpu::naga::valid::Capabilities::all(),

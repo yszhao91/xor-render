@@ -1,12 +1,12 @@
 //! 规则地形一页保留一份三角/边接缝银行。块的细层用页内绝对索引供原阴影等路径消费。
 use super::super::SceneMesh;
-use super::{GeometryCpuPage, GeometryDrawAddress, GeometryPageLayout, GeometryPageSlot, layout};
+use super::{layout, GeometryCpuPage, GeometryDrawAddress, GeometryPageLayout, GeometryPageSlot};
 use crate::canvas_wgpu::{
-    CanvasRenderError,
     scene::{
         cpu_preparation::checkpoint,
-        terrain::geometry::shared::{SharedTerrainGrid, SharedTerrainPatch, local},
+        terrain::geometry::shared::{local, SharedTerrainGrid, SharedTerrainPatch},
     },
+    CanvasRenderError,
 };
 use std::{ops::Range, sync::atomic::AtomicBool};
 
@@ -59,6 +59,7 @@ impl TerrainPages {
                     .iter()
                     .fold(template.len(), |n, p| n + p.triangles.len() + p.edges.len());
                 let mut page = GeometryCpuPage {
+                    surface_offset: 0,
                     vertices: allocate(vertices, &mut allowance)?,
                     indices: allocate(indices, &mut allowance)?,
                     source_vertices: (!mesh.skinning.actors.is_empty())

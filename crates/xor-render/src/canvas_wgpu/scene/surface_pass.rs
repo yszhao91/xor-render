@@ -9,6 +9,10 @@ use crate::{
 };
 
 impl SceneRenderer {
+    #[cfg_attr(
+        debug_assertions,
+        expect(clippy::too_many_arguments, reason = "额外统计仅在开发构建可用")
+    )]
     pub(super) fn draw_surfaces<'a>(
         &'a self,
         pass: &mut wgpu::RenderPass<'a>,
@@ -17,6 +21,7 @@ impl SceneRenderer {
         style: CanvasDisplayStyle,
         routes: SceneDrawRoutes<'a>,
         view: &FrameView,
+        #[cfg(debug_assertions)] mut stats: Option<&mut super::gpu_timing::raster::RasterStudy>,
     ) -> RenderWorkStats {
         let mut work = RenderWorkStats::default();
         let cached = routes.runs(&self.mesh).map(|runs| {
@@ -115,6 +120,14 @@ impl SceneRenderer {
                 ),
             );
             bindings.geometry(self, page, pass, uploads, &mut work);
+            #[cfg(debug_assertions)]
+            if let Some(stats) = stats.as_mut() {
+                stats.select(
+                    pass,
+                    batch.wind_recipe.is_some(),
+                    batch.material_key.normal_key().is_some(),
+                );
+            }
             if routes.indirect() {
                 work += routes.draw_run(
                     pass,
@@ -133,6 +146,10 @@ impl SceneRenderer {
                 );
             }
             work.resource_bind_calls += 2 + u32::from(!self.mesh.wind_recipes.is_empty());
+        }
+        #[cfg(debug_assertions)]
+        if let Some(stats) = stats {
+            stats.close(pass);
         }
         work
     }

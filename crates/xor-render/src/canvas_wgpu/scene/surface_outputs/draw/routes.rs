@@ -14,6 +14,9 @@ impl SceneRenderer {
         style: CanvasDisplayStyle,
         view: &FrameView,
         program: &'a SurfaceProducerProgram,
+        #[cfg(debug_assertions)] mut stats: Option<
+            &mut super::super::super::gpu_timing::raster::RasterStudy,
+        >,
     ) -> RenderWorkStats {
         use super::super::super::draw_count::DrawCountRoute;
         let routes = self.draw_routes(view.profile, view.output_slot as usize);
@@ -62,7 +65,7 @@ impl SceneRenderer {
             runs.chain(single),
             super::super::super::view_params::columns(view.raster_camera().view_projection()),
         );
-        let mut bindings = crate::canvas_wgpu::scene::draw_routes::RasterBindings::default();
+        let mut bindings = crate::canvas_wgpu::scene::draw_routes::RasterBindings::surface();
         for (base, bins, page, cached_run) in clipped {
             let batch = &self.mesh.batches[base];
             let geometry = routes.geometry(&self.mesh, bins.start as usize);
@@ -155,6 +158,14 @@ impl SceneRenderer {
                 &[],
             );
             bindings.geometry(self, page, pass, uploads, &mut work);
+            #[cfg(debug_assertions)]
+            if let Some(stats) = stats.as_mut() {
+                stats.select(
+                    pass,
+                    batch.wind_recipe.is_some(),
+                    batch.material_key.normal_key().is_some(),
+                );
+            }
             if routes.indirect() {
                 work += routes.draw_run(
                     pass,
@@ -173,6 +184,10 @@ impl SceneRenderer {
                 );
             }
             work.resource_bind_calls += 1;
+        }
+        #[cfg(debug_assertions)]
+        if let Some(stats) = stats {
+            stats.close(pass);
         }
         work
     }

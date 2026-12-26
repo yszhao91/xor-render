@@ -43,6 +43,12 @@ impl SceneRenderer {
         if !outputs.normal_roughness && !outputs.object_id && !outputs.motion_vectors {
             attachments.clear();
         }
+        #[cfg(debug_assertions)]
+        let mut stats = super::super::gpu_timing::raster::RasterStudy::new(
+            uploads,
+            self.diagnostics.frame_index,
+            "ScreenSurface",
+        );
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Xor shared screen surface producer"),
             color_attachments: &attachments,
@@ -105,9 +111,22 @@ impl SceneRenderer {
                     super::super::view_params::columns(view.raster_camera().view_projection()),
                 );
             } else {
-                work += self.draw_surface_output_routes(&mut pass, uploads, style, view, program);
+                work += self.draw_surface_output_routes(
+                    &mut pass,
+                    uploads,
+                    style,
+                    view,
+                    program,
+                    #[cfg(debug_assertions)]
+                    stats.as_mut(),
+                );
             }
             work += self.draw_native_surface_outputs(&mut pass, uploads, program, view);
+        }
+        #[cfg(debug_assertions)]
+        if let Some(stats) = stats {
+            drop(pass);
+            stats.finish(encoder);
         }
         work
     }

@@ -63,10 +63,10 @@ fn shadow_visibility(world: vec3<f32>, normal: vec3<f32>, light: vec3<f32>) -> f
     let depth = dot(world - scene.camera_position.xyz, shadow_csm.camera_forward.xyz);
     if depth < shadow_csm.fade.z || depth > shadow_csm.fade.x { return 1.0; }
     let count = shadow_csm.counts.x;
-    var cascade = 0u;
-    while cascade + 1u < count && depth > shadow_csm.split_far[cascade] {
-        cascade += 1u;
-    }
+    // 有效切分单调且最多四级，前三个比较同时计算。未使用的分量不得影响有效层。
+    let past=vec3<f32>(depth)>shadow_csm.split_far.xyz;
+    let steps=select(vec3<u32>(0u),vec3<u32>(1u),past & (vec3<u32>(1u,2u,3u)<vec3<u32>(count)));
+    let cascade=steps.x+steps.y+steps.z;
     var visibility = cascade_visibility(world, normal, light, cascade);
     if cascade + 1u < count {
         let start = shadow_csm.blend_start[cascade];

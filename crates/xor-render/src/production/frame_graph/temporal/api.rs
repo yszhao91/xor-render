@@ -44,6 +44,7 @@ impl TemporalGraphLayout {
 impl CompiledProductionGraph {
     /// 同帧同时更新运动与颜色时，直接构造二者联合图。颜色扩展已经校验主图、
     /// 视图附件、运动读写和颜色后置条件，不再先排序一张立即丢弃的运动图。
+    #[cfg(feature = "wgpu-backend")]
     pub(crate) fn with_temporal_frame(
         mut self,
         config: crate::production::ProductionRendererConfig,

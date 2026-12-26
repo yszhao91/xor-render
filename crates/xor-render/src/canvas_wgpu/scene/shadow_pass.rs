@@ -147,7 +147,7 @@ impl SceneRenderer {
             .as_ref()
             .filter(|_| self.shadow_casters_active);
         let grouped = casters.is_some() && self.indirect_index_mode.global_first_instance();
-        let mut bindings = super::draw_routes::RasterBindings::default();
+        let mut bindings = super::draw_routes::RasterBindings::surface();
         let mut wind = None;
         let mut routes = ShadowDrawRoutes::for_light(&self.mesh, grouped, projection);
         if let Some(rect) = clip {

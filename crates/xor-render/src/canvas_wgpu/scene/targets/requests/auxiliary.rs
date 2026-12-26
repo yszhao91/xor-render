@@ -26,7 +26,7 @@ pub(super) fn append(layout: FrameTargetLayout, out: &mut Vec<AttachmentRequest>
                 wgpu::TextureFormat::Rgba32Float,
                 1,
                 color,
-                "Xor same-frame terrain material",
+                "Xor same-frame opaque material",
                 false,
             );
         }

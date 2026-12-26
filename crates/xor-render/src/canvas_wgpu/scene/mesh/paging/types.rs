@@ -20,6 +20,8 @@ pub(in crate::canvas_wgpu::scene) struct GeometryDrawAddress {
 }
 
 pub(in crate::canvas_wgpu::scene) struct GeometryCpuPage {
+    /// 非零时为表面与阴影的第二套索引起点，单位为 u32 元素。总容量仍由 indices 统一申报。
+    pub(in crate::canvas_wgpu::scene) surface_offset: u32,
     pub(in crate::canvas_wgpu::scene) vertices: Vec<SceneVertex>,
     pub(in crate::canvas_wgpu::scene) indices: Vec<u32>,
     pub(in crate::canvas_wgpu::scene) source_vertices: Option<Vec<u32>>,

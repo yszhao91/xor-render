@@ -8,6 +8,7 @@ mod oracle;
 mod packing;
 mod primitive;
 mod product;
+mod wind;
 
 use super::*;
 use crate::canvas_wgpu::scene::materials::MaterialBindingKey;

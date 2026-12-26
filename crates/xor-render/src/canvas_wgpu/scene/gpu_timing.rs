@@ -1,10 +1,12 @@
 //! 逐帧/逐阶段的 GPU 时间戳；环形异步回读只发布新完成的带帧号样本。
 
 use crate::production::{GpuFrameTiming, GpuTimingCoverage, GpuTimingStatus, ProductionPass};
-use std::sync::{Arc, atomic::AtomicU8};
+use std::sync::{atomic::AtomicU8, Arc};
 
 mod initialization;
 mod kernels;
+#[cfg(debug_assertions)]
+pub(super) mod raster;
 mod readback;
 mod state;
 pub(super) use state::GpuFrameTimer;

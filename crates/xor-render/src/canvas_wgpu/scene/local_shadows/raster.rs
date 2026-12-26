@@ -1,6 +1,6 @@
 //! 每个真实数组层清1/LessEqual并读取E79同版形变VB；Mask仍走原材质覆盖。
 use super::super::{
-    SceneRenderer, shadow_cascades::ShadowSliceKey, shadow_draw_routes::ShadowDrawRoutes,
+    shadow_cascades::ShadowSliceKey, shadow_draw_routes::ShadowDrawRoutes, SceneRenderer,
 };
 use crate::{
     canvas_wgpu::uploads::FrameUploads,
@@ -63,7 +63,7 @@ impl SceneRenderer {
             let grouped =
                 state.casters.is_some() && self.indirect_index_mode.global_first_instance();
             // 每个局部灯面有独立深度附件、相机和偏移。缓存不得跨面或跨帧复用。
-            let mut bindings = super::super::draw_routes::RasterBindings::default();
+            let mut bindings = super::super::draw_routes::RasterBindings::surface();
             let mut wind = None;
             for route in ShadowDrawRoutes::for_light(
                 &self.mesh,

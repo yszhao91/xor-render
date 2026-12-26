@@ -41,11 +41,85 @@ pub(super) fn validate_pair(recipe: &xor_asset::TerrainMaterialRecipe) {
         true,
         quality,
     );
-    let producer = surface_memo::producer(producer);
+    let producer = surface_memo::producer(producer) + "\n// XOR_COMPLETE_TERRAIN\n";
     let producer = generate_one(&p, ProgramConsumer::Main, 7)
         .unwrap()
         .apply(producer, ProgramConsumer::SurfaceRoughness, true)
         .unwrap();
-    assert!(producer.host().contains("result.memo_key="));
-    super::super::shaders::validate(producer.host());
+    let producer = surface_memo::link_receiver(producer.host().to_owned(), &limits);
+    assert!(producer.contains("result.memo_key="));
+    super::super::shaders::validate(&producer);
+}
+
+/// 同一入口在硬蒙版、风动概率覆盖和三种法线质量下都必须先判断可见性，
+/// 再进入唯一的光照尾段。隐式导数留在分歧之前。
+#[test]
+fn opaque_material_and_wind_share_one_lighting_tail() {
+    use crate::canvas_wgpu::scene::{alpha_coverage, wind};
+    use crate::production::SpecularAaMode;
+    let limits = wgpu::Limits {
+        max_color_attachments: 7,
+        max_color_attachment_bytes_per_sample: 72,
+        max_sampled_textures_per_shader_stage: 32,
+        ..Default::default()
+    };
+    let outputs = crate::canvas::CanvasAuxiliaryOutputs {
+        depth: true,
+        normal_roughness: true,
+        motion_vectors: true,
+        object_id: true,
+    };
+    for q in [
+        SpecularAaMode::Disabled,
+        SpecularAaMode::GeometricAndTexture,
+        SpecularAaMode::TextureFootprint,
+    ] {
+        for leaves in [false, true] {
+            let finish = |src: String| {
+                let src = if leaves {
+                    wind::shader::compose(src)
+                } else {
+                    src
+                };
+                surface_memo::link_receiver(alpha_coverage::source::compose(&src, leaves), &limits)
+            };
+            let main = finish(pipeline::test_author_family_source(
+                true, true, true, q, 0, false, true, false,
+            ));
+            let fs = main.split_once("fn fs_scene(").unwrap().1;
+            let (early, late) = fs.split_once("if memo_hit {").expect("接收端未接通");
+            assert!(early.contains("let uv_dx = dpdx("));
+            let (hit, miss) = late.split_once("} else {").unwrap();
+            assert!(!hit.contains("textureSample") && !hit.contains("weather_deposition("));
+            assert!(miss.contains("textureSampleGrad(base_color_texture,"));
+            assert_eq!(fs.matches("var lit = indirect_environment(").count(), 1);
+            super::super::shaders::validate(&main);
+            let surface = finish(surface_memo::producer(
+                surface_outputs::test_author_surface_source(true, true, true, outputs, true, q),
+            ));
+            let producer = surface.split_once("fn fs_surface(").unwrap().1;
+            assert!(producer.contains("result.memo_key="));
+            assert!(producer.contains("input.interaction_lighting.x,true);"));
+            assert_eq!(producer.matches("weather_deposition(").count(), 1);
+            super::super::shaders::validate(&surface);
+        }
+    }
+    for args in [
+        (1, false, true, false),
+        (0, true, true, false),
+        (0, false, false, false),
+        (0, false, true, true),
+    ] {
+        let src = pipeline::test_author_family_source(
+            true,
+            true,
+            true,
+            SpecularAaMode::Disabled,
+            args.0,
+            args.1,
+            args.2,
+            args.3,
+        );
+        assert_eq!(surface_memo::link_receiver(src.clone(), &limits), src);
+    }
 }

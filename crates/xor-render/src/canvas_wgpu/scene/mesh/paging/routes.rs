@@ -2,9 +2,12 @@
 use super::super::SceneMesh;
 use super::packing::GeometryPacker;
 use super::{GeometryDrawAddress, GeometryPageExtent, ScenePhysicalBin};
-use crate::canvas_wgpu::{CanvasRenderError, scene::visibility::lod::LodBinInput};
+use crate::canvas_wgpu::{scene::visibility::lod::LodBinInput, CanvasRenderError};
 use std::collections::HashMap;
 use std::ops::Range;
+
+mod geometry;
+use geometry::visit_geometry;
 
 type GeometryKey = (u32, u32, u32, u32);
 
@@ -60,7 +63,7 @@ pub(in crate::canvas_wgpu::scene) fn pack_with_limit_cancellable(
     )?
     .with_cancel(cancel);
     packer.stream_pages = stream_pages;
-    let mut cache = HashMap::<GeometryKey, (bool, Vec<GeometryDrawAddress>)>::new();
+    let mut cache = geometry::Cache::new();
     let mut base_bins = Vec::new();
     let mut base_fragments = Vec::with_capacity(mesh.batches.len());
     for (base_batch, batch) in mesh.batches.iter().enumerate() {
@@ -71,7 +74,7 @@ pub(in crate::canvas_wgpu::scene) fn pack_with_limit_cancellable(
             &mut cache,
             &batch.indices,
             &batch.edge_indices,
-            batch.primitive.contour_mask().is_some(),
+            batch,
             shared.address(
                 batch.indices.start,
                 &batch.indices,
@@ -111,7 +114,7 @@ pub(in crate::canvas_wgpu::scene) fn pack_with_limit_cancellable(
             &mut cache,
             &logical.indices,
             &logical.edges,
-            batch.primitive.contour_mask().is_some(),
+            batch,
             shared_address,
             |geometry, base| {
                 if !shared.pages.is_empty() {
@@ -127,8 +130,8 @@ pub(in crate::canvas_wgpu::scene) fn pack_with_limit_cancellable(
         )?;
         as_u32(bins.len())?;
     }
-    drop(cache);
     let mut pages = packer.finish(!plan.is_empty())?;
+    geometry::reuse_vertices(cache, &mut pages, page_bytes, generic_limit, cancel)?;
     let shared_pages = shared.into_pages();
     if pages.is_empty() {
         pages = shared_pages;
@@ -263,39 +266,6 @@ pub(in crate::canvas_wgpu::scene) fn pack(
     page_bytes: u64,
 ) -> Result<(), CanvasRenderError> {
     pack_with_limit(mesh, page_bytes, u64::MAX)
-}
-
-fn visit_geometry(
-    packer: &mut GeometryPacker<'_>,
-    cache: &mut HashMap<GeometryKey, (bool, Vec<GeometryDrawAddress>)>,
-    triangles: &Range<u32>,
-    edges: &Range<u32>,
-    contours: bool,
-    shared: Option<(GeometryDrawAddress, i32)>,
-    mut emit: impl FnMut(GeometryDrawAddress, i32),
-) -> Result<(), CanvasRenderError> {
-    if let Some((address, base)) = shared {
-        if contours {
-            return Err(super::layout::invalid("共享地形页不支持作者面轮廓"));
-        }
-        emit(address, base);
-        return Ok(());
-    }
-    let key = (triangles.start, triangles.end, edges.start, edges.end);
-    let (declared, addresses) = match cache.entry(key) {
-        std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
-        std::collections::hash_map::Entry::Vacant(entry) => entry.insert((
-            contours,
-            packer.geometry_with_contours(triangles.clone(), edges.clone(), contours)?,
-        )),
-    };
-    if *declared != contours {
-        return Err(super::layout::invalid("同几何来源的轮廓资格冲突"));
-    }
-    for address in addresses.iter() {
-        emit(address.clone(), 0);
-    }
-    Ok(())
 }
 
 fn as_u32(value: usize) -> Result<u32, CanvasRenderError> {

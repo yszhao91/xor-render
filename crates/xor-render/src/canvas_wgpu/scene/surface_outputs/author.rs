@@ -107,6 +107,11 @@ impl SurfaceAuthorDescriptor {
                 super::shader::source_dynamic(p, outputs, taa, dynamic),
                 family,
             );
+            let source = if matches!(consumer, ProgramConsumer::Main) {
+                format!("{source}\n// XOR_COMPLETE_TERRAIN\n")
+            } else {
+                source
+            };
             let source = Arc::new(patch.apply(
                 source,
                 ProgramConsumer::SurfaceRoughness,

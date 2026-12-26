@@ -14,6 +14,17 @@ impl GeometryPages {
         pass: &mut wgpu::RenderPass<'_>,
         uploads: &mut FrameUploads<'_>,
     ) {
+        self.bind_from(slot, 0, pass, uploads);
+    }
+
+    /// 只移动索引视图。两套地址范围在同一页、同一次准入、上传和原子发布内。
+    pub(in crate::canvas_wgpu::scene) fn bind_from(
+        &self,
+        slot: GeometryPageSlot,
+        first: u32,
+        pass: &mut wgpu::RenderPass<'_>,
+        uploads: &mut FrameUploads<'_>,
+    ) {
         let page = &self.pages[slot.0 as usize];
         for lease in &page.leases {
             uploads.retain_frame_resource(lease.clone());
@@ -30,7 +41,10 @@ impl GeometryPages {
             &page.vertices
         };
         pass.set_vertex_buffer(0, vertices.slice(..));
-        pass.set_index_buffer(page.indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.set_index_buffer(
+            page.indices.slice(u64::from(first) * 4..),
+            wgpu::IndexFormat::Uint32,
+        );
     }
 
     pub(in crate::canvas_wgpu::scene) fn capacities(&self) -> &[GeometryPageCapacity] {

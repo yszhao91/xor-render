@@ -10,7 +10,7 @@ impl ScreenAoProgram {
     pub(super) fn new(device: &wgpu::Device) -> Self {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Xor finite SSAO and bilateral filter"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("screen_ao.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(shader().into()),
         });
         let gather_layout = layout(device, false);
         let filter_layout = layout(device, true);
@@ -89,4 +89,31 @@ fn pipeline(
         multiview_mask: None,
         cache: None,
     })
+}
+
+/// 编译时展开定长序列。保留原 32 个黄金角位置与逐行 25 个滤波权重的累加顺序，
+/// 让驱动可把独立的深度、法线加载交错发射，避免逐像素求三角函数和空间权重。
+pub(super) fn shader() -> String {
+    use std::fmt::Write;
+    let mut gather = String::new();
+    for i in 0..32 {
+        writeln!(
+            gather,
+            "    obscurance += gather_tap(pixel,p,n,disk,radius,{i}u);"
+        )
+        .unwrap();
+    }
+    let mut filter = String::new();
+    for y in -2..=2 {
+        for x in -2..=2 {
+            writeln!(
+                filter,
+                "    sum += filter_tap(pixel,p,n,vec2<i32>({x},{y}));"
+            )
+            .unwrap();
+        }
+    }
+    include_str!("screen_ao.wgsl")
+        .replace("    // XOR_GATHER_TAPS", &gather)
+        .replace("    // XOR_FILTER_TAPS", &filter)
 }

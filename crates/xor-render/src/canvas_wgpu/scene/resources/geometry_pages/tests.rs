@@ -1,13 +1,14 @@
 //! 不创建设备的逐页地址合同；单Buffer上限不限制所有页的聚合字节。
 mod gpu;
-use super::GeometryPageCapacity;
 use super::plan::same_bytes;
 use super::validation::{check_limits, describe};
+use super::GeometryPageCapacity;
 use crate::canvas_wgpu::scene::mesh::{GeometryCpuPage, SceneVertex};
 use bytemuck::Zeroable;
 
 fn page(vertices: usize, indices: Vec<u32>) -> GeometryCpuPage {
     GeometryCpuPage {
+        surface_offset: 0,
         source_vertices: None,
         vertices: vec![SceneVertex::zeroed(); vertices],
         indices,

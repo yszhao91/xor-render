@@ -45,6 +45,9 @@ pub(in crate::canvas_wgpu::scene) fn compose_with_lightmaps(
         source.push_str(include_str!("../shaders/screen_ao_enabled.wgsl"));
         if !layers && !local_shadows && !probes && !glass {
             source.push_str("\n// XOR_SUN_GRID\n");
+            if family == 0 && !lightmap {
+                source.push_str("// XOR_OPAQUE_CLOSURE\n");
+            }
         }
     }
     if lightmap {

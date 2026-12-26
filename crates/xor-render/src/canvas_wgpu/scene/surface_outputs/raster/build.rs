@@ -78,8 +78,8 @@ impl<'a> RasterBuild<'a> {
             dynamic,
             author,
         )?;
-        // 无高度组合的片元不写零覆盖整屏三份浮点附件。深度与材质检查会拒绝其后方的旧片元。
-        let writes_memo = source.host().contains("result.memo_key=");
+        // 无可复用闭包的获胜片元也必须覆写零标签，不能透出后方同深度的材质。
+        let writes_memo = source.host().contains("@location(6) memo_key:");
         let source = source.map_host(|source| {
             let source = if wind {
                 crate::canvas_wgpu::scene::wind::shader::compose(source)

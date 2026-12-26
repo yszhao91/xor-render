@@ -70,11 +70,21 @@ impl ProgramShaderPatch {
             "ag_terrain_normal(ag_terrain_surface_normal(terrain_frame,original_normal,front),author_result,material.pbr.w,front)",
         )?;
         if body.contains("geometric_variance + texture_variance") {
+            // 原来先采完全部法线足迹才 select 为零。世界法线接管后不再访问被覆盖的贴图矩。
             replace_once(
                 &mut body,
-                "geometric_variance + texture_variance",
-                "geometric_variance + select(texture_variance,0.0,(author_result.connected&32u)!=0u)",
+                "let texture_variance = surface_texture_normal_variance(",
+                "var texture_variance=0.0; if (author_result.connected&32u)==0u {texture_variance = surface_texture_normal_variance(",
             )?;
+            let begin = body
+                .find("texture_variance = surface_texture_normal_variance(")
+                .unwrap();
+            let end = begin
+                + body[begin..]
+                    .find(';')
+                    .ok_or_else(|| error("法线方差表达式未结束"))?
+                + 1;
+            body.insert(end, '}');
         }
         if matches!(consumer, ProgramConsumer::Main) {
             super::optics::apply(&mut body)?;
@@ -108,14 +118,6 @@ impl ProgramShaderPatch {
                 &mut body,
                 "debug_surface_color(input, material, sampled,",
                 "ag_debug_surface_color(author_result,input, material, sampled,",
-            )?;
-        }
-        // 仅受控地形分组的完整图写入，普通图和空白像素的标签由 WGSL 零初始化。
-        if source.contains("@location(6) memo_key:") && self.prelude.contains("ag_height_15(") {
-            replace_once(
-                &mut body,
-                "var result: SurfaceValues;",
-                include_str!("memo_write.wgsl"),
             )?;
         }
         super::generate::check_capacity(source.len() - (end - start), body.len())?;

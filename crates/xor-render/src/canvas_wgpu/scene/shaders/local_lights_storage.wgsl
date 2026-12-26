@@ -12,6 +12,8 @@ fn local_lighting(initial:vec3<f32>,input: SceneOutput, base: vec3<f32>, normal:
         }
         return result;
     }
+    // 有分簇布局但没有活动局部灯时，避免访问片元所属的掩码页。
+    if scene.light_counts.y==0u { return result; }
     let pixel=max(input.position.xy-scene.viewport_origin.xy,vec2<f32>(0.0));
     let tile=min(vec2<u32>(pixel)/32u,scene.cluster_grid.xy-vec2<u32>(1u));
     let first=(tile.y*scene.cluster_grid.x+tile.x)*scene.cluster_grid.z;

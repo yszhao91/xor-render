@@ -35,6 +35,12 @@ impl SceneRenderer {
                     && (v.profile == RenderCanvasProfile::Game
                         || display_style != CanvasDisplayStyle::Wireframe)
             });
+        #[cfg(debug_assertions)]
+        let mut stats = super::gpu_timing::raster::RasterStudy::new(
+            uploads,
+            self.diagnostics.frame_index,
+            "HdrForward",
+        );
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Xor HDR Forward PBR pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -130,7 +136,16 @@ impl SceneRenderer {
                     super::view_params::columns(view.raster_camera().view_projection()),
                 )
             } else {
-                self.draw_surfaces(&mut pass, materials, uploads, style, routes, view)
+                self.draw_surfaces(
+                    &mut pass,
+                    materials,
+                    uploads,
+                    style,
+                    routes,
+                    view,
+                    #[cfg(debug_assertions)]
+                    stats.as_mut(),
+                )
             };
             if late_sky {
                 work += self.draw_background(&mut pass, uploads, view, true);
@@ -159,6 +174,11 @@ impl SceneRenderer {
             work += self.draw_edges(&mut pass, materials, uploads, style, routes, view);
             work += self.draw_authored_lines(&mut pass, uploads, view);
             work += self.draw_interaction_feedback(&mut pass, uploads, view);
+        }
+        #[cfg(debug_assertions)]
+        if let Some(stats) = stats {
+            drop(pass);
+            stats.finish(encoder);
         }
         work
     }

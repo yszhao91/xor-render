@@ -1,5 +1,5 @@
 //! 同一真实Device的实际页owner/旧CommandBuffer/COW/恢复；不计时、不扩大旧回归。
-use super::super::{GeometryPages, types::PlannedPage};
+use super::super::{types::PlannedPage, GeometryPages};
 use crate::canvas_wgpu::{
     scene::{
         gpu_tests::{image, runtime_support::device},
@@ -15,6 +15,7 @@ fn page(x: f32) -> GeometryCpuPage {
     let mut vertex = SceneVertex::zeroed();
     vertex.position[0] = x;
     GeometryCpuPage {
+        surface_offset: 0,
         source_vertices: None,
         vertices: vec![vertex; 3],
         indices: vec![0, 1, 2],
@@ -232,10 +233,8 @@ fn reordered_static_pages_require_exact_bytes_and_unique_owners() {
     changed.vertices[1].position[1] = -0.;
     assert!(plan(&[changed], SceneResourceBase::Current).staging_bytes() > 0);
     let recovery = plan(&swapped, SceneResourceBase::AuthoritativeRebuild);
-    assert!(
-        recovery
-            .pages
-            .iter()
-            .all(|entry| matches!(entry, PlannedPage::Create { .. }))
-    );
+    assert!(recovery
+        .pages
+        .iter()
+        .all(|entry| matches!(entry, PlannedPage::Create { .. })));
 }

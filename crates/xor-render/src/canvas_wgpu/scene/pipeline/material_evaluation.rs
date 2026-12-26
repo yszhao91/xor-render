@@ -30,9 +30,19 @@ pub(super) fn independent_lobes(source: &mut String) {
 
 /// 主图过滤推迟的透射行，表面仍记录前层法线。使用显式梯度的材料读取可在裁剪后执行。
 fn evaluate(out: &mut String, statistics: bool, lighting: bool) {
-    out.push_str(include_str!(
-        "../surface_outputs/surface_fragment_statistics.wgsl"
-    ));
+    let (geometry, sample) = include_str!("../surface_outputs/surface_fragment_statistics.wgsl")
+        .split_once("    // XOR_BASE_SAMPLE")
+        .expect("表面采样边界");
+    out.push_str(geometry);
+    if lighting {
+        out.push_str(sample);
+    } else {
+        // 普通不透明物体的表面输出只消费法线与粗糙度，基色由后继光照通道独占。
+        // 独立概率覆盖与硬 Mask 都必须保留原来的显式梯度和裁切。
+        out.push_str("    var sampled = vec4<f32>(1.0);\n    if material.flags.w >= 0.0 || material.coverage.x == 1u {\n");
+        out.push_str(&sample.replace("let sampled =", "sampled ="));
+        out.push_str("    }\n");
+    }
     if lighting {
         out.push_str(RETAIN_OPAQUE);
     }
@@ -97,6 +107,8 @@ mod tests {
                 );
                 assert_eq!(late.matches("weather_deposition(").count(), 1);
             }
+            assert!(surface.contains("if material.flags.w >= 0.0 || material.coverage.x == 1u"));
+            assert!(!main.contains("if material.flags.w >= 0.0 || material.coverage.x == 1u"));
             assert!(!surface.contains("indirect_environment("));
             assert!(!surface.contains("occlusion_texture"));
             assert!(!surface.contains("emissive_texture"));

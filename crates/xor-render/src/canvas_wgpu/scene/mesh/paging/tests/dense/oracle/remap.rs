@@ -1,8 +1,8 @@
 //! R54集合式映射真值；不由生产模块引用。
 //! 每页按原索引首次出现次序重定位，逐字保留全部属性及三角绕序。
-use crate::canvas_wgpu::CanvasRenderError;
-use crate::canvas_wgpu::scene::mesh::SceneVertex;
 use crate::canvas_wgpu::scene::mesh::paging::{GeometryCpuPage, GeometryPageLayout};
+use crate::canvas_wgpu::scene::mesh::SceneVertex;
+use crate::canvas_wgpu::CanvasRenderError;
 use std::collections::{HashMap, HashSet};
 
 #[derive(Default)]
@@ -86,6 +86,7 @@ impl PageBuilder {
 
     pub(super) fn finish(self) -> GeometryCpuPage {
         GeometryCpuPage {
+            surface_offset: 0,
             vertices: self.vertices,
             indices: self.indices,
             source_vertices: self.source_vertices,

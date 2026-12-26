@@ -4,6 +4,11 @@ use super::*;
 use crate::canvas_wgpu::CanvasRenderError;
 
 impl FrameUploads<'_> {
+    /// 只允许显式诊断用同设备查询集，防止拿到其他上下文的命令编码器。
+    #[cfg(debug_assertions)]
+    pub(in crate::canvas_wgpu) fn statistics_device(&self) -> &wgpu::Device {
+        &self.pool.device
+    }
     pub(in crate::canvas_wgpu) fn retain_environment_cook_program(
         &mut self,
         p: Arc<crate::canvas_wgpu::scene::CookPipelines>,

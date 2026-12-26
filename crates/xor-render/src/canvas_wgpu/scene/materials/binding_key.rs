@@ -29,6 +29,22 @@ pub(in crate::canvas_wgpu::scene) struct MaterialBindingKey {
 }
 
 impl MaterialBindingKey {
+    /// 只放行无附加光学层、无烘焙光照且当前通道使用的采样槽都取 UV0 的风动着色器。
+    pub(in crate::canvas_wgpu::scene) fn wind_uses_primary_uv_only(&self, skip_base: bool) -> bool {
+        self.wind
+            && self.coordinates[usize::from(skip_base)..]
+                .iter()
+                .all(|key| key[0] == 0)
+            && self.program.is_none()
+            && self.normal.is_none()
+            && self.control.is_none()
+            && self.lightmap.is_none()
+            && !self.layers_active
+            && !self.glass_active
+            && !self.coated
+            && !self.specular_textured()
+    }
+
     /// 仅证明五个基础采样槽没有作者资源；不推断同批Storage行的光学/Alpha参数。
     pub(in crate::canvas_wgpu::scene) fn untextured_builtin(&self) -> bool {
         self.textures.iter().all(Option::is_none)

@@ -6,5 +6,6 @@
     let world_dy = dpdy(input.world_position);
     let geometric_variance = geometric_specular_variance(input.normal);
     let material = load_material(input);
+    // XOR_BASE_SAMPLE
     let sampled = textureSampleGrad(base_color_texture, material_sampler, slot_uv(input.uv, 0u),
         slot_gradient(uv_dx, 0u) * material_sampling.scale_01.xy, slot_gradient(uv_dy, 0u) * material_sampling.scale_01.xy);
