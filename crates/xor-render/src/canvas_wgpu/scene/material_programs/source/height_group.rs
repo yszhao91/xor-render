@@ -1,0 +1,134 @@
+//! 随机三平面微高度图。先按层取得未混合颜色、法线和完整 ARM，再使用原图权重合成。
+//! 只有原图明确共享比例、边界、层号及权重时才共用投影；每种真实纹理尺寸独立取样。
+use super::terrain_layers::STOCHASTIC_AXES;
+use std::fmt::Write;
+use xor_asset::{CompiledMaterialGraph, MaterialGraphOperation as Op};
+
+pub(super) struct HeightGroup {
+    samples: [u32; 3],
+    weights: u32,
+    maps: Vec<(usize, u32)>,
+    pub mask: u8,
+}
+
+pub(super) fn plan(
+    graph: &CompiledMaterialGraph,
+    reachable: &[bool],
+    gates: &[Option<(u32, usize)>],
+) -> Option<HeightGroup> {
+    if !graph.terrain_sampling().is_stochastic() {
+        return None;
+    }
+    let code = graph.instructions();
+    let (node, weights, samples) =
+        code.iter()
+            .enumerate()
+            .find_map(|(i, o)| match &o.operation {
+                Op::TerrainHeightWeights {
+                    weights,
+                    arm_samples,
+                    ..
+                } if reachable[i] => Some((i, *weights, *arm_samples)),
+                _ => None,
+            })?;
+    let mut inputs = None;
+    for (channel, &n) in samples.iter().enumerate() {
+        if gates[n as usize] != Some((weights, channel)) {
+            return None;
+        }
+        let Op::TerrainArmSample {
+            layer,
+            meters_per_tile,
+            gutter_fraction,
+        } = &code[n as usize].operation
+        else {
+            return None;
+        };
+        let key = (*meters_per_tile, gutter_fraction.to_bits());
+        if usize::from(*layer) != channel || inputs.replace(key).is_some_and(|v| v != key) {
+            return None;
+        }
+    }
+    let mut maps = Vec::new();
+    let mut mask = 12; // 位3是完整的 ARM.a，位2为原 ARM 槽。
+    for (i, op) in code.iter().enumerate() {
+        if !reachable[i] {
+            continue;
+        }
+        if let Op::TerrainSample {
+            weights: w,
+            slot,
+            meters_per_tile,
+            gutter_fraction,
+        } = &op.operation
+        {
+            if *w as usize != node || inputs != Some((*meters_per_tile, gutter_fraction.to_bits()))
+            {
+                continue;
+            }
+            let index = slot.ordinal();
+            if index >= 2 {
+                return None;
+            }
+            mask |= 1 << index;
+            maps.push((i, index));
+        }
+    }
+    (!maps.is_empty()).then_some(HeightGroup {
+        samples,
+        weights: node as u32,
+        maps,
+        mask,
+    })
+}
+
+impl HeightGroup {
+    pub fn layer(&self, node: usize) -> Option<usize> {
+        self.samples.iter().position(|n| *n as usize == node)
+    }
+    pub fn combine(&self, node: usize) -> Option<String> {
+        let slot = self.maps.iter().find(|(i, _)| *i == node)?.1;
+        let weights = self.weights;
+        let term = |channel: usize| format!("ag_layer{channel}.s{slot}*ag1_n{weights}[{channel}]");
+        let sum = format!("{}+{}+{}", term(0), term(1), term(2));
+        Some(if slot == 1 {
+            format!("normalize({sum})")
+        } else {
+            sum
+        })
+    }
+}
+
+/// 运行期按纹理尺寸和 Mip 分类。离线图里只有槽号，不可假定 ARM、法线和颜色同分辨率。
+pub(super) fn compose(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
+    writeln!(code,"fn ag_height_{mask}(p:vec3<f32>,g:vec3<f32>,dx:vec3<f32>,dy:vec3<f32>,meters:vec3<f32>,border:f32,layer:u32)->{ty} {{").unwrap();
+    for &slot in slots {
+        let (_, tex, _, _) = super::sampling::slot_info(slot);
+        writeln!(
+            code,
+            "let info{slot}=vec3<u32>(textureDimensions({tex}),textureNumLevels({tex}));"
+        )
+        .unwrap();
+    }
+    writeln!(code,"let signs=select(vec3<f32>(-1.0),vec3<f32>(1.0),g>=vec3<f32>(0.0));let aw={STOCHASTIC_AXES};let axes=aw/max(dot(aw,vec3<f32>(1.0)),0.000001);var r:{ty};var pending={}u;",mask&7).unwrap();
+    code.push_str("let origin=vec2<f32>(select(0.0,0.5,layer==1u),select(0.0,0.5,layer==2u));\nloop {if pending==0u {break;}let first=firstTrailingBit(pending);var info=info2;\n");
+    for &slot in slots {
+        if slot != 2 {
+            writeln!(code, "if first=={slot}u {{info=info{slot};}}").unwrap();
+        }
+    }
+    code.push_str("var enabled=0u;\n");
+    for &slot in slots {
+        writeln!(code, "if all(info==info{slot}) {{enabled|=(1u<<{slot}u);}}").unwrap();
+    }
+    code.push_str("pending &= ~enabled;let dim=vec2<f32>(info.xy);let maximum=min(f32(info.z-1u),log2(min(dim.x,dim.y))-1.0);\n");
+    writeln!(code,"let v=ag_group_layer_{mask}(p,g,dx,dy,1.0/meters[layer],border,origin,dim,maximum,axes,signs,enabled);").unwrap();
+    for &slot in slots {
+        writeln!(
+            code,
+            "if (enabled & (1u<<{slot}u))!=0u {{r.s{slot}=v.s{slot};}}"
+        )
+        .unwrap();
+    }
+    code.push_str("}return r;}\n");
+}

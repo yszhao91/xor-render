@@ -104,7 +104,8 @@ impl SceneRenderer {
                         // 只抑制网格表现；bit0仍只表示禁用编辑交互，Gizmo位保持。
                         | (u32::from(!view.highlight_interactions()) << 3)
                         | (u32::from(self.pipelines.cloud_volume.is_some() && view.profile != RenderCanvasProfile::Cad) << 4)
-                        | (u32::from(self.pipelines.shelter.is_some() && view.profile != RenderCanvasProfile::Cad) << 5),
+                        | (u32::from(self.pipelines.shelter.is_some() && view.profile != RenderCanvasProfile::Cad) << 5)
+                        | (u32::from(self.solar_field_active(views)) << 6),
                 ],
                 canvas_clear_color: request.clear_color,
                 cluster_grid: self.light_grid(slot),

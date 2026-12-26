@@ -4,6 +4,7 @@ mod expression;
 mod fields;
 mod generate;
 mod graph;
+mod height_group;
 mod mask;
 pub(in crate::canvas_wgpu::scene) use mask::{mask_source, program_has_mask};
 mod native;

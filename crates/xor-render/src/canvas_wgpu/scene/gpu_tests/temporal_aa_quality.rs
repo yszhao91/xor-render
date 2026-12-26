@@ -16,6 +16,7 @@ use crate::{
 };
 use std::sync::Arc;
 use xor_gpu::{GpuContext, GpuFrameEncoder};
+mod bounce;
 mod capture;
 mod evidence;
 mod fixture;

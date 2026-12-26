@@ -27,3 +27,30 @@ pub(in crate::canvas_wgpu::scene) fn compose(source: String, l: &wgpu::Limits) -
         source
     }
 }
+
+/// 集成材质、统计及受控地形图共用完整资源合同。其它照明族仍使用逐像素积分。
+pub(in crate::canvas_wgpu::scene) fn solar_supported(l: &wgpu::Limits) -> bool {
+    supported(l)
+        && l.max_sampled_textures_per_shader_stage >= 32
+        && l.max_bindings_per_bind_group >= 16
+}
+
+pub(in crate::canvas_wgpu::scene) fn solar_receiver(
+    mut source: String,
+    l: &wgpu::Limits,
+) -> String {
+    if !solar_supported(l) || !source.contains("// XOR_SUN_GRID") {
+        return source;
+    }
+    source = source.replace(
+        "cloud_shadow_visibility(input.world_position, directional)",
+        "sun_grid_direct(input.world_position, directional)",
+    );
+    source = source.replace(
+        "sun_beam_midpoint(weather_receiver,scene.sky_sun.xyz,lo,hi)",
+        "sun_grid_bounce(weather_receiver,scene.sky_sun.xyz,lo,hi)",
+    );
+    source.push_str(include_str!("sun_grid.wgsl"));
+    source.push_str(include_str!("sun_read.wgsl"));
+    source
+}

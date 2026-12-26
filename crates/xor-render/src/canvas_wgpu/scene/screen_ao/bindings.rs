@@ -1,10 +1,12 @@
 //! 原真实Texture/Uniform与收费凭证配对；稳定帧不重复创建BG。
 use super::super::targets::{AttachmentAllocation, AttachmentRole, FrameTargets};
-use super::{ScreenAoState, pipeline::ScreenAoProgram, uniform::ScreenAoUniform};
+use super::{pipeline::ScreenAoProgram, uniform::ScreenAoUniform, ScreenAoState};
 use crate::canvas_wgpu::{resource_budget::ResourceLease, uploads::FrameUploads};
 #[derive(Clone)]
 pub(in crate::canvas_wgpu) struct ScreenAoLightingSnapshot {
     view: wgpu::TextureView,
+    /// 只持有当前云场候选的纹理及同一份租约，不延长其它时域资源寿命。
+    pub(in crate::canvas_wgpu::scene) solar: Option<(wgpu::TextureView, ResourceLease)>,
     lease: ResourceLease,
 }
 impl ScreenAoLightingSnapshot {
@@ -12,10 +14,19 @@ impl ScreenAoLightingSnapshot {
         &self.view
     }
     pub(in crate::canvas_wgpu) fn same_resources(&self, other: &Self) -> bool {
-        self.view == other.view && self.lease.same_allocation(&other.lease)
+        self.view == other.view
+            && self.lease.same_allocation(&other.lease)
+            && match (&self.solar, &other.solar) {
+                (Some((a, x)), Some((b, y))) => a == b && x.same_allocation(y),
+                (None, None) => true,
+                _ => false,
+            }
     }
     pub(in crate::canvas_wgpu) fn retain_resources(&self, uploads: &mut FrameUploads<'_>) {
         uploads.retain_frame_resource(self.lease.clone());
+        if let Some((_, lease)) = &self.solar {
+            uploads.retain_frame_resource(lease.clone());
+        }
     }
 }
 pub(super) struct ScreenAoBindings {
@@ -123,6 +134,7 @@ impl ScreenAoState {
             .screen_ao_allocation(AttachmentRole::ScreenAoFiltered)
             .map(|o| ScreenAoLightingSnapshot {
                 view: o.view().clone(),
+                solar: None,
                 lease: o.lease().clone(),
             })
     }

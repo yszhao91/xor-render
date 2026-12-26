@@ -108,3 +108,8 @@ fn cloud_shadow_visibility(point:vec3<f32>,light:vec3<f32>)->f32 {
     }
     return visibility;
 }
+
+fn sun_beam_midpoint(p:vec3<f32>,light:vec3<f32>,lo:f32,hi:f32)->f32 {
+    let density=weather_cloud_density(p+light*((lo+hi)*0.5));
+    return mix(1.0,exp(-density*(hi-lo)*CLOUD_EXTINCTION_PER_M),scene.sky_sun.w);
+}

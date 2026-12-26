@@ -84,7 +84,7 @@ pub(in crate::canvas_wgpu::scene) fn generate_one(
             declarations.push_str(&terrain::arm_function(layer, stochastic));
         }
     }
-    for mask in 1..8 {
+    for mask in 1..16 {
         if emitted.terrain_groups & (1 << mask) != 0 {
             declarations.push_str(&super::terrain_group_shader::function(mask));
         }

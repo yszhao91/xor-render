@@ -12,6 +12,7 @@ use crate::{
 
 pub(super) struct CloudPrograms {
     trace: wgpu::RenderPipeline,
+    solar_supported: bool,
     composite: wgpu::RenderPipeline,
     textured: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
@@ -20,7 +21,11 @@ pub(super) struct CloudPrograms {
 
 impl CloudPrograms {
     pub(super) fn new(device: &wgpu::Device, pipelines: &ScenePipelines) -> Self {
-        let source = sky_common() + "\n" + include_str!("cloud_pass.wgsl");
+        let field = concat!(
+            include_str!("../../cloud_volume/sun_grid.wgsl"),
+            include_str!("../../cloud_volume/sun_write.wgsl")
+        );
+        let source = sky_common() + "\n" + field + include_str!("cloud_pass.wgsl");
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Xor cloud transport"),
             source: wgpu::ShaderSource::Wgsl(
@@ -91,6 +96,7 @@ impl CloudPrograms {
         // 原始月面贴图和采样器继续独占第1组。合成时的导数必须取自全尺寸像素。
         let source = moon::source()
             + "\n"
+            + field
             + &include_str!("cloud_pass.wgsl").replace("@group(1)", "@group(2)");
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Xor cloud transport with lunar textures"),
@@ -110,6 +116,7 @@ impl CloudPrograms {
         );
         Self {
             trace,
+            solar_supported: cloud_volume::solar_supported(&device.limits()),
             textured,
             composite,
             layout,
@@ -148,6 +155,23 @@ impl SceneRenderer {
             },
             group,
         ))
+    }
+
+    /// 只在原本就有 CloudTrace 和 AO 的单视图复用同帧候选。半屏外至少留出 256² 像素。
+    pub(in crate::canvas_wgpu::scene) fn solar_field_active(&self, views: &FrameViewsPlan) -> bool {
+        let [view] = views.views() else {
+            return false;
+        };
+        view.rect.width >= 1024
+            && view.rect.height >= 512
+            && self.pipelines.cloud_volume.is_some()
+            && self.temporal_color_bindings().is_some_and(|c| c.clouds)
+            && self
+                .temporal_aa
+                .program
+                .as_ref()
+                .is_some_and(|p| p.clouds.solar_supported)
+            && self.screen_ao_lighting_snapshot().is_some()
     }
 
     pub(in crate::canvas_wgpu::scene) fn encode_half_clouds(
@@ -199,6 +223,11 @@ impl SceneRenderer {
         work.pipeline_bind_calls += 1;
         work.resource_bind_calls += 1;
         work.fullscreen();
+        if self.solar_field_active(views) {
+            pass.set_viewport(view.rect.width.div_ceil(2) as f32, 0., 256., 256., 0., 1.);
+            pass.draw(0..3, 0..1);
+            work.fullscreen();
+        }
         work
     }
 }

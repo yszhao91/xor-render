@@ -231,8 +231,10 @@ fn cloud_trace_real_half_view_and_full_precision_reference() {
         let mut signal = 0.;
         let mut error = 0.;
         for (x, y) in region(&a, extent, 0, 193)
-            .chunks_exact(8)
-            .zip(region(&b, extent, 0, 193).chunks_exact(8))
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .zip(region(&b, extent, 0, 193).as_chunks::<8>().0.iter())
         {
             assert_eq!(channel(&x[6..]), 1.);
             for i in [0, 2, 4] {
@@ -273,7 +275,9 @@ fn temporal_rebuild_keeps_screen_ao_before_forward() {
         assert!(slot(ScreenAoFilter) < slot(HdrForward));
         let pixels = region(&hdr, [128, 64], 0, 64);
         assert!(pixels
-            .chunks_exact(8)
+            .as_chunks::<8>()
+            .0
+            .iter()
             .any(|pixel| pixel[..6].iter().any(|&v| v != 0)));
     }
 }

@@ -20,6 +20,20 @@ impl SceneRenderer {
         let request = views.requests().get(family.representative_view as usize)?;
         let layout = self.shadow_families.layout_key();
         let layout = layout.get(slot as usize)?;
+        let wind = self
+            .wind
+            .pending
+            .as_ref()
+            .map(|candidate| super::layers::WindPose {
+                entries: candidate.snapshot.entries.clone(),
+                direction: candidate
+                    .snapshot
+                    .weather_direction
+                    .map(|v| v.map(f32::to_bits)),
+            });
+        let grouped = self.shadow_casters_active
+            && self.shadow_casters.is_some()
+            && self.indirect_index_mode.global_first_instance();
         let layers = family
             .layers()
             .map(|layer| {
@@ -32,7 +46,18 @@ impl SceneRenderer {
                 } else {
                     projection
                 };
+                // 与 draw_shadow_slice 使用同一组物理箱及保守裁剪。图层无风动物时不受其它层的风相位影响。
+                let wind = wind
+                    .as_ref()
+                    .filter(|_| {
+                        super::super::shadow_draw_routes::ShadowDrawRoutes::for_light(
+                            &self.mesh, grouped, matrix,
+                        )
+                        .any(|route| self.mesh.batches[route.base_batch].wind_recipe.is_some())
+                    })
+                    .cloned();
                 ShadowLayerSignature {
+                    wind,
                     matrix: matrix.map(matrix_bits),
                     caster_mask: route
                         .map_or(self.lighting.directional_shadow_caster_mask, |route| {

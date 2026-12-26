@@ -10,19 +10,31 @@ pub(super) fn function(mask: u8) -> String {
     let ty = format!("AgTerrainGroup{mask}");
     let mut code = format!("struct {ty} {{\n");
     for slot in &slots {
-        writeln!(code, "s{slot}: vec3<f32>,").unwrap();
+        let width = if mask & 8 != 0 && *slot == 2 { 4 } else { 3 };
+        writeln!(code, "s{slot}: vec{width}<f32>,").unwrap();
     }
     code.push_str("}\n");
     taps(&mut code, &slots, &ty, mask);
     filter(&mut code, &slots, &ty, mask);
     layer(&mut code, &slots, &ty, mask);
-    compose(&mut code, &slots, &ty, mask);
+    if mask & 8 == 0 {
+        compose(&mut code, &slots, &ty, mask);
+    } else {
+        super::height_group::compose(&mut code, &slots, &ty, mask);
+    }
     code
 }
 
 /// 三角格、随机种子和最终 atlas 坐标只求一次；颜色、法线和 ARM 各自读取原纹理/采样器。
 fn taps(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
     writeln!(code, "fn ag_group_sample_{mask}(uv:vec2<f32>,origin:vec2<f32>,border:f32,margin:vec2<f32>,lod:f32,width:f32,enabled:u32)->{ty} {{ var r:{ty};").unwrap();
+    let suffix = |slot| {
+        if slot == 2 && mask & 8 != 0 {
+            ""
+        } else {
+            ".rgb"
+        }
+    };
     code.push_str("if margin.x >= 0.25 {\n");
     for &slot in slots {
         let (_, tex, smp, _) = sampling::slot_info(slot);
@@ -31,7 +43,7 @@ fn taps(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
         } else {
             writeln!(
                 code,
-                "if (enabled & (1u<<{slot}u))!=0u {{r.s{slot}=textureSampleLevel({tex},{smp},origin+vec2<f32>(0.25),lod).rgb;}}"
+                "if (enabled & (1u<<{slot}u))!=0u {{r.s{slot}=textureSampleLevel({tex},{smp},origin+vec2<f32>(0.25),lod){};}}",suffix(slot)
             )
             .unwrap();
         }
@@ -55,7 +67,12 @@ fn taps(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
             } else {
                 sample
             };
-            writeln!(code, "r.s{slot}+={sample}.rgb*tri.weights[{i}];").unwrap();
+            writeln!(
+                code,
+                "r.s{slot}+={sample}{}*tri.weights[{i}];",
+                suffix(slot)
+            )
+            .unwrap();
         }
         code.push_str("}\n");
     }

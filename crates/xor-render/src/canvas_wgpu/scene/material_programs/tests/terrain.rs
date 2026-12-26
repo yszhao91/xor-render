@@ -147,8 +147,11 @@ fn validate_terrain_shader(recipe: xor_asset::TerrainMaterialRecipe) {
                 recipe.color_variation.is_some()
             );
             if stochastic {
-                let mask = if recipe.micro_height.is_some() { 3 } else { 7 };
-                assert!(main.host().contains(&format!("=ag_terrain_group_{mask}(")));
+                if recipe.micro_height.is_some() {
+                    verify_height_layers(main.host(), 15);
+                } else {
+                    assert!(main.host().contains("=ag_terrain_group_7("));
+                }
             } else {
                 assert!(main.host().contains("ag_terrain_0"));
                 assert!(main.host().contains("ag_terrain_1"));
@@ -183,6 +186,9 @@ fn validate_terrain_shader(recipe: xor_asset::TerrainMaterialRecipe) {
             .unwrap();
             super::shaders::validate(surface.host());
             assert!(surface.host().contains("author_result.normal"));
+            if stochastic && recipe.micro_height.is_some() {
+                verify_height_layers(surface.host(), 14);
+            }
             assert_eq!(
                 surface.host().contains("ag_terrain_stochastic("),
                 stochastic
@@ -234,4 +240,16 @@ fn terrain_arm_skip_requires_all_consumers_to_use_the_same_weight() {
         *input = 7;
     }
     verify(graph, 2);
+}
+
+/// 三层各调用一次含完整 ARM 的取样组。主面再取色，表面输出只取法线和 ARM。
+fn verify_height_layers(host: &str, mask: u8) {
+    assert_eq!(host.matches(&format!("=ag_height_{mask}(")).count(), 3);
+    assert!(!host.contains("=ag_terrain_group_3("));
+    for i in 0..3 {
+        assert!(host.contains(&format!("ag_layer{i}=ag_height_{mask}(")));
+        assert!(host.contains(&format!("=ag_layer{i}.s2;")));
+        assert!(host.contains(&format!("ag_layer{i}.s1*")));
+        assert_eq!(host.contains(&format!("ag_layer{i}.s0*")), mask == 15);
+    }
 }

@@ -10,7 +10,7 @@ pub(super) struct Emitted {
     pub terrain_slots: u16,
     pub arm_layers: u8,
     /// 位 i 表示需要第 i 种槽组合，i 自身是三个 PBR 槽的掩码。
-    pub terrain_groups: u8,
+    pub terrain_groups: u16,
 }
 
 pub(super) fn emit(
@@ -22,6 +22,7 @@ pub(super) fn emit(
     let reachable = reachability::reachable(graph, consumer);
     let groups = super::terrain_groups::plan(graph, &reachable);
     let gates = super::terrain_usage::gates(graph, &reachable, consumer);
+    let height = super::height_group::plan(graph, &reachable, &gates);
     let prefix = "ag1";
     let mut result = Emitted {
         body: String::new(),
@@ -65,7 +66,11 @@ pub(super) fn emit(
                     result.terrain_slots |= 1 << slot.ordinal();
                 }
             }
-            if let Some(group) = group {
+            if let Some(value) = height.as_ref().and_then(|h| h.combine(node)) {
+                result
+                    .body
+                    .push_str(&format!("let {prefix}_n{node}={value};\n"));
+            } else if let Some(group) = group {
                 let slot = instruction
                     .operation
                     .terrain_texture_slot()
@@ -91,9 +96,17 @@ pub(super) fn emit(
                 // 仅 ARM 的显式 LOD 采样进分支，屏幕导数和诊断用的全部层仍有效。
                 let value =
                     expression::expression(graph, node, &format!("{prefix}_n"), "author_material")?;
-                result.body.push_str(&format!(
-                    "var {prefix}_n{node}=vec4<f32>(0.0);if ag_observe_layers || {prefix}_n{weight}[{channel}]!=0.0 || !any({prefix}_n{weight}>vec3<f32>(0.0)) {{{prefix}_n{node}={value};}}\n"
-                ));
+                let guard=format!("if ag_observe_layers || {prefix}_n{weight}[{channel}]!=0.0 || !any({prefix}_n{weight}>vec3<f32>(0.0))");
+                if let Some(h) = height.as_ref().filter(|h| h.layer(node).is_some()) {
+                    let mask = h.mask;
+                    result.terrain_groups |= 1 << mask;
+                    let args =
+                        expression::arm_arguments(&instruction.operation, &format!("{prefix}_n"));
+                    // GPU 探针仍从独立取样入口观察各轴 LOD，零权重全零回退也保留原值。
+                    result.body.push_str(&format!("var ag_layer{channel}:AgTerrainGroup{mask};{guard} {{ag_layer{channel}=ag_height_{mask}({args},{channel}u);if ag_observe_layers {{ag_layer{channel}.s2={value};}}}}let {prefix}_n{node}=ag_layer{channel}.s2;\n"));
+                } else {
+                    result.body.push_str(&format!("var {prefix}_n{node}=vec4<f32>(0.0);{guard} {{{prefix}_n{node}={value};}}\n"));
+                }
             } else {
                 result.body.push_str(&format!(
                     "let {prefix}_n{node}={};\n",

@@ -15,7 +15,7 @@ pub(in crate::canvas_wgpu::scene) fn write_pairs(
         let y = row % SIDE;
         let offset = ((z / 8 * SIDE + y) * 8 + z % 8) * SIDE * 4;
         let input = &source[offset..offset + 4 * SIDE];
-        for (x, dst) in out.chunks_exact_mut(4).enumerate() {
+        for (x, dst) in out.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let a = x * 4;
             let b = (x + 1) % SIDE * 4;
             dst.copy_from_slice(&[input[a], input[a + 2], input[b], input[b + 2]]);
@@ -31,7 +31,7 @@ fn every_edge_matches_both_authored_texels_including_x_wrap_and_slice_rows() {
     let color = |x: usize, y: usize, z: usize| {
         [(x * 7 + y * 17 + z * 31) as u8, (x + y * 5 + z * 13) as u8]
     };
-    for (i, pixel) in atlas.chunks_exact_mut(4).enumerate() {
+    for (i, pixel) in atlas.as_chunks_mut::<4>().0.iter_mut().enumerate() {
         let (u, v) = (i % 256, i / 256);
         let [r, b] = color(u % 32, v % 32, u / 32 + 8 * (v / 32));
         pixel.copy_from_slice(&[r, 193, b, 77]);
@@ -39,7 +39,7 @@ fn every_edge_matches_both_authored_texels_including_x_wrap_and_slice_rows() {
     write_pairs(&atlas, |offset, row| {
         packed[offset..offset + row.len()].copy_from_slice(row)
     });
-    for (i, pair) in packed.chunks_exact(4).enumerate() {
+    for (i, pair) in packed.as_chunks::<4>().0.iter().enumerate() {
         let (x, y, z) = (i % 32, i / 32 % 32, i / 1024);
         assert_eq!(pair[..2], color(x, y, z));
         assert_eq!(pair[2..], color((x + 1) % 32, y, z));

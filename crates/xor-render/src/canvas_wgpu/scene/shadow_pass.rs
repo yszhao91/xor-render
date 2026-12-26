@@ -31,9 +31,14 @@ impl SceneRenderer {
             let signature = frame.and_then(|frame| {
                 self.shadow_cache_signature(family, slot as u32, projection, views, frame)
             });
-            let deforming = !self.mesh.skinning.actors.is_empty()
-                || !self.mesh.wind_recipes.is_empty()
-                || !self.mesh.dynamic_draw_bounds.is_empty();
+            let mut reuse = 0;
+            let deforming =
+                !self.mesh.skinning.actors.is_empty()
+                    || (!self.mesh.wind_recipes.is_empty()
+                        && self.wind.pending.as_ref().is_none_or(|v| {
+                            v.snapshot.entries.len() != self.mesh.wind_recipes.len()
+                        }))
+                    || !self.mesh.dynamic_draw_bounds.is_empty();
             if let (Some(signature), Some(candidate)) = (signature.as_ref(), candidate.as_mut()) {
                 match super::shadow_cache::bypass_reason(
                     deforming,
@@ -47,8 +52,11 @@ impl SceneRenderer {
                     }
                     None => {
                         candidate.signatures.push(signature.clone());
-                        if owner.contains(signature) {
+                        reuse = owner.reusable_layers(signature);
+                        if reuse != 0 {
                             family.retain(uploads);
+                        }
+                        if reuse != 0 && reuse.count_ones() as usize == signature.layers.len() {
                             candidate.stats.hits += 1;
                             continue;
                         }
@@ -56,8 +64,14 @@ impl SceneRenderer {
                     }
                 }
             }
-            let work =
-                self.draw_shadow_family_at(encoder, uploads, family, slot as u32, projection);
+            let work = self.draw_shadow_family_at(
+                encoder,
+                uploads,
+                family,
+                slot as u32,
+                projection,
+                reuse,
+            );
             total += work;
         }
         self.pending_shadow_cache = candidate;
@@ -76,7 +90,7 @@ impl SceneRenderer {
             .families()
             .position(|f| f.lease.same_allocation(family.lease))
             .unwrap_or(0) as u32;
-        self.draw_shadow_family_at(encoder, uploads, family, slot, None)
+        self.draw_shadow_family_at(encoder, uploads, family, slot, None, 0)
     }
 
     fn draw_shadow_family_at(
@@ -86,13 +100,17 @@ impl SceneRenderer {
         family: ShadowFamilyRef<'_>,
         slot: u32,
         projection: Option<[[f32; 4]; 4]>,
+        reuse: u32,
     ) -> RenderWorkStats {
         let family = ShadowFamilyRef {
             family_slot: slot,
             ..family
         };
         let mut total = RenderWorkStats::default();
-        for layer in family.layers() {
+        for (index, layer) in family.layers().enumerate() {
+            if index < 32 && reuse & (1 << index) != 0 {
+                continue;
+            }
             let matrix = if self.config.uses_shadow_cascades() {
                 self.shadow_geometry
                     .caster_routes()

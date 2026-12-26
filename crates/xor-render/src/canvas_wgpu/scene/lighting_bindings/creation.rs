@@ -76,6 +76,14 @@ pub(super) fn create_with_effects(
         }
     }
     if let Some(ao) = &effects.ao {
+        if effects.mode == 2 && super::super::cloud_volume::solar_supported(&device.limits()) {
+            entries.push(wgpu::BindGroupEntry {
+                binding: 15,
+                resource: wgpu::BindingResource::TextureView(
+                    ao.solar.as_ref().map_or(ao.view(), |v| &v.0),
+                ),
+            });
+        }
         entries.push(wgpu::BindGroupEntry {
             binding: 10,
             resource: wgpu::BindingResource::TextureView(ao.view()),

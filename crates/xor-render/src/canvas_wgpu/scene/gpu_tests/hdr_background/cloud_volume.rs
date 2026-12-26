@@ -6,6 +6,7 @@ use crate::canvas_scene::{
 use crate::production::{RenderTextureAsset, RenderTextureMip};
 mod filtering;
 mod ground_channels;
+mod solar;
 mod solar_transport;
 const KEY: &str = "synthetic-cloud-atlas";
 fn assets(revision: u64, mut voxel: impl FnMut(u32, u32, u32) -> [u8; 4]) -> RenderAssetSnapshot {

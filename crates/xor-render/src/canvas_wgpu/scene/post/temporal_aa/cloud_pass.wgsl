@@ -1,6 +1,10 @@
 // 仅透视单视图。半宽高视口从候选附件左上角开始，UV 的 Y 方向与纹理相反。
 @fragment
 fn fs_cloud_trace(input:SkyOutput)->@location(0) vec4<f32> {
+    let pixel=vec2<i32>(input.position.xy)-sun_grid_offset();
+    if pixel.x>=0 && (scene.light_counts.w&64u)!=0u {
+        return sun_grid_entry(pixel);
+    }
     let cloud=weather_cloud_transport(scene.camera_position.xyz,sky_world_direction(input));
     return vec4<f32>(encode_hdr(cloud.rgb),cloud.a);
 }

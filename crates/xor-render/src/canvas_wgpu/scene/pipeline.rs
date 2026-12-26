@@ -41,7 +41,10 @@ pub(in crate::canvas_wgpu::scene) fn finalize_surface_source(
 ) -> String {
     super::shelter::compose(
         super::cloud_volume::compose(
-            super::alpha_coverage::source::finalize(device, source),
+            super::cloud_volume::solar_receiver(
+                super::alpha_coverage::source::finalize(device, source),
+                &device.limits(),
+            ),
             &device.limits(),
         ),
         &device.limits(),

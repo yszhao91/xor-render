@@ -8,6 +8,22 @@ fn bounce_world(pixel: vec2<i32>, depth: f32) -> vec3<f32> {
     return h.xyz / h.w;
 }
 
+// 端点通过双侧余弦后再测屏幕中点，避免从栏杆、树干等遮挡物后串光。
+// 同一光栅视图中的 NDC 深度沿屏幕线段线性变化；反向 Z 越大越近。以 m 判定厚度。
+fn bounce_visibility(pixel: vec2<i32>, q: vec2<i32>, a: f32, b: f32, tolerance: f32) -> f32 {
+    let span = vec2<f32>(q - pixel);
+    let len2 = dot(span, span);
+    if len2 < 9.0 { return 1.0; }
+    let mid = (pixel + q) / 2;
+    let t = dot(vec2<f32>(mid - pixel), span) / len2;
+    let ray_depth = mix(a, b, t);
+    let barrier = textureLoad(current_depth, mid, 0).x;
+    if barrier <= ray_depth { return 1.0; }
+    let gap = distance(bounce_world(mid, barrier), bounce_world(mid, ray_depth));
+    if !finite(gap) { return 0.0; }
+    return 1.0 - smoothstep(tolerance, 2.0 * tolerance, gap);
+}
+
 fn bounce(pixel: vec2<i32>, direct: vec3<f32>) -> vec3<f32> {
     let zero = vec3<f32>(0.0);
     let nr = textureLoad(indirect_normal, pixel, 0);
@@ -33,7 +49,8 @@ fn bounce(pixel: vec2<i32>, direct: vec3<f32>) -> vec3<f32> {
         ray = vec2(-0.737369 * ray.x - 0.675490 * ray.y, 0.675490 * ray.x - 0.737369 * ray.y);
         // 禁止边缘重复采样及跨视口取色。无覆盖、工具线、透明叠加均不作为光源。
         if any(current_pixel(q) != q) { continue; }
-        let delta = bounce_world(q, textureLoad(current_depth, q, 0).x) - p;
+        let source_depth = textureLoad(current_depth, q, 0).x;
+        let delta = bounce_world(q, source_depth) - p;
         let d2 = dot(delta, delta);
         if !(d2 > bias * bias && d2 < radius * radius) { continue; }
         // 双侧余弦约束，背离或共面的邻点没有贡献。二次窗让距离截断连续。
@@ -44,11 +61,13 @@ fn bounce(pixel: vec2<i32>, direct: vec3<f32>) -> vec3<f32> {
         if dot(m, m) < 0.25 || textureLoad(reactive_mask, q, 0).x > 0.0 { continue; }
         let facing = receiver * max(0.0, -dot(normalize(m), delta));
         if facing <= 0.0 { continue; }
+        let visibility = bounce_visibility(pixel, q, depth, source_depth, max(2.0 * bias, 1.5 * spacing));
+        if visibility <= 0.0 { continue; }
         let radiance = textureLoad(current_color, q, 0).rgb;
         if !finite3(radiance) { continue; }
         let falloff = 1.0 - d2 / (radius * radius);
         let peak = max(radiance.r, max(radiance.g, radiance.b));
-        sum += max(zero, radiance) * (facing / d2 * falloff * falloff / max(1.0, peak / (8.0 * HDR_STORAGE_SCALE)));
+        sum += max(zero, radiance) * (visibility * facing / d2 * falloff * falloff / max(1.0, peak / (8.0 * HDR_STORAGE_SCALE)));
     }
     // 前向路径没有独立反照率附件。用当前色度近似接收面，限制镜面与高亮泄漏。
     let tint = clamp(direct / max(0.01 * HDR_STORAGE_SCALE, ycocg(direct).x), zero, vec3<f32>(1.25));

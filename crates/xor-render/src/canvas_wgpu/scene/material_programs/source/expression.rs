@@ -196,3 +196,15 @@ fn constant(v: V) -> String {
         values.into_iter().map(bits).collect::<Vec<_>>().join(",")
     )
 }
+
+pub(super) fn arm_arguments(op: &Op, prefix: &str) -> String {
+    let Op::TerrainArmSample {
+        meters_per_tile,
+        gutter_fraction,
+        ..
+    } = op
+    else {
+        unreachable!("已验证微高度采样")
+    };
+    format!("terrain_material_position,normalize(terrain_frame.base),terrain_material_dx,terrain_material_dy,{prefix}{meters_per_tile},{}",constant(V::Scalar(*gutter_fraction)))
+}

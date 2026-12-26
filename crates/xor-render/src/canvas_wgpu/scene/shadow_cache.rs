@@ -1,4 +1,5 @@
 //! 精确静态阴影签名与成功GPU提交后的跨帧发布。
+mod layers;
 mod policy;
 mod signature;
 use super::{shadow_families::ShadowFamilyKey, SceneRenderer};
@@ -33,6 +34,7 @@ pub(super) struct ShadowCacheSignature {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct ShadowLayerSignature {
+    wind: Option<layers::WindPose>,
     pub matrix: Option<[u32; 16]>,
     pub caster_mask: u32,
     pub camera_mask: u32,
@@ -99,15 +101,6 @@ impl ShadowCacheOwner {
                 submitted.texture_residency_revision.wrapping_add(1);
             submitted.texture_residency_dirty = true;
         }
-    }
-
-    pub(super) fn contains(&self, signature: &ShadowCacheSignature) -> bool {
-        self.submitted
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .signatures
-            .iter()
-            .any(|entry| entry == signature)
     }
 
     pub(super) fn participant(

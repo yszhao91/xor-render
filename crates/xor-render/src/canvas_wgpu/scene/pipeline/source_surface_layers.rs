@@ -43,6 +43,9 @@ pub(in crate::canvas_wgpu::scene) fn compose_with_lightmaps(
         // 作者AO仍沿完整IBL；屏幕AO只乘间接层，不影响Direct/Emission/Unlit。
         source=source.replace("let occlusion = mix(1.0, sampled_occlusion, material.pbr.z);","let occlusion = mix(1.0, sampled_occlusion, material.pbr.z)*screen_ao_visibility(input.position.xy);");
         source.push_str(include_str!("../shaders/screen_ao_enabled.wgsl"));
+        if !layers && !local_shadows && !probes && !glass {
+            source.push_str("\n// XOR_SUN_GRID\n");
+        }
     }
     if lightmap {
         source =

@@ -61,6 +61,18 @@ impl SceneRenderer {
         let probes = self.environment.reflection_probe_binding_snapshot();
         let sheen = self.environment.sheen_binding_snapshot();
         let ao = self.screen_ao_lighting_snapshot();
+        let mut solar_ao = ao.clone();
+        if let (Some(a), Some(color)) = (
+            solar_ao.as_mut(),
+            self.temporal_color_bindings().filter(|b| {
+                b.clouds && super::super::cloud_volume::solar_supported(&device.limits())
+            }),
+        ) {
+            a.solar = Some((
+                color.candidate_color().1.clone(),
+                color.candidate_color_source().1.clone(),
+            ));
+        }
         let local_shadows = self.local_shadow_lighting_snapshot();
         let Some(bindings) = self.lighting_bindings.as_mut() else {
             return 0;
@@ -95,7 +107,13 @@ impl SceneRenderer {
                     None
                 },
                 sheen: if mode & 1 != 0 { sheen.clone() } else { None },
-                ao: if mode & 2 != 0 { ao.clone() } else { None },
+                ao: if mode == 2 {
+                    solar_ao.clone()
+                } else if mode & 2 != 0 {
+                    ao.clone()
+                } else {
+                    None
+                },
             };
             for shadow in self.shadow_families.families() {
                 let csm = self

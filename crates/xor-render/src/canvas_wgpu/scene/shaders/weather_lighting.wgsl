@@ -48,8 +48,7 @@ fn weather_diffuse_radiance(normal:vec3<f32>)->vec3<f32> {
             let hi=min(50000.0,(scene.cloud_layer.x+scene.cloud_layer.y-weather_receiver.y)/scene.sky_sun.y);
             beam=1.0;
             if hi>lo {
-                let density=weather_cloud_density(weather_receiver+scene.sky_sun.xyz*((lo+hi)*0.5));
-                beam=mix(1.0,exp(-density*(hi-lo)*CLOUD_EXTINCTION_PER_M),scene.sky_sun.w);
+                beam=sun_beam_midpoint(weather_receiver,scene.sky_sun.xyz,lo,hi);
             }
         }
         let tint=probe.value.rgb/max(0.0001,max(probe.value.r,max(probe.value.g,probe.value.b)));

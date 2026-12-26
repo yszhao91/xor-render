@@ -125,6 +125,16 @@ pub(in crate::canvas_wgpu::scene) fn lighting_layout_with_reflection_probes(
             count: None,
         });
     }
+    if ao
+        && !surface
+        && !local_shadows
+        && !probes
+        && super::super::cloud_volume::solar_supported(&device.limits())
+    {
+        let mut solar = *entries.last().expect("AO 绑定");
+        solar.binding = 15;
+        entries.push(solar);
+    }
     if local_shadows {
         entries.extend(super::lighting_layout_local::entries());
     }

@@ -22,6 +22,7 @@ fn signature() -> ShadowCacheSignature {
         lod_active: false,
         hlod_cut: [11; 32],
         layers: vec![ShadowLayerSignature {
+            wind: None,
             matrix: Some([12; 16]),
             caster_mask: 13,
             camera_mask: 9,
@@ -88,4 +89,29 @@ fn cancelled_texture_residency_revision_stays_dirty_for_retry() {
     };
     drop(owner.participant(candidate));
     assert_eq!(owner.texture_state(), before);
+}
+
+#[test]
+fn wind_invalidates_only_affected_cascades_and_never_crosses_an_allocation() {
+    let mut old = signature();
+    old.layers.push(old.layers[0].clone());
+    let pose = |phase: f32, x: f32| layers::WindPose {
+        entries: Arc::from([([3; 7], phase)]),
+        direction: Some([x.to_bits(), 0]),
+    };
+    old.layers[1].wind = Some(pose(0.25, 1.));
+    let mut new = old.clone();
+    new.layers[1].wind = Some(pose(0.25, 1.));
+    assert_eq!(new.matching_layers(&old), 3);
+    new.layers[1].wind = Some(pose(0.26, 1.));
+    assert_eq!(new.matching_layers(&old), 1);
+    new.layers[1].wind = Some(pose(0.25, -1.));
+    assert_eq!(new.matching_layers(&old), 1);
+    new.layers[1].wind = None;
+    assert_eq!(new.matching_layers(&old), 1);
+    new.layers[1] = old.layers[1].clone();
+    new.layers[0].matrix = None;
+    assert_eq!(new.matching_layers(&old), 2);
+    new.target_allocation += 1;
+    assert_eq!(new.matching_layers(&old), 0);
 }

@@ -10,7 +10,9 @@ mod graph;
 pub(super) mod packing;
 mod shader;
 pub(super) use crate::production::CLOUD_FORMATION_BYTES as BYTES;
-pub(in crate::canvas_wgpu::scene) use shader::{compose, layout_entry, supported};
+pub(in crate::canvas_wgpu::scene) use shader::{
+    compose, layout_entry, solar_receiver, solar_supported, supported,
+};
 #[cfg_attr(test, derive(Clone))]
 pub(in crate::canvas_wgpu::scene) struct CloudVolume {
     key: Arc<str>,

@@ -51,8 +51,12 @@
     if !finite3(history) { return fallback; }
     // 将直接光邻域整体平移到当前间接光，避免平坦接收面把反射色裁掉。
     let shift = ycocg(indirect);
-    let lower = shift + max(neighbors.lower, neighbors.mean - taa.response.y * neighbors.deviation);
-    let upper = shift + min(neighbors.upper, neighbors.mean + taa.response.y * neighbors.deviation);
+    // 细叶在 3×3 内常只有一个高亮样本，普通方差盒会把合法覆盖色逐相位挤掉。
+    // 身份、深度及反应遮罩已通过时，静止轮廓放宽到真实邻域范围，运动后回到原方差盒。
+    let still_edge = select(0.0, 1.0 - smoothstep(0.0, 0.125, motion_pixels), neighbors.edge);
+    let sigma = taa.response.y * neighbors.deviation;
+    let lower = shift + mix(max(neighbors.lower, neighbors.mean - sigma), neighbors.lower, still_edge);
+    let upper = shift + mix(min(neighbors.upper, neighbors.mean + sigma), neighbors.upper, still_edge);
     // 先计算裁剪前的偏差。风吹叶片与云影可能明度接近而色度不同，
     // 只比较裁剪后的明度会把超出当前邻域的旧色误当成稳定样本。
     let previous_ycc = ycocg(history);
@@ -74,7 +78,7 @@
     let stable_edge = select(0.0, 1.0, neighbors.edge)
         * (1.0 - smoothstep(0.0, 0.75, motion_pixels))
         * (1.0 - smoothstep(0.0, 0.12, mismatch))
-        * (1.0 - smoothstep(0.35, 0.65, difference));
+        * (1.0 - smoothstep(0.35 + 0.20 * still_edge, 0.65 + 0.18 * still_edge, difference));
     // 相位改变可让同一静止轮廓在前后两次采样中一明一暗。若新旧足迹均已
     // 通过检查且历史未被裁剪，不再因这一次亮度差二次削弱历史，仍受作者权重上限约束。
     let weight = confidence * taa.response.x * exp(-motion_pixels / taa.response.w)
