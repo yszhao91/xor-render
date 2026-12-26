@@ -47,7 +47,7 @@ pub(super) fn source(ssil: bool) -> String {
     } else {
         "fn bounce(pixel: vec2<i32>, direct: vec3<f32>) -> vec3<f32> { return vec3<f32>(0.0); }\n"
     };
-    [
+    let source = [
         include_str!("../../shaders/hdr_units.wgsl"),
         include_str!("input.wgsl"),
         include_str!("sampling.wgsl"),
@@ -55,7 +55,14 @@ pub(super) fn source(ssil: bool) -> String {
         indirect,
         include_str!("resolve.wgsl"),
     ]
-    .concat()
+    .concat();
+    // 仅独立 GPU 试验进程能关闭移动轮廓重验，比较相同设备上相同输入的前后差异。
+    #[cfg(test)]
+    if std::env::var_os("XOR_TEST_STRICT_FOOTPRINT").is_some() {
+        assert!(source.contains("return mask==3u;"));
+        return source.replace("return mask==3u;", "return false;");
+    }
+    source
 }
 pub(super) fn create(
     device: &wgpu::Device,

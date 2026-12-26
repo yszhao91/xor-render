@@ -18,6 +18,19 @@ pub(super) fn append(layout: FrameTargetLayout, out: &mut Vec<AttachmentRequest>
             immutable_zero: zero,
         });
     };
+    if layout.surface_memo {
+        for i in 0..3 {
+            add(
+                SurfaceMemo(i),
+                extent,
+                wgpu::TextureFormat::Rgba32Float,
+                1,
+                color,
+                "Xor same-frame terrain material",
+                false,
+            );
+        }
+    }
     let outputs = layout.auxiliary_outputs;
     if !outputs.is_empty() {
         if !layout.shared_surface_depth() {

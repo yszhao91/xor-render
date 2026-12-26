@@ -7,6 +7,7 @@ pub(in crate::canvas_wgpu) struct ScreenAoLightingSnapshot {
     view: wgpu::TextureView,
     /// 只持有当前云场候选的纹理及同一份租约，不延长其它时域资源寿命。
     pub(in crate::canvas_wgpu::scene) solar: Option<(wgpu::TextureView, ResourceLease)>,
+    pub(in crate::canvas_wgpu::scene) memo: Option<[(wgpu::TextureView, ResourceLease); 3]>,
     lease: ResourceLease,
 }
 impl ScreenAoLightingSnapshot {
@@ -16,6 +17,14 @@ impl ScreenAoLightingSnapshot {
     pub(in crate::canvas_wgpu) fn same_resources(&self, other: &Self) -> bool {
         self.view == other.view
             && self.lease.same_allocation(&other.lease)
+            && match (&self.memo, &other.memo) {
+                (Some(a), Some(b)) => a
+                    .iter()
+                    .zip(b)
+                    .all(|((v, l), (w, m))| v == w && l.same_allocation(m)),
+                (None, None) => true,
+                _ => false,
+            }
             && match (&self.solar, &other.solar) {
                 (Some((a, x)), Some((b, y))) => a == b && x.same_allocation(y),
                 (None, None) => true,
@@ -24,6 +33,9 @@ impl ScreenAoLightingSnapshot {
     }
     pub(in crate::canvas_wgpu) fn retain_resources(&self, uploads: &mut FrameUploads<'_>) {
         uploads.retain_frame_resource(self.lease.clone());
+        for (_, lease) in self.memo.iter().flatten() {
+            uploads.retain_frame_resource(lease.clone());
+        }
         if let Some((_, lease)) = &self.solar {
             uploads.retain_frame_resource(lease.clone());
         }
@@ -135,6 +147,7 @@ impl ScreenAoState {
             .map(|o| ScreenAoLightingSnapshot {
                 view: o.view().clone(),
                 solar: None,
+                memo: None,
                 lease: o.lease().clone(),
             })
     }

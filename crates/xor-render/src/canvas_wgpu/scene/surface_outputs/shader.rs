@@ -26,6 +26,9 @@ pub(super) fn source_dynamic(
     dynamic: bool,
 ) -> String {
     let mut source = source(pipelines, outputs, taa);
+    if super::super::surface_memo::active(pipelines, outputs, taa) {
+        source = super::super::surface_memo::producer(source);
+    }
     if !dynamic {
         return source;
     }

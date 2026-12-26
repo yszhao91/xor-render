@@ -22,6 +22,7 @@ pub(in crate::canvas_wgpu) enum AttachmentRole {
     AuxiliaryIdSource,
     AuxiliaryMotionSource,
     AuxiliaryPredictedDepthSource,
+    SurfaceMemo(u8),
     AuxiliaryDepth,
     AuxiliaryNormal,
     AuxiliaryId,

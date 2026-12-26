@@ -82,7 +82,12 @@ impl SceneRenderer {
         )?
         .with_auxiliary(outputs)?
         .with_temporal_aa(temporal_aa)?
-        .with_screen_ao(screen_ao)?;
+        .with_screen_ao(screen_ao)?
+        .with_surface_memo(super::super::surface_memo::active(
+            &self.pipelines,
+            outputs,
+            temporal_aa,
+        ))?;
         let allocations =
             AdmittedTargetAllocations::plan(&mut self.target_pool, &self.target_budget, layout)?;
         Ok(TargetFramePlan::Replace {

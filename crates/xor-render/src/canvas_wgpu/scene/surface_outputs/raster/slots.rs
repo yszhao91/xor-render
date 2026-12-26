@@ -79,6 +79,15 @@ impl RasterBuild<'_> {
         if temporal_aa {
             targets.push(Some(target(wgpu::TextureFormat::R32Float)));
         }
+        if crate::canvas_wgpu::scene::surface_memo::active(pipelines, outputs, temporal_aa) {
+            targets.extend((0..3).map(|_| {
+                let mut t = target(wgpu::TextureFormat::Rgba32Float);
+                if !self.writes_memo {
+                    t.write_mask = wgpu::ColorWrites::empty();
+                }
+                Some(t)
+            }));
+        }
         if !outputs.normal_roughness && !outputs.object_id && !outputs.motion_vectors {
             targets.clear();
         }

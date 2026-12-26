@@ -91,10 +91,17 @@ impl SurfaceAuthorDescriptor {
                 | if family & 2 != 0 { 3 << 8 } else { 0 }
                 | if family & 4 != 0 { 3 << 10 } else { 0 }
                 | if family & 8 != 0 { 7 << 12 } else { 0 };
-            let patch = if usage.controlled {
-                generate_controlled_one(program, ProgramConsumer::SurfaceRoughness, slots)?
+            let consumer = if super::super::surface_memo::active(p, outputs, taa)
+                && super::super::surface_memo::eligible(program)
+            {
+                ProgramConsumer::Main
             } else {
-                generate_one(program, ProgramConsumer::SurfaceRoughness, slots)?
+                ProgramConsumer::SurfaceRoughness
+            };
+            let patch = if usage.controlled {
+                generate_controlled_one(program, consumer, slots)?
+            } else {
+                generate_one(program, consumer, slots)?
             };
             let source = super::import_resources::source(
                 super::shader::source_dynamic(p, outputs, taa, dynamic),

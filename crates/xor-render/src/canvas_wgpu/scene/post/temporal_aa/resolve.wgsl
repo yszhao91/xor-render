@@ -16,7 +16,7 @@
     let uv = local_uv(position.xy);
     let proxy = neighbors.proxy;
     // 历史不合格时也按本帧相位重建轮廓。透明覆盖、首帧、CAD 已在上方原样返回。
-    let sample_rgb = select(current.rgb, neighbors.coverage + indirect, neighbors.edge);
+    var sample_rgb = select(current.rgb, neighbors.coverage + indirect, neighbors.edge);
     let fallback = vec4<f32>(select(current.rgb, neighbors.rejected + indirect, neighbors.edge), current.a);
     var previous_uv = uv;
     var motion_pixels = 0.0;
@@ -40,14 +40,25 @@
         motion_pixels = length((uv - previous_uv) * taa.current_rect.zw);
     }
     // 验证与颜色重建必须使用同一份已对齐的历史纹素坐标，只有通过覆盖重验才换坐标。
-    var history_texel = history_position(previous_uv);
-    if !history_taps_valid(history_texel, proxy.id, predicted_distance) {
-        // 最近表面重投影失败时，仅允许慢于每帧 1/8 像素的覆盖在原像素重验。
-        // 仍需检查旧层本身，不能凭最近代理的速度放行远层。快速运动只重建当前帧。
-        if !neighbors.edge || motion_pixels > 0.125 || !coverage_history(pixel,uv,neighbors.multi_surface) { return fallback; }
-        history_texel = history_position(uv);
+    let history_texel = history_position(previous_uv);
+    var support = 1.0;
+    var history:vec3<f32>;
+    if history_taps_valid(history_texel, proxy.id, predicted_distance) {
+        history=history_color(history_texel);
+    } else if neighbors.edge && motion_pixels<=0.125 && coverage_history(pixel,uv,neighbors.multi_surface) {
+        history=history_color(history_position(uv));
+    } else {
+        // 两个运动一致的表面在前后帧均有覆盖，沿用完整双线性足迹。
+        // 保留原拒绝路径的当前帧重建核，避免命中时突然加锐。历史占比上限为作者权重的四分之一。
+        if !neighbors.edge || neighbors.multi_surface || !proxy.found
+            || motion_pixels<=0.125 || motion_pixels>=1.0 { return fallback; }
+        if !paired_coverage(history_texel,proxy.id,predicted_distance,neighbors.far_pixel,uv-previous_uv) {
+            return fallback;
+        }
+        history=history_color(history_texel);
+        sample_rgb=fallback.rgb;
+        support=0.25*(1.0-smoothstep(0.75,1.0,motion_pixels));
     }
-    var history = history_color(history_texel);
     if !finite3(history) { return fallback; }
     // 将直接光邻域整体平移到当前间接光，避免平坦接收面把反射色裁掉。
     let shift = ycocg(indirect);
@@ -81,7 +92,7 @@
         * (1.0 - smoothstep(0.35 + 0.20 * still_edge, 0.65 + 0.18 * still_edge, difference));
     // 相位改变可让同一静止轮廓在前后两次采样中一明一暗。若新旧足迹均已
     // 通过检查且历史未被裁剪，不再因这一次亮度差二次削弱历史，仍受作者权重上限约束。
-    let weight = confidence * taa.response.x * exp(-motion_pixels / taa.response.w)
+    let weight = support * confidence * taa.response.x * exp(-motion_pixels / taa.response.w)
         * (1.0 - clamp(difference, 0.0, 1.0) * (1.0 - stable_edge));
     let resolved = mix(sample_rgb, history, weight);
     if !finite3(resolved) { return fallback; }

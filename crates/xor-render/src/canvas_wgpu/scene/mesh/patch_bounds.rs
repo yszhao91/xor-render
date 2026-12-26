@@ -12,6 +12,7 @@ pub(in crate::canvas_wgpu::scene) struct ClipContext {
     rows: [[f64; 4]; 4],
     planes: [[f64; 4]; 6],
     valid: bool,
+    restricted: bool,
 }
 impl ClipContext {
     pub(in crate::canvas_wgpu::scene) fn new(projection: [[f32; 4]; 4]) -> Self {
@@ -27,12 +28,44 @@ impl ClipContext {
         Self {
             rows,
             planes: planes(rows),
+            restricted: false,
             valid,
         }
     }
-    /// 非地形/形变/未知源直接保留；只在静态地形子绘制求支持点。
+    /// 只收窄 CPU 支持平面，不改变 GPU 的投影矩阵、深度偏差或 LOD。
+    pub(in crate::canvas_wgpu::scene) fn restrict(&mut self, [x0, y0, x1, y1]: [f64; 4]) {
+        self.restricted = true;
+        for (c, &w) in self.rows[3].iter().enumerate() {
+            self.planes[0][c] = self.rows[0][c] - x0 * w;
+            self.planes[1][c] = x1 * w - self.rows[0][c];
+            self.planes[2][c] = self.rows[1][c] - y0 * w;
+            self.planes[3][c] = y1 * w - self.rows[1][c];
+        }
+    }
+    /// 静态地形用子块盒，风动物仅在 LOD 来源含全摆幅包围盒时裁剪，其它保持原路径。
     pub(in crate::canvas_wgpu::scene) fn visible(&self, mesh: &SceneMesh, index: usize) -> bool {
         let batch = &mesh.batches[index];
+        if batch.wind_recipe.is_some() && batch.terrain_patch_bounds.is_none() {
+            if batch.instances.is_empty() {
+                return true;
+            }
+            return batch.instances.clone().any(|slot| {
+                let Some(row) = mesh.lod.sources.get(slot as usize) else {
+                    return true;
+                };
+                if row.levels[3] < 1f32.to_bits() {
+                    return true;
+                }
+                let Some(instance) = mesh.instances.get(slot as usize) else {
+                    return true;
+                };
+                self.intersects(
+                    std::array::from_fn(|i| row.local_min[i]),
+                    std::array::from_fn(|i| row.local_max[i]),
+                    instance.model,
+                )
+            });
+        }
         let Some(local) = batch.terrain_patch_bounds else {
             return true;
         };
@@ -96,7 +129,18 @@ impl ClipContext {
         }
         // 绝对运算项上界覆盖旧八角max(sum(abs(clip)))，也覆盖大平移P×M取消误差。
         let epsilon = (1. + cancellation_bound).max(error_scale(&local, extent)) * 0.00001;
-        support(&planes(local), minimum, maximum, epsilon)
+        let mut local_planes = planes(local);
+        // 收窄后的平面也要作用于含 TRS 的实例。
+        if self.restricted {
+            for (i, plane) in local_planes[..4].iter_mut().enumerate() {
+                for (c, value) in plane.iter_mut().enumerate() {
+                    *value = (0..4)
+                        .map(|r| self.planes[i][r] * f64::from(model[c][r]))
+                        .sum();
+                }
+            }
+        }
+        support(&local_planes, minimum, maximum, epsilon)
     }
 }
 fn planes(rows: [[f64; 4]; 4]) -> [[f64; 4]; 6] {

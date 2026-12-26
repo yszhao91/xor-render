@@ -20,6 +20,7 @@ pub(super) fn recipe() -> xor_asset::TerrainMaterialRecipe {
         macro_scale: 40.,
     }
 }
+mod memo;
 #[test]
 fn terrain_three_layer_main_and_surface_shader_validate() {
     validate_terrain_shader(recipe());
@@ -39,6 +40,7 @@ fn stochastic_terrain_height_blend_main_and_surface_shader_validate() {
         strength: 0.5,
         transition: 0.2,
     });
+    memo::validate_pair(&terrain);
     validate_terrain_shader(terrain);
 }
 

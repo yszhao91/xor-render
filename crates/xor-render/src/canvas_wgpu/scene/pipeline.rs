@@ -42,7 +42,10 @@ pub(in crate::canvas_wgpu::scene) fn finalize_surface_source(
     super::shelter::compose(
         super::cloud_volume::compose(
             super::cloud_volume::solar_receiver(
-                super::alpha_coverage::source::finalize(device, source),
+                super::surface_memo::receiver(
+                    super::alpha_coverage::source::finalize(device, source),
+                    &device.limits(),
+                ),
                 &device.limits(),
             ),
             &device.limits(),
@@ -70,8 +73,10 @@ pub(in crate::canvas_wgpu) struct ScenePipelines {
     pub(super) scene_layout: wgpu::PipelineLayout,
     pub(super) scene_msaa: crate::production::SceneMsaaMode,
     pub(super) shadow_depth_bias: i32,
+    pub(super) shadow_reset: wgpu::RenderPipeline,
     pub(super) visible: Option<super::visibility::VisiblePipelines>,
     pub(super) storage_instances: bool,
+    pub(super) surface_memo: bool,
     pub(super) shader_target: Option<xor_xsl::shader_module::ShaderModuleTarget>,
     /// 实际Shader质量族；运行足迹不冒充两统计Texture的布局。
     pub(super) material_quality: crate::production::SpecularAaMode,

@@ -63,6 +63,31 @@ fn coverage_history(pixel: vec2<i32>, uv: vec2<f32>, layered: bool) -> bool {
     return false;
 }
 
+// 仅在同向、同速的两层亚像素轮廓上重验。前后层必须同时出现在历史足迹里。
+// 任何异物、真实显露、天空、透明覆盖或深度不一致都拒绝。禁止只把前景权重归一化。
+fn paired_coverage(position:vec2<f32>, front:u32, distance:f32, back:vec2<i32>, velocity:vec2<f32>)->bool {
+    let other=textureLoad(current_id,back,0).r;
+    if other==0u || other==front { return false; }
+    let motion=textureLoad(current_motion,back,0);
+    if motion.w<0.5 || motion.z<0.5 || !finite2(motion.xy) { return false; }
+    // 两个投影运动的差须在 1/32 像素内。独立风动或明显视差不共用混合覆盖。
+    if length((physical_motion(motion.xy)-velocity)*taa.current_rect.zw)>0.03125 { return false; }
+    let d=view_depth(textureLoad(predicted_depth,back,0).r);
+    if !finite(d) { return false; }
+    let base=vec2<i32>(floor(position));
+    let f=fract(position);
+    var mask=0u;
+    for(var i=0;i<4;i++){
+        let offset=vec2<i32>(i%2,i/2);
+        if (offset.x==1 && f.x==0.0) || (offset.y==1 && f.y==0.0) { continue; }
+        let tap=previous_pixel(base+offset);
+        let near=textureLoad(previous_id,tap,0).r==front;
+        if !valid_history_pixel(tap,select(other,front,near),select(d,distance,near)) { return false; }
+        mask |= select(2u,1u,near);
+    }
+    return mask==3u;
+}
+
 fn history_color(position: vec2<f32>) -> vec3<f32> {
     let base = vec2<i32>(floor(position));
     let fraction = fract(position);
@@ -104,6 +129,7 @@ struct Neighborhood {
     rejected: vec3<f32>,
     edge: bool,
     multi_surface: bool,
+    far_pixel: vec2<i32>,
 }
 
 // 相位 j 在 [-0.5, 0.5] 像素内。线性帐篷核和二次 B 样条都保常量与一阶矩。
@@ -133,6 +159,7 @@ fn neighborhood(pixel: vec2<i32>) -> Neighborhood {
     var other = center;
     var multi_surface = false;
     var farthest = 1.0;
+    var far_pixel = pixel;
     // 同一遍取颜色、覆盖和反向深度。表面解析保证有效几何 ID 非零，只取胜出者的速度。
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
@@ -148,7 +175,7 @@ fn neighborhood(pixel: vec2<i32>) -> Neighborhood {
             let depth = textureLoad(current_depth, tap, 0).r;
             multi_surface = multi_surface || (token != center && other != center && token != other);
             other = select(other,token,token != center);
-            farthest = min(farthest, depth);
+            if depth < farthest { far_pixel = tap; farthest = depth; }
             coverage += raw * (kx[x+1] * ky[y+1]);
             rejected += raw * (rx[x+1] * ry[y+1]);
             if token != 0u && (!proxy.found || depth > proxy.depth) {
@@ -161,5 +188,5 @@ fn neighborhood(pixel: vec2<i32>) -> Neighborhood {
     let contrast = upper.x - lower.x > 0.09 * max(upper.x, 1e-5);
     mean /= 9.0;
     let deviation = sqrt(max(square / 9.0 - mean * mean, vec3<f32>(0.0)));
-    return Neighborhood(mean, deviation, lower, upper, reactive, proxy, coverage, rejected, (other != center || layered) && contrast, multi_surface);
+    return Neighborhood(mean, deviation, lower, upper, reactive, proxy, coverage, rejected, (other != center || layered) && contrast, multi_surface, far_pixel);
 }

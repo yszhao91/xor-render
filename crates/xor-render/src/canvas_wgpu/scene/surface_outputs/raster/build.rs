@@ -11,6 +11,7 @@ pub(super) struct RasterBuild<'a> {
     pub(super) outputs: CanvasAuxiliaryOutputs,
     pub(super) temporal_aa: bool,
     pub(super) dynamic: bool,
+    pub(super) writes_memo: bool,
     pub(super) shader: wgpu::ShaderModule,
     pub(super) wind_layout: Option<wgpu::BindGroupLayout>,
     pub(super) control_layout: Option<wgpu::BindGroupLayout>,
@@ -77,6 +78,8 @@ impl<'a> RasterBuild<'a> {
             dynamic,
             author,
         )?;
+        // 无高度组合的片元不写零覆盖整屏三份浮点附件。深度与材质检查会拒绝其后方的旧片元。
+        let writes_memo = source.host().contains("result.memo_key=");
         let source = source.map_host(|source| {
             let source = if wind {
                 crate::canvas_wgpu::scene::wind::shader::compose(source)
@@ -139,6 +142,7 @@ impl<'a> RasterBuild<'a> {
             outputs,
             temporal_aa,
             dynamic,
+            writes_memo,
             shader,
             wind_layout,
             control_layout,

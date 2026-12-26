@@ -62,6 +62,13 @@ impl SceneRenderer {
         let sheen = self.environment.sheen_binding_snapshot();
         let ao = self.screen_ao_lighting_snapshot();
         let mut solar_ao = ao.clone();
+        if let Some(a) = solar_ao.as_mut() {
+            a.memo = self
+                .targets
+                .as_ref()
+                .and_then(|t| t.auxiliary.as_ref()?.memo())
+                .map(|list| list.map(|(v, l)| (v.clone(), l.clone())));
+        }
         if let (Some(a), Some(color)) = (
             solar_ao.as_mut(),
             self.temporal_color_bindings().filter(|b| {

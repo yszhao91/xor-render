@@ -41,7 +41,6 @@ impl ProgramShaderSource {
             ..Self::trusted(host)
         }
     }
-    #[cfg(test)]
     pub(in crate::canvas_wgpu::scene) fn host(&self) -> &str {
         &self.host
     }

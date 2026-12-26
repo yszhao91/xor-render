@@ -37,6 +37,9 @@ impl SceneRenderer {
         if let Some(predicted) = source.predicted_previous_depth_source {
             attachments.push(Some(clear_color(predicted)));
         }
+        if let Some(memo) = auxiliary.memo() {
+            attachments.extend(memo.map(|(view, _)| Some(clear_color(view))));
+        }
         if !outputs.normal_roughness && !outputs.object_id && !outputs.motion_vectors {
             attachments.clear();
         }

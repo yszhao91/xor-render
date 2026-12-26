@@ -140,3 +140,45 @@ fn static_shadow_cache_hits_and_cancelled_revision_is_not_published() {
     );
     assert_eq!(owner.snapshot().2.hits, 2);
 }
+
+#[test]
+#[ignore = "真实 GPU：风动局部重绘与相同姿态整层冷绘制逐像素对照"]
+fn wind_shadow_scissor_matches_fresh_depth_after_direction_reversal() {
+    let context = f::context(false);
+    let (mut scene, assets) = f::scene();
+    let mut config = f::config(DirectionalShadowMode::Cascades2, true);
+    config.gpu_mesh_lod = true;
+    scene.objects[1].wind = Some(crate::canvas_scene::CanvasWindParameters {
+        enabled: true,
+        direction: [1., 0.],
+        amplitude: 0.25,
+        root_height: -10.,
+        bend_height: 1.,
+        frequency_hz: 1.,
+        phase_radians: 0.,
+    });
+    let requests = f::requests(&scene);
+    let mut renderer = f::renderer(&context, &scene, &assets, config);
+    let _ = render_frame(&mut renderer, &context, &requests);
+    let _ = render_frame(&mut renderer, &context, &requests);
+    for t in [0.25, 0.75] {
+        renderer.set_simulation_time_seconds(t).unwrap();
+        let local = render_frame(&mut renderer, &context, &requests);
+        let stats = renderer
+            .diagnostics()
+            .cpu_pass_timings
+            .iter()
+            .find(|v| v.pass == crate::production::ProductionPass::ShadowMap)
+            .unwrap()
+            .work;
+        eprintln!("wind scissor at {t}s {stats:?}");
+        assert!(
+            stats.draw_calls > stats.indexed_draw_calls,
+            "必须真的执行深度复位三角"
+        );
+        let mut fresh = f::renderer(&context, &scene, &assets, config);
+        fresh.set_simulation_time_seconds(t).unwrap();
+        let full = render_frame(&mut fresh, &context, &requests);
+        assert_eq!(local.output, full.output, "局部重绘与冷图不同");
+    }
+}

@@ -110,6 +110,14 @@ impl ProgramShaderPatch {
                 "ag_debug_surface_color(author_result,input, material, sampled,",
             )?;
         }
+        // 仅受控地形分组的完整图写入，普通图和空白像素的标签由 WGSL 零初始化。
+        if source.contains("@location(6) memo_key:") && self.prelude.contains("ag_height_15(") {
+            replace_once(
+                &mut body,
+                "var result: SurfaceValues;",
+                include_str!("memo_write.wgsl"),
+            )?;
+        }
         super::generate::check_capacity(source.len() - (end - start), body.len())?;
         source.replace_range(start..end, &body);
         Ok(ProgramShaderSource::new(source, self.native))

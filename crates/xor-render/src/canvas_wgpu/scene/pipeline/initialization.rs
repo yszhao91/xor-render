@@ -135,6 +135,7 @@ impl ScenePipelines {
         );
         Self {
             scene_msaa: config.scene_msaa,
+            shadow_reset: super::super::shadow_pass::reset_pipeline(device),
             shader_target: None,
             cloud_volume: None,
             shelter: None,
@@ -146,6 +147,8 @@ impl ScenePipelines {
             }),
             visible,
             storage_instances: super::super::instance_binding::storage_instances(device),
+            surface_memo: config.screen_ao == crate::production::ScreenAoMode::Ssao
+                && super::super::surface_memo::supported(&device.limits()),
             material_quality: config.specular_aa,
             sky,
             sky_environment_layout,

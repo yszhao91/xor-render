@@ -23,11 +23,22 @@ impl PartialEq for WindPose {
 }
 impl Eq for WindPose {}
 
+/// 每层互斥。只有历史已提交且惟一变化为风姿态才允许保留矩形之外的深度。
+#[derive(Default, Debug, Clone, Copy)]
+pub(in crate::canvas_wgpu::scene) struct LayerReuse {
+    pub unchanged: u32,
+    pub wind_only: u32,
+}
 impl ShadowCacheSignature {
-    /// 物理层顺序由同一分配的 layout 冻结，族或其它全局输入变化时全部重画。
+    #[cfg(test)]
     pub(super) fn matching_layers(&self, old: &Self) -> u32 {
+        self.reuse_plan(old).unchanged
+    }
+
+    /// 物理层顺序由同一分配的 layout 冻结，族或其它全局输入变化时全部重画。
+    pub(super) fn reuse_plan(&self, old: &Self) -> LayerReuse {
         if self.layers.len() != old.layers.len() || self.layers.len() > 32 {
-            return 0;
+            return LayerReuse::default();
         }
         // 穷举字段，新增签名域时必须决定它是否逐层失效。热路径不克隆 String、层表或风快照。
         macro_rules! global_eq {
@@ -57,18 +68,42 @@ impl ShadowCacheSignature {
             lod_active,
             hlod_cut
         ) {
-            return 0;
+            return LayerReuse::default();
         }
-        self.layers
-            .iter()
-            .zip(&old.layers)
-            .enumerate()
-            .fold(0, |mask, (i, (a, b))| mask | (u32::from(a == b) << i))
+        self.layers.iter().zip(&old.layers).enumerate().fold(
+            LayerReuse::default(),
+            |mut plan, (i, (a, b))| {
+                if a == b {
+                    plan.unchanged |= 1 << i;
+                } else if a.matrix.is_some()
+                    && a.matrix == b.matrix
+                    && a.caster_mask == b.caster_mask
+                    && a.camera_mask == b.camera_mask
+                    && a.wind
+                        .as_ref()
+                        .zip(b.wind.as_ref())
+                        .is_some_and(|(new, old)| {
+                            new.entries.len() == old.entries.len()
+                                && new
+                                    .entries
+                                    .iter()
+                                    .zip(old.entries.iter())
+                                    .all(|(x, y)| x.0 == y.0)
+                        })
+                {
+                    plan.wind_only |= 1 << i;
+                }
+                plan
+            },
+        )
     }
 }
 
 impl ShadowCacheOwner {
-    pub(in crate::canvas_wgpu::scene) fn reusable_layers(&self, new: &ShadowCacheSignature) -> u32 {
+    pub(in crate::canvas_wgpu::scene) fn reusable_layers(
+        &self,
+        new: &ShadowCacheSignature,
+    ) -> LayerReuse {
         let submitted = self
             .submitted
             .lock()
@@ -79,6 +114,6 @@ impl ShadowCacheOwner {
             .find(|old| {
                 old.target_allocation == new.target_allocation && old.family_slot == new.family_slot
             })
-            .map_or(0, |old| new.matching_layers(old))
+            .map_or_else(LayerReuse::default, |old| new.reuse_plan(old))
     }
 }

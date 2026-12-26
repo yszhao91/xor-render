@@ -34,6 +34,7 @@ impl AttachmentKey {
     pub(in crate::canvas_wgpu) fn logical_bytes(self) -> Result<u64, CanvasRenderError> {
         let texel = match self.format {
             wgpu::TextureFormat::Rgba16Float => 8,
+            wgpu::TextureFormat::Rgba32Float => 16,
             wgpu::TextureFormat::R8Unorm => 1,
             wgpu::TextureFormat::Depth32Float
             | wgpu::TextureFormat::Rgba8Unorm

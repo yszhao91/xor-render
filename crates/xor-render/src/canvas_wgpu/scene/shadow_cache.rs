@@ -1,5 +1,6 @@
 //! 精确静态阴影签名与成功GPU提交后的跨帧发布。
 mod layers;
+pub(super) use layers::LayerReuse;
 mod policy;
 mod signature;
 use super::{shadow_families::ShadowFamilyKey, SceneRenderer};

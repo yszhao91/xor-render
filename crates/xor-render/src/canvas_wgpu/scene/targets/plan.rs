@@ -17,6 +17,7 @@ pub(in crate::canvas_wgpu) struct FrameTargetLayout {
     pub(super) auxiliary_outputs: crate::canvas::CanvasAuxiliaryOutputs,
     pub(super) temporal_aa: bool,
     pub(super) screen_ao: bool,
+    pub(super) surface_memo: bool,
     logical_bytes: u64,
 }
 
@@ -98,6 +99,7 @@ impl FrameTargetLayout {
             auxiliary_outputs: crate::canvas::CanvasAuxiliaryOutputs::NONE,
             temporal_aa: false,
             screen_ao: false,
+            surface_memo: false,
             logical_bytes,
         })
     }
@@ -184,6 +186,23 @@ impl FrameTargetLayout {
         Ok(self)
     }
 
+    /// 每个像素三份 RGBA32F，和帧附件一起核算新旧租约的峰值。
+    pub(in crate::canvas_wgpu) fn with_surface_memo(
+        mut self,
+        active: bool,
+    ) -> Result<Self, CanvasRenderError> {
+        if self.surface_memo != active {
+            let bytes = multiply(self.hdr_bytes, 6)?;
+            self.logical_bytes = if active {
+                add(self.logical_bytes, bytes)?
+            } else {
+                self.logical_bytes - bytes
+            };
+            self.surface_memo = active;
+        }
+        Ok(self)
+    }
+
     /// 关闭Bloom只分配一个黑fallback，其两个采样槽是同allocation的别名。
     pub(in crate::canvas_wgpu) fn resource_count(self) -> u32 {
         (if self.bloom_enabled { 4 } else { 3 })
@@ -197,6 +216,7 @@ impl FrameTargetLayout {
                     + u32::from(self.auxiliary_outputs.depth)
                     + 2 * u32::from(self.auxiliary_outputs.motion_vectors)
             }
+            + 3 * u32::from(self.surface_memo)
             + u32::from(self.screen_ao)
             + if self.temporal_aa {
                 3 + u32::from(self.scene_sample_count > 1)

@@ -84,6 +84,16 @@ pub(super) fn create_with_effects(
                 ),
             });
         }
+        if effects.mode == 2 && super::super::surface_memo::supported(&device.limits()) {
+            for i in 0..3 {
+                entries.push(wgpu::BindGroupEntry {
+                    binding: 16 + i as u32,
+                    resource: wgpu::BindingResource::TextureView(
+                        ao.memo.as_ref().map_or(ao.view(), |a| &a[i].0),
+                    ),
+                });
+            }
+        }
         entries.push(wgpu::BindGroupEntry {
             binding: 10,
             resource: wgpu::BindingResource::TextureView(ao.view()),

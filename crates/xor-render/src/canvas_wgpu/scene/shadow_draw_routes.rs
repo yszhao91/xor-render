@@ -43,6 +43,13 @@ pub(super) struct FilteredShadowRoutes<'a> {
     clip: Option<super::mesh::patch_bounds::ClipContext>,
     pending: Option<ShadowDrawRoute<'a>>,
 }
+impl FilteredShadowRoutes<'_> {
+    pub(super) fn clip_rect(&mut self, ndc: [f64; 4]) {
+        if let Some(clip) = &mut self.clip {
+            clip.restrict(ndc);
+        }
+    }
+}
 impl<'a> Iterator for FilteredShadowRoutes<'a> {
     type Item = ShadowDrawRoute<'a>;
     fn next(&mut self) -> Option<Self::Item> {

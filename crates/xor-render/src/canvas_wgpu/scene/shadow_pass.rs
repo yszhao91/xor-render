@@ -9,6 +9,10 @@ use crate::{
     production::{RenderAlphaMode, RenderWorkStats},
 };
 
+mod family;
+mod region;
+pub(super) use region::reset_pipeline;
+
 impl SceneRenderer {
     pub(super) fn draw_shadow(
         &mut self,
@@ -31,7 +35,7 @@ impl SceneRenderer {
             let signature = frame.and_then(|frame| {
                 self.shadow_cache_signature(family, slot as u32, projection, views, frame)
             });
-            let mut reuse = 0;
+            let mut reuse = super::shadow_cache::LayerReuse::default();
             let deforming =
                 !self.mesh.skinning.actors.is_empty()
                     || (!self.mesh.wind_recipes.is_empty()
@@ -53,10 +57,12 @@ impl SceneRenderer {
                     None => {
                         candidate.signatures.push(signature.clone());
                         reuse = owner.reusable_layers(signature);
-                        if reuse != 0 {
+                        if reuse.unchanged | reuse.wind_only != 0 {
                             family.retain(uploads);
                         }
-                        if reuse != 0 && reuse.count_ones() as usize == signature.layers.len() {
+                        if reuse.unchanged != 0
+                            && reuse.unchanged.count_ones() as usize == signature.layers.len()
+                        {
                             candidate.stats.hits += 1;
                             continue;
                         }
@@ -78,52 +84,6 @@ impl SceneRenderer {
         total
     }
 
-    #[cfg(test)]
-    pub(in crate::canvas_wgpu::scene) fn draw_shadow_family(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
-        uploads: &mut FrameUploads<'_>,
-        family: ShadowFamilyRef<'_>,
-    ) -> RenderWorkStats {
-        let slot = self
-            .shadow_families
-            .families()
-            .position(|f| f.lease.same_allocation(family.lease))
-            .unwrap_or(0) as u32;
-        self.draw_shadow_family_at(encoder, uploads, family, slot, None, 0)
-    }
-
-    fn draw_shadow_family_at(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
-        uploads: &mut FrameUploads<'_>,
-        family: ShadowFamilyRef<'_>,
-        slot: u32,
-        projection: Option<[[f32; 4]; 4]>,
-        reuse: u32,
-    ) -> RenderWorkStats {
-        let family = ShadowFamilyRef {
-            family_slot: slot,
-            ..family
-        };
-        let mut total = RenderWorkStats::default();
-        for (index, layer) in family.layers().enumerate() {
-            if index < 32 && reuse & (1 << index) != 0 {
-                continue;
-            }
-            let matrix = if self.config.uses_shadow_cascades() {
-                self.shadow_geometry
-                    .caster_routes()
-                    .find(|r| r.key == layer.key())
-                    .map(|r| r.light_view_projection)
-            } else {
-                projection
-            };
-            total += self.draw_shadow_slice(encoder, uploads, family, layer, matrix);
-        }
-        total
-    }
-
     fn draw_shadow_slice(
         &self,
         encoder: &mut wgpu::CommandEncoder,
@@ -131,6 +91,7 @@ impl SceneRenderer {
         family: ShadowFamilyRef<'_>,
         layer: ShadowLayerRef<'_>,
         projection: Option<[[f32; 4]; 4]>,
+        clip: Option<region::Rect>,
     ) -> RenderWorkStats {
         debug_assert_eq!(family.view.texture().width(), family.resolution);
         debug_assert_eq!(family.view.texture().height(), family.resolution);
@@ -143,7 +104,11 @@ impl SceneRenderer {
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: layer.view(),
                 depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
+                    load: if clip.is_some() {
+                        wgpu::LoadOp::Load
+                    } else {
+                        wgpu::LoadOp::Clear(1.0)
+                    },
                     store: wgpu::StoreOp::Store,
                 }),
                 stencil_ops: None,
@@ -156,6 +121,12 @@ impl SceneRenderer {
         if self.mesh.indices.is_empty() || !self.lighting.has_directional_shadow() {
             return Default::default();
         }
+        // 先清除完整摆幅的包围域，再用原光源矩阵重放所有相交遮挡物（含静态接收面）。
+        if let Some(rect) = clip {
+            pass.set_scissor_rect(rect.x, rect.y, rect.width, rect.height);
+            pass.set_pipeline(&self.pipelines.shadow_reset);
+            pass.draw(0..3, 0..1);
+        }
         self.uniform_bind_group.retain_resources(uploads);
         pass.set_bind_group(
             0,
@@ -167,6 +138,10 @@ impl SceneRenderer {
             resource_bind_calls: 1,
             ..Default::default()
         };
+        if clip.is_some() {
+            work.fullscreen();
+            work.pipeline_bind_calls += 1;
+        }
         let casters = self
             .shadow_casters
             .as_ref()
@@ -174,7 +149,11 @@ impl SceneRenderer {
         let grouped = casters.is_some() && self.indirect_index_mode.global_first_instance();
         let mut bindings = super::draw_routes::RasterBindings::default();
         let mut wind = None;
-        for route in ShadowDrawRoutes::for_light(&self.mesh, grouped, projection) {
+        let mut routes = ShadowDrawRoutes::for_light(&self.mesh, grouped, projection);
+        if let Some(rect) = clip {
+            routes.clip_rect(rect.ndc(family.resolution));
+        }
+        for route in routes {
             let physical_bin = route.bins.start as usize;
             let batch = &self.mesh.batches[route.base_batch];
             let geometry = route.geometry;

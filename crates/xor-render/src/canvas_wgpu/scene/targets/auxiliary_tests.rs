@@ -190,3 +190,38 @@ fn admitted_auxiliary_identity_is_real_before_create_and_abort_refunds_without_h
     assert!(AdmittedTargetAllocations::plan(&mut pool, &too_small, layout).is_err());
     assert_eq!(too_small.used_bytes(), 0);
 }
+
+#[test]
+fn full_float_memo_matches_real_requests_and_releases_the_whole_bundle() {
+    let layout = FrameTargetLayout::new_with_sampling(
+        &wgpu::Limits::default(),
+        [53, 21],
+        false,
+        false,
+        SceneMsaaMode::Disabled,
+    )
+    .unwrap()
+    .with_auxiliary(CanvasAuxiliaryOutputs {
+        depth: true,
+        normal_roughness: true,
+        object_id: true,
+        motion_vectors: true,
+    })
+    .unwrap()
+    .with_temporal_aa(true)
+    .unwrap()
+    .with_screen_ao(true)
+    .unwrap();
+    let with = layout.with_surface_memo(true).unwrap();
+    let entries = requests::requests(with);
+    assert_eq!(entries.len(), with.resource_count() as usize);
+    assert_eq!(
+        entries
+            .iter()
+            .map(|e| e.key.logical_bytes().unwrap())
+            .sum::<u64>(),
+        layout.logical_bytes() + 53 * 21 * 48
+    );
+    assert_eq!(with.logical_bytes(), layout.logical_bytes() + 53 * 21 * 48);
+    assert_eq!(with.with_surface_memo(false).unwrap(), layout);
+}

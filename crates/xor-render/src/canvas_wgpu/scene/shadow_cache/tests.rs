@@ -103,11 +103,17 @@ fn wind_invalidates_only_affected_cascades_and_never_crosses_an_allocation() {
     let mut new = old.clone();
     new.layers[1].wind = Some(pose(0.25, 1.));
     assert_eq!(new.matching_layers(&old), 3);
+    assert_eq!(new.reuse_plan(&old).wind_only, 0);
     new.layers[1].wind = Some(pose(0.26, 1.));
+    assert_eq!(new.reuse_plan(&old).wind_only, 2);
+    new.layers[1].caster_mask ^= 1;
+    assert_eq!(new.reuse_plan(&old).wind_only, 0);
+    new.layers[1].caster_mask ^= 1;
     assert_eq!(new.matching_layers(&old), 1);
     new.layers[1].wind = Some(pose(0.25, -1.));
     assert_eq!(new.matching_layers(&old), 1);
     new.layers[1].wind = None;
+    assert_eq!(new.reuse_plan(&old).wind_only, 0);
     assert_eq!(new.matching_layers(&old), 1);
     new.layers[1] = old.layers[1].clone();
     new.layers[0].matrix = None;

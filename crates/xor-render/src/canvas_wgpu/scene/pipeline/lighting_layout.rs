@@ -134,6 +134,12 @@ pub(in crate::canvas_wgpu::scene) fn lighting_layout_with_reflection_probes(
         let mut solar = *entries.last().expect("AO 绑定");
         solar.binding = 15;
         entries.push(solar);
+        if super::super::surface_memo::supported(&device.limits()) {
+            for binding in 16..19 {
+                solar.binding = binding;
+                entries.push(solar);
+            }
+        }
     }
     if local_shadows {
         entries.extend(super::lighting_layout_local::entries());

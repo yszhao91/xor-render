@@ -80,6 +80,7 @@ impl ScenePipelines {
             + 2 * a * f
             + u64::from(ao)
             + u64::from(k & 120 == 16 && super::super::super::cloud_volume::solar_supported(l))
+            + 3 * u64::from(k & 120 == 16 && super::super::super::surface_memo::supported(l))
             + u64::from(local)
             + 2 * u64::from(probes)
             + u64::from(lightmap);
