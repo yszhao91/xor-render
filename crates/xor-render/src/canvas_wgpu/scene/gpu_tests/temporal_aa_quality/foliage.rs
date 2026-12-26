@@ -59,6 +59,15 @@ fn temporal_aa_thin_coverage_is_stable_with_fixed_and_moving_camera() {
             delta[0] > 0. && delta[1] < delta[0] * 0.85,
             "轮廓跳动没有收敛"
         );
+        // 固定旧实现的八相位实测值。允许半精度取整带来的小量跨设备差异，
+        // 但不能因比原始未解析画面好就接受相对于已交付版本更严重的跳变。
+        let baseline = [31.359375, 33.390625, 39.31640625, 31.3984375];
+        assert!(
+            delta[1] <= baseline[step] * 1.01,
+            "轮廓相对已交付基线退化，运动组 {step}，本次 {}，基线 {}",
+            delta[1],
+            baseline[step]
+        );
         assert!(
             (0.80..1.20).contains(&(darkness[1] / darkness[0])),
             "不得通过移除叶片来减少闪烁"

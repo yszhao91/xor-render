@@ -42,6 +42,20 @@ impl TemporalGraphLayout {
 }
 
 impl CompiledProductionGraph {
+    /// 同帧同时更新运动与颜色时，直接构造二者联合图。颜色扩展已经校验主图、
+    /// 视图附件、运动读写和颜色后置条件，不再先排序一张立即丢弃的运动图。
+    pub(crate) fn with_temporal_frame(
+        mut self,
+        config: crate::production::ProductionRendererConfig,
+        motion: Arc<TemporalGraphLayout>,
+        color: Arc<TemporalColorGraphLayout>,
+        sources: Option<TemporalColorGraphSources>,
+    ) -> Result<Self, ProductionGraphError> {
+        super::access::validate_views(&motion, &self.auxiliary_outputs)?;
+        self.temporal = motion;
+        self.with_temporal_color_resources(config, color, sources)
+    }
+
     /// 必须最后扩展；保留LOD、Count、CSM、材质与辅助附件的真实访问。
     pub fn with_temporal_resources(
         mut self,

@@ -8,6 +8,7 @@
 use std::collections::HashMap;
 use xor_base::XorResult;
 
+mod access;
 mod model;
 
 pub use model::{AccessMode, PassDesc, PassId, ResourceDesc, ResourceId, ResourceType};
@@ -27,6 +28,7 @@ pub struct RenderGraph {
     resources: HashMap<ResourceId, ResourceDesc>,
     /// 渲染节点
     nodes: HashMap<PassId, RenderNode>,
+    access: access::AccessIndex,
     /// 下一个资源 ID
     next_resource_id: u64,
     /// 下一个 Pass ID
@@ -39,6 +41,7 @@ impl RenderGraph {
         Self {
             resources: HashMap::new(),
             nodes: HashMap::new(),
+            access: access::AccessIndex::default(),
             next_resource_id: 1,
             next_pass_id: 1,
         }
@@ -51,6 +54,7 @@ impl RenderGraph {
 
         let mut resource_desc = desc;
         resource_desc.id = id;
+        self.access.declare(id);
         self.resources.insert(id, resource_desc);
 
         id
@@ -64,9 +68,7 @@ impl RenderGraph {
         let mut pass_desc = desc;
         pass_desc.id = id;
 
-        // 计算依赖关系（传入当前 Pass ID 以排除自己）
-        let dependencies = self.compute_dependencies(&pass_desc, id);
-
+        let dependencies = self.access.register(&pass_desc);
         let node = RenderNode {
             pass: pass_desc,
             dependencies,
@@ -75,60 +77,6 @@ impl RenderGraph {
         self.nodes.insert(id, node);
 
         id
-    }
-
-    /// 计算 Pass 的依赖关系
-    fn compute_dependencies(&self, pass: &PassDesc, current_pass_id: PassId) -> Vec<PassId> {
-        let mut deps = Vec::new();
-
-        // 查找所有写入当前 Pass 输入资源的 Pass
-        for (input_res, _) in &pass.inputs {
-            for (pass_id, node) in &self.nodes {
-                // 声明顺序定义资源版本。当前 Pass 只能读取此前写入的版本，
-                // 后续覆盖同一资源的 Pass 不得反向成为依赖。
-                if *pass_id == current_pass_id || pass_id.0 > current_pass_id.0 {
-                    continue;
-                }
-
-                for (output_res, access) in &node.pass.outputs {
-                    if output_res == input_res
-                        && matches!(access, AccessMode::Write | AccessMode::ReadWrite)
-                        && !deps.contains(pass_id)
-                    {
-                        deps.push(*pass_id);
-                    }
-                }
-            }
-        }
-
-        // 写后写（WAW）与写后读（WAR）危险必须遵循声明顺序；
-        // 否则两个写入同一资源的 Pass 会互相依赖并形成伪循环。
-        for (output_res, _) in &pass.outputs {
-            for (pass_id, node) in &self.nodes {
-                if *pass_id == current_pass_id || pass_id.0 > current_pass_id.0 {
-                    continue;
-                }
-
-                for (node_output_res, access) in &node.pass.outputs {
-                    if node_output_res == output_res
-                        && matches!(access, AccessMode::Write | AccessMode::ReadWrite)
-                        && !deps.contains(pass_id)
-                    {
-                        deps.push(*pass_id);
-                    }
-                }
-                for (node_input_res, access) in &node.pass.inputs {
-                    if node_input_res == output_res
-                        && matches!(access, AccessMode::Read | AccessMode::ReadWrite)
-                        && !deps.contains(pass_id)
-                    {
-                        deps.push(*pass_id);
-                    }
-                }
-            }
-        }
-
-        deps
     }
 
     /// 拓扑排序
@@ -164,17 +112,7 @@ impl RenderGraph {
                 {
                     continue;
                 }
-                let initialized = self.nodes.iter().any(|(writer_id, writer)| {
-                    writer_id.0 < pass_id.0
-                        && writer.pass.outputs.iter().any(|(output, output_access)| {
-                            output == resource_id
-                                && matches!(
-                                    output_access,
-                                    AccessMode::Write | AccessMode::ReadWrite
-                                )
-                        })
-                });
-                if !initialized {
+                if !self.access.initialized_before(*resource_id, *pass_id) {
                     return Err(xor_base::XorError::message(format!(
                         "Transient resource {} is read before its first writer in pass {}",
                         resource_id.0, node.pass.name
@@ -230,6 +168,7 @@ impl RenderGraph {
     pub fn clear(&mut self) {
         self.resources.clear();
         self.nodes.clear();
+        self.access.clear();
         self.next_resource_id = 1;
         self.next_pass_id = 1;
     }
@@ -241,7 +180,11 @@ impl RenderGraph {
 
     /// 移除 Pass
     pub fn remove_pass(&mut self, id: PassId) -> bool {
-        self.nodes.remove(&id).is_some()
+        let Some(node) = self.nodes.remove(&id) else {
+            return false;
+        };
+        self.access.remove(&node.pass);
+        true
     }
 }
 

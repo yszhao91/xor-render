@@ -31,14 +31,12 @@ impl SceneRenderer {
         config.gpu_spatial_visibility = self.diagnostics.capabilities.gpu_spatial_visibility;
         config.gpu_local_lights = self.local_lighting.compute.is_some();
         (*graph)
-            .with_temporal_resources(config, temporal.graph_layout().clone())
-            .and_then(|graph| {
-                graph.with_temporal_color_resources(
-                    config,
-                    temporal.color_graph_layout().clone(),
-                    sources,
-                )
-            })
+            .with_temporal_frame(
+                config,
+                temporal.graph_layout().clone(),
+                temporal.color_graph_layout().clone(),
+                sources,
+            )
             .map(|graph| SceneFrameGraphPlan::Replace(Box::new(graph)))
             .map_err(|error| CanvasRenderError::ProgramPreparationFailed {
                 stage: "完整联合Temporal帧图",

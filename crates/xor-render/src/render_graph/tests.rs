@@ -150,3 +150,109 @@ fn remove_and_clear_update_graph_ownership() {
     assert_eq!(graph.resources().count(), 0);
     assert_eq!(graph.passes().count(), 0);
 }
+
+#[test]
+fn access_history_tracks_all_conflicts_and_removal_without_self_edges() {
+    use AccessMode::{Read, ReadWrite, Write};
+    let mut graph = RenderGraph::new();
+    let color = texture(&mut graph, "color");
+    // 未登记的显式外部 ID 可以稀疏，不能按最大 ID 分配目录。
+    let external = ResourceId(u64::MAX);
+    let a = pass(
+        &mut graph,
+        "a",
+        vec![],
+        vec![(color, Write), (external, ReadWrite)],
+    );
+    let b = pass(&mut graph, "b", vec![(color, Read), (color, Read)], vec![]);
+    let c = pass(
+        &mut graph,
+        "c",
+        vec![(color, ReadWrite)],
+        vec![(color, ReadWrite), (external, Write)],
+    );
+    let d = pass(&mut graph, "d", vec![(color, Read)], vec![]);
+    assert_eq!(graph.nodes[&b].dependencies, [a]);
+    assert_eq!(graph.nodes[&c].dependencies, [a, b]);
+    assert_eq!(graph.nodes[&d].dependencies, [a, c]);
+    assert_eq!(graph.topological_sort().unwrap(), [a, b, c, d]);
+    assert!(graph.remove_pass(a));
+    // 后来的写入不能替早先的读取初始化，已删除的通道不能成为新依赖。
+    assert!(graph.topological_sort().is_err());
+    let e = pass(
+        &mut graph,
+        "e",
+        vec![(color, Read), (external, Read)],
+        vec![],
+    );
+    assert_eq!(graph.nodes[&e].dependencies, [c]);
+    graph.clear();
+    let color = texture(&mut graph, "new");
+    let a = pass(&mut graph, "read", vec![(color, Read)], vec![]);
+    assert!(graph.nodes[&a].dependencies.is_empty());
+    assert!(graph.topological_sort().is_err());
+}
+
+#[test]
+fn indexed_pass_predecessors_match_declared_access_oracle() {
+    use AccessMode::{Read, ReadWrite, Write};
+    let mut graph = RenderGraph::new();
+    let keys: Vec<_> = (0..83).map(|_| texture(&mut graph, "page")).collect();
+    let mut previous = Vec::new();
+    for i in 0..141 {
+        let a = keys[i % keys.len()];
+        let b = keys[i * 7 % keys.len()];
+        let c = keys[i * 11 % keys.len()];
+        let id = pass(
+            &mut graph,
+            "test",
+            vec![(a, Read), (b, ReadWrite)],
+            vec![(b, ReadWrite), (c, Write)],
+        );
+        let expected = previous
+            .iter()
+            .filter_map(|&(prev, x, y, z)| {
+                let raw = [a, b].iter().any(|k| [y, z].contains(k));
+                let write = [b, c].iter().any(|k| [x, y, z].contains(k));
+                (raw || write).then_some(prev)
+            })
+            .collect::<Vec<_>>();
+        let mut actual = graph.nodes[&id].dependencies.clone();
+        actual.sort_by_key(|p| p.0);
+        assert_eq!(actual, expected);
+        previous.push((id, a, b, c));
+    }
+}
+
+#[test]
+#[ignore = "显式测量宽资源目录建图和排序，不能替代实际窗口或 GPU 时序"]
+fn profile_wide_material_pages() {
+    use AccessMode::{Read, Write};
+    for count in [128, 512, 2048] {
+        for round in 0..10 {
+            let mut graph = RenderGraph::new();
+            let pages: Vec<_> = (0..count)
+                .map(|_| texture(&mut graph, "material"))
+                .collect();
+            let start = web_time::Instant::now();
+            pass(
+                &mut graph,
+                "upload",
+                vec![],
+                pages.iter().map(|&id| (id, Write)).collect(),
+            );
+            for _ in 0..6 {
+                pass(
+                    &mut graph,
+                    "read",
+                    pages.iter().map(|&id| (id, Read)).collect(),
+                    vec![],
+                );
+            }
+            let order = std::hint::black_box(&graph).topological_sort().unwrap();
+            let elapsed = start.elapsed().as_nanos();
+            assert_eq!(order, (1..=7).map(PassId).collect::<Vec<_>>());
+            println!("pages={count} round={round} ns={elapsed}");
+        }
+    }
+}

@@ -75,8 +75,10 @@
         * (1.0 - smoothstep(0.0, 0.75, motion_pixels))
         * (1.0 - smoothstep(0.0, 0.12, mismatch))
         * (1.0 - smoothstep(0.35, 0.65, difference));
+    // 相位改变可让同一静止轮廓在前后两次采样中一明一暗。若新旧足迹均已
+    // 通过检查且历史未被裁剪，不再因这一次亮度差二次削弱历史，仍受作者权重上限约束。
     let weight = confidence * taa.response.x * exp(-motion_pixels / taa.response.w)
-        * (1.0 - clamp(difference, 0.0, 1.0) * (1.0 - 0.75*stable_edge));
+        * (1.0 - clamp(difference, 0.0, 1.0) * (1.0 - stable_edge));
     let resolved = mix(sample_rgb, history, weight);
     if !finite3(resolved) { return fallback; }
     return vec4<f32>(resolved, current.a);
