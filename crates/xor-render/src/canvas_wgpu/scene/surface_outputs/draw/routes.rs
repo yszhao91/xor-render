@@ -38,8 +38,16 @@ impl SceneRenderer {
                 .as_ref()
                 .is_some_and(|b| b.split.is_some());
         let mut work = RenderWorkStats::default();
-        // 仅在发生透射时遍历两次目录，实际每个批次仍只提交一次，保留各域内部稳定次序。
-        for transparent in 0..=usize::from(separate) {
+        // 预写只覆盖可证明与主表面同源的内建风动物体。主绘制保留原相等深度的获胜顺序。
+        let depth = style == CanvasDisplayStyle::Shaded
+            && self.pipelines.split.as_ref().is_some_and(|p| p.covered)
+            && !self.mesh.wind_recipes.is_empty()
+            && self
+                .target_bindings
+                .as_ref()
+                .is_some_and(|b| b.split.is_some());
+        for phase in (if depth { 0 } else { 1 })..=if separate { 2 } else { 1 } {
+            let prepass = phase == 0;
             let runs = cached
                 .into_iter()
                 .flatten()
@@ -76,7 +84,15 @@ impl SceneRenderer {
             let mut bindings = crate::canvas_wgpu::scene::draw_routes::RasterBindings::surface();
             for (base, bins, page, cached_run) in clipped {
                 let batch = &self.mesh.batches[base];
-                if separate && usize::from(batch.material_key.glass()) != transparent {
+                if prepass
+                    && (batch.wind_recipe.is_none()
+                        || batch.material_key.program_digest().is_some()
+                        || batch.material_key.glass()
+                        || batch.material_key.control_key().is_some())
+                {
+                    continue;
+                }
+                if separate && batch.material_key.glass() != (phase == 2) {
                     continue;
                 }
                 let geometry = routes.geometry(&self.mesh, bins.start as usize);
@@ -137,17 +153,21 @@ impl SceneRenderer {
                     batch.double_sided,
                     self.skin_mirrored(base, batch.mirrored),
                 );
-                program.retain_author(&batch.material_key, raster, uploads);
-                bindings.pipeline(
-                    pass,
+                let selected = if prepass {
+                    let Some(coverage) = &program.coverage else {
+                        continue;
+                    };
+                    coverage.select(routes.indirect(), raster)
+                } else {
+                    program.retain_author(&batch.material_key, raster, uploads);
                     program.get_for_material(
                         routes.indirect(),
                         batch.double_sided,
                         self.skin_mirrored(base, batch.mirrored),
                         &batch.material_key,
-                    ),
-                    &mut work,
-                );
+                    )
+                };
+                bindings.pipeline(pass, selected, &mut work);
                 pass.set_bind_group(
                     1,
                     if program.retains_program(&batch.material_key, raster)

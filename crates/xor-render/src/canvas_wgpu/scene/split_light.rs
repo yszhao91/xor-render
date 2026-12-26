@@ -15,6 +15,7 @@ pub(super) use visible::receiver as visible_receiver;
 #[cfg_attr(test, derive(Clone))]
 pub(super) struct Program {
     pub(super) deferred: bool,
+    pub(super) covered: bool,
     pub(super) lighting: wgpu::BindGroupLayout,
     layout: wgpu::BindGroupLayout,
     pub(super) resolve: wgpu::RenderPipeline,
@@ -35,8 +36,10 @@ impl Program {
         source: &str,
     ) -> Option<Self> {
         let l = device.limits();
-        let deferred = match std::env::var("XOR_RENDER_SPLIT_LIGHT").as_deref() {
-            Ok("1") => false,
+        let mode = std::env::var("XOR_RENDER_SPLIT_LIGHT");
+        let covered = mode.as_deref() == Ok("covered");
+        let deferred = match mode.as_deref() {
+            Ok("1" | "covered") => false,
             Ok("visible")
                 if l.max_color_attachments >= 8
                     && l.max_color_attachment_bytes_per_sample >= 88 =>
@@ -117,6 +120,7 @@ impl Program {
         );
         Some(Self {
             deferred,
+            covered,
             lighting,
             layout,
             resolve,

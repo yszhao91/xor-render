@@ -1,5 +1,6 @@
 //! 十张时序纹理及可选的法线粗糙度加256B动态lateUniform；不借含对象表的Scene BG做全屏Resolve。
 use crate::canvas_wgpu::CanvasRenderError;
+mod footprint;
 use std::num::NonZeroU64;
 
 pub(super) struct TemporalAaProgram {
@@ -105,9 +106,13 @@ pub(super) fn create(
         bind_group_layouts: &[Some(&layout)],
         immediate_size: 0,
     });
+    let mut code = source(ssil);
+    if pipelines.split.as_ref().is_some_and(|p| p.covered) {
+        code = footprint::specialize(&code);
+    }
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("Xor HDR temporal AA shader"),
-        source: wgpu::ShaderSource::Wgsl(source(ssil).into()),
+        source: wgpu::ShaderSource::Wgsl(code.into()),
     });
     let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("Xor HDR temporal AA resolve"),

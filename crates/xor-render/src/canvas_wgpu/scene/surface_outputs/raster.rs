@@ -1,10 +1,11 @@
 //! Opaque/Mask的内建完整四槽与作者真实槽，共用同一Shader/布局和PSO创建核。
 use super::super::ScenePipelines;
-use super::programs::SurfaceProducerProgram;
+use super::programs::{CoveragePipelines, SurfaceProducerProgram};
 use crate::canvas::CanvasAuxiliaryOutputs;
 use std::sync::Arc;
 mod authored;
 mod build;
+mod coverage;
 mod slots;
 pub(super) use authored::{create_author, create_author_with_wind};
 use build::RasterBuild;
@@ -18,21 +19,34 @@ pub(super) struct RasterRequest<'a> {
     pub author: Option<&'a super::author::SurfaceAuthorDescriptor>,
     pub controlled: bool,
 }
+pub(super) fn coverage_enabled(
+    p: &ScenePipelines,
+    outputs: CanvasAuxiliaryOutputs,
+    taa: bool,
+) -> bool {
+    super::super::split_light::active(p, outputs, taa)
+        && p.split.as_ref().is_some_and(|s| s.covered)
+}
 pub(super) fn create_bare(
     device: &wgpu::Device,
     pipelines: &ScenePipelines,
     request: RasterRequest<'_>,
 ) -> Result<SurfaceProducerProgram, crate::canvas_wgpu::CanvasRenderError> {
+    let depth = request.wind && coverage_enabled(pipelines, request.outputs, request.temporal_aa);
     let build = RasterBuild::new(device, pipelines, request)?;
-    let direct = build
-        .variants(device, false, 0b1111)
-        .map(|p| p.expect("内建完整四槽"));
-    let visible = pipelines.visible.as_ref().map(|_| {
+    let create = |visible, depth| {
         build
-            .variants(device, true, 0b1111)
-            .map(|p| p.expect("内建完整Visible四槽"))
+            .variants(device, visible, 0b1111, depth)
+            .map(|p| p.expect("内建完整四槽"))
+    };
+    let direct = create(false, false);
+    let visible = pipelines.visible.as_ref().map(|_| create(true, false));
+    let coverage = depth.then(|| CoveragePipelines {
+        direct: create(false, true),
+        visible: pipelines.visible.as_ref().map(|_| create(true, true)),
     });
     Ok(SurfaceProducerProgram {
+        coverage,
         native_lines: None,
         author_demand: None,
         passthrough: Default::default(),
@@ -60,11 +74,11 @@ pub(super) fn create_authored_slots(
         return Ok(std::array::from_fn(|_| None));
     }
     let build = RasterBuild::new(device, pipelines, request)?;
-    let mut direct = build.variants(device, false, mask);
+    let mut direct = build.variants(device, false, mask, false);
     let mut visible = pipelines
         .visible
         .as_ref()
-        .map(|_| build.variants(device, true, mask));
+        .map(|_| build.variants(device, true, mask, false));
     Ok(std::array::from_fn(|index| {
         direct[index].take().map(|pipeline| {
             (

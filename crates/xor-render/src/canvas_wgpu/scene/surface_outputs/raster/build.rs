@@ -99,6 +99,14 @@ impl<'a> RasterBuild<'a> {
             } else {
                 source
             };
+            let source = if wind
+                && author.is_none()
+                && super::coverage_enabled(pipelines, outputs, temporal_aa)
+            {
+                super::coverage::append(source)
+            } else {
+                source
+            };
             split_light::move_lights(pipeline::finalize_surface_source(device, &source))
         });
         #[cfg(test)]

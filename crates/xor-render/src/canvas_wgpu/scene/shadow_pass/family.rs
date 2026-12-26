@@ -42,12 +42,35 @@ impl SceneRenderer {
             } else {
                 projection
             };
+            // 只有已提交的同一层且仅风姿态变化时才能跳过未覆盖区域。否则仍执行完整清除。
+            if index < 32
+                && reuse.wind_only & (1 << index) != 0
+                && self.pipelines.split.as_ref().is_some_and(|p| p.covered)
+            {
+                if let Some(clips) =
+                    matrix.and_then(|m| region::wind_regions(&self.mesh, m, family.resolution))
+                {
+                    for rect in clips.into_iter().flatten() {
+                        total += self.draw_shadow_slice(
+                            encoder,
+                            uploads,
+                            family,
+                            &layer,
+                            matrix,
+                            Some(rect),
+                        );
+                    }
+                    continue;
+                }
+                total += self.draw_shadow_slice(encoder, uploads, family, &layer, matrix, None);
+                continue;
+            }
             let clip = matrix.and_then(|m| {
                 (index < 32 && reuse.wind_only & (1 << index) != 0)
                     .then(|| region::wind_rect(&self.mesh, m, family.resolution))
                     .flatten()
             });
-            total += self.draw_shadow_slice(encoder, uploads, family, layer, matrix, clip);
+            total += self.draw_shadow_slice(encoder, uploads, family, &layer, matrix, clip);
         }
         total
     }

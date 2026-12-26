@@ -7,6 +7,7 @@ impl RasterBuild<'_> {
         device: &wgpu::Device,
         visible: bool,
         mask: u8,
+        coverage: bool,
     ) -> [Option<wgpu::RenderPipeline>; 4] {
         assert_eq!(mask & !0b1111, 0, "AOV光栅掩码只允许原四槽");
         let pipelines = self.pipelines;
@@ -111,6 +112,17 @@ impl RasterBuild<'_> {
         if !outputs.normal_roughness && !outputs.object_id && !outputs.motion_vectors {
             targets.clear();
         }
+        // 与表面处在同一 render pass。深度预写绝不能污染法线、运动、对象或辐亮度。
+        if coverage {
+            for target in targets.iter_mut().flatten() {
+                target.write_mask = wgpu::ColorWrites::empty();
+            }
+        }
+        let fragment = if coverage {
+            "fs_wind_depth"
+        } else {
+            "fs_surface"
+        };
         std::array::from_fn(|index| {
             (mask & (1 << index) != 0).then(|| {
                 #[cfg(test)]
@@ -119,7 +131,7 @@ impl RasterBuild<'_> {
                         "shader":crate::canvas_wgpu::scene::program_preparation::test_observation::shader(shader),
                         "raster":index,"requested_mask":mask,"visible":visible,"dynamic":dynamic,"taa":temporal_aa,
                         "vertex_entry":if visible {"vs_surface_visible"}else{"vs_surface"},
-                        "fragment_entry":"fs_surface","samples":pipelines.surface_sample_count(),
+                        "fragment_entry":fragment,"samples":pipelines.surface_sample_count(),
                         "targets":format!("{targets:?}")}));
                 let pipeline=device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: Some("Xor shared screen surface raster variant"),
@@ -136,7 +148,7 @@ impl RasterBuild<'_> {
                     },
                     fragment: Some(wgpu::FragmentState {
                         module: shader,
-                        entry_point: Some("fs_surface"),
+                        entry_point: Some(fragment),
                         compilation_options: Default::default(),
                         targets: &targets,
                     }),

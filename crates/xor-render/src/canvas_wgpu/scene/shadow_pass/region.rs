@@ -1,5 +1,6 @@
 //! 光源空间的保守重绘域。只接受正交方向光，缺失支持盒、非仿射或满屏一律整层更新。
 use super::super::mesh::SceneMesh;
+mod sparse;
 type Matrix = [[f32; 4]; 4];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Rect {
@@ -68,19 +69,23 @@ fn include(
     Some(())
 }
 
-fn pixels([left, bottom, right, top]: [f64; 4], size: u32) -> Option<Rect> {
+fn pixels(bounds: [f64; 4], size: u32) -> Option<Rect> {
+    footprint(bounds, size).filter(|r| r.width < size || r.height < size)
+}
+fn footprint([left, bottom, right, top]: [f64; 4], size: u32) -> Option<Rect> {
     if left > right || bottom > top || size == 0 {
         return None;
     }
     let pixel = |v: f64| (v + 1.) * 0.5 * f64::from(size);
     // 外扩一个纹素，包含像素中心舍入及图元边界。PCF 读取的是更新后的同一张完整深度图。
     let low = |v| ((pixel(v).floor() as u32).saturating_sub(1)).min(size);
-    let high = |v| ((pixel(v).ceil() as u32).saturating_add(1)).min(size);
+    // 先在有符号坐标中扩边，再裁剪。先转 u32 会让远离左边或上边的树冠粘在第一个纹素上。
+    let high = |v| ((pixel(v).ceil() + 1.) as u32).min(size);
     let x = low(left);
     let y = low(-top);
     let width = high(right).saturating_sub(x);
     let height = high(-bottom).saturating_sub(y);
-    (width > 0 && height > 0 && (width < size || height < size)).then_some(Rect {
+    (width > 0 && height > 0).then_some(Rect {
         x,
         y,
         width,
@@ -95,6 +100,34 @@ pub(super) fn wind_rect(mesh: &SceneMesh, light: Matrix, size: u32) -> Option<Re
         f64::NEG_INFINITY,
         f64::NEG_INFINITY,
     ];
+    project_wind(mesh, light, |b| {
+        for axis in 0..2 {
+            bounds[axis] = bounds[axis].min(b[axis]);
+            bounds[axis + 2] = bounds[axis + 2].max(b[axis + 2]);
+        }
+    })?;
+    pixels(bounds, size)
+}
+
+/// 返回 None 要求整层重绘。空数组表示已经证明整层没有被风动包围盒覆盖。
+pub(super) fn wind_regions(
+    mesh: &SceneMesh,
+    light: Matrix,
+    size: u32,
+) -> Option<[Option<Rect>; 2]> {
+    if size == 0 {
+        return None;
+    }
+    let mut regions = sparse::Regions::default();
+    project_wind(mesh, light, |bounds| {
+        if let Some(rect) = footprint(bounds, size) {
+            regions.insert(rect, size);
+        }
+    })?;
+    regions.plan(size)
+}
+
+fn project_wind(mesh: &SceneMesh, light: Matrix, mut visit: impl FnMut([f64; 4])) -> Option<()> {
     for batch in &mesh.batches {
         if batch.wind_recipe.is_none() || !batch.casts_shadow {
             continue;
@@ -104,16 +137,23 @@ pub(super) fn wind_rect(mesh: &SceneMesh, light: Matrix, size: u32) -> Option<Re
             if source.levels[3] < 1f32.to_bits() {
                 return None;
             }
+            let mut projected = [
+                f64::INFINITY,
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+                f64::NEG_INFINITY,
+            ];
             include(
-                &mut bounds,
+                &mut projected,
                 light,
                 mesh.instances.get(slot as usize)?.model,
                 source.local_min,
                 source.local_max,
             )?;
+            visit(projected);
         }
     }
-    pixels(bounds, size)
+    Some(())
 }
 
 /// 在原 pass 内用无偏移的深度写入恢复局部远平面，避免新增深度副本与跨帧拷贝。
@@ -156,6 +196,23 @@ pub(in crate::canvas_wgpu::scene) fn reset_pipeline(device: &wgpu::Device) -> wg
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn off_map_rejection_and_one_texel_guard_are_symmetric() {
+        // 16 纹素一级的 NDC 间隔为 1/8。离图两格的投影不产生伪脏条，离图半格仍更新边缘。
+        for (axis, sign, edge) in [(0, -1., 0), (0, 1., 15), (1, 1., 0), (1, -1., 15)] {
+            let point = |distance: f64| {
+                let mut bounds = [0.; 4];
+                bounds[axis] = sign * (1. + distance / 8.);
+                bounds[axis + 2] = bounds[axis];
+                footprint(bounds, 16)
+            };
+            assert_eq!(point(2.), None);
+            assert_eq!(point(1.), None);
+            let r = point(0.5).unwrap();
+            assert_eq!([r.x, r.y][axis], edge);
+            assert_eq!([r.width, r.height][axis], 1);
+        }
+    }
     #[test]
     fn translated_mirrored_tree_covers_both_ends_and_obeys_screen_y() {
         let identity: Matrix =

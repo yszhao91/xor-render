@@ -131,8 +131,8 @@ impl SceneRenderer {
             #[cfg(debug_assertions)]
             if self.diagnostics.frame_index == 32 && self.pipelines.split.is_some() {
                 eprintln!(
-                    "[OpaqueLight] active={} deferred={} profile={profile:?} prefilled={prefilled} style={style:?} glass={} local={} probes={}",
-                    split.is_some(), self.pipelines.split.as_ref().is_some_and(|p|p.deferred), self.glass.active, self.local_shadow_lighting_snapshot().is_some(),
+                    "[OpaqueLight] active={} deferred={} covered={} profile={profile:?} prefilled={prefilled} style={style:?} glass={} local={} probes={}",
+                    split.is_some(), self.pipelines.split.as_ref().is_some_and(|p|p.deferred), self.pipelines.split.as_ref().is_some_and(|p|p.covered), self.glass.active, self.local_shadow_lighting_snapshot().is_some(),
                     self.environment.reflection_probes_enabled()
                 );
             }

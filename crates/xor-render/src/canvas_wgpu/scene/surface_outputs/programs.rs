@@ -9,12 +9,30 @@ pub(super) struct SurfaceProducerProgram {
     pub(super) passthrough: std::collections::BTreeSet<[u8; 32]>,
     pub(super) specialized: std::collections::BTreeMap<super::author::VariantKey, SurfaceVariant>,
     pub(super) outputs: CanvasAuxiliaryOutputs,
+    // 与常规光栅共用一个模块，按相同的直接/可见列表、双面与镜像槽选择。
+    pub(super) coverage: Option<CoveragePipelines>,
     pub(super) direct: [wgpu::RenderPipeline; 4],
     pub(super) visible: Option<[wgpu::RenderPipeline; 4]>,
     pub(super) identity_layout: Arc<wgpu::BindGroupLayout>,
     pub(super) empty_identity: Option<wgpu::BindGroup>,
     pub(super) motion_layout: Option<wgpu::BindGroupLayout>,
 }
+#[derive(Clone)]
+pub(super) struct CoveragePipelines {
+    pub direct: [wgpu::RenderPipeline; 4],
+    pub visible: Option<[wgpu::RenderPipeline; 4]>,
+}
+impl CoveragePipelines {
+    pub(super) fn select(&self, indirect: bool, raster: u8) -> &wgpu::RenderPipeline {
+        let variants = if indirect {
+            self.visible.as_ref().expect("深度与表面须共享可见列表资格")
+        } else {
+            &self.direct
+        };
+        &variants[usize::from(raster)]
+    }
+}
+
 #[derive(Clone)]
 pub(super) struct SurfaceVariant {
     pub(super) complete: bool,
@@ -24,7 +42,7 @@ pub(super) struct SurfaceVariant {
 }
 impl SurfaceProducerProgram {
     pub(super) fn pipeline_count(&self) -> u32 {
-        4 + u32::from(self.visible.is_some()) * 4
+        (4 + u32::from(self.visible.is_some()) * 4) * (1 + u32::from(self.coverage.is_some()))
             + self
                 .specialized
                 .values()

@@ -89,7 +89,7 @@ impl SceneRenderer {
         encoder: &mut wgpu::CommandEncoder,
         uploads: &mut FrameUploads<'_>,
         family: ShadowFamilyRef<'_>,
-        layer: ShadowLayerRef<'_>,
+        layer: &ShadowLayerRef<'_>,
         projection: Option<[[f32; 4]; 4]>,
         clip: Option<region::Rect>,
     ) -> RenderWorkStats {
