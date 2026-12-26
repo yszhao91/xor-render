@@ -27,7 +27,9 @@ fn surface_geometric_specular_derivatives_are_valid_before_material_and_mask() {
             .collect();
         let at = |name| calls.iter().position(|call| *call == name).unwrap();
         assert!(at("geometric_specular_variance") < at("load_material"));
-        assert!(at("filtered_specular_roughness") < at("apply_alpha_mask"));
+        assert!(at("load_material") < at("apply_alpha_mask"));
+        assert!(at("apply_alpha_mask") < at("weather_deposition"));
+        assert!(at("weather_deposition") < at("filtered_specular_roughness"));
         assert!(output(&module, "fs_surface", 0).is_some());
     }
 }

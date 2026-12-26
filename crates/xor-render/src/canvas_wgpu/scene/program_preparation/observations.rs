@@ -1,6 +1,6 @@
 //! 实际已发布族成本只读汇总；不以需求标志冒充已创建程序。
 use super::super::SceneRenderer;
-use super::{SceneProgramDemand, budget::Families};
+use super::{budget::Families, SceneProgramDemand};
 impl SceneRenderer {
     pub(super) fn legacy_programs(&self) -> bool {
         self.pipelines.environment_flavor
@@ -83,7 +83,11 @@ impl SceneRenderer {
                 + self.pipelines.coating_pipeline_count()
                 + self.pipelines.specular_pipeline_count()
                 + self.pipelines.glass_pipeline_count()
-                + if self.glass.program.is_some() { 2 } else { 0 },
+                + self
+                    .glass
+                    .program
+                    .as_ref()
+                    .map_or(0, |p| 2 + u32::from(p.reuse.is_some())),
         )
         .with_temporal_pipelines(
             self.temporal_aa.prepared_pipeline_count()

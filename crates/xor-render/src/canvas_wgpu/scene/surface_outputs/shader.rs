@@ -162,7 +162,9 @@ pub(in crate::canvas_wgpu::scene) fn source_for_quality_layout(
     let mut writes = String::new();
     if outputs.normal_roughness {
         fields.push_str("@location(0) normal_roughness: vec4<f32>,\n");
-        writes.push_str("result.normal_roughness = vec4<f32>(normal, roughness);\n");
+        // 私有源附件中，正粗糙度的符号位标记被主图推迟的透射样本，零仍为空白。
+        // 与 fs_scene 使用同一材质行，即使同一批次混合多种透射系数也按片元处理。
+        writes.push_str("result.normal_roughness = vec4<f32>(normal, select(roughness, -roughness, material.transmission.w>0.5));\n");
     }
     if outputs.object_id {
         fields.push_str("@location(1) object_id: vec2<u32>,\n");

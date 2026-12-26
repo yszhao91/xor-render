@@ -34,7 +34,9 @@ pub(super) fn fragment_contract(module: &wgpu::naga::Module, entry: &str) {
     assert!(at("geometric_specular_variance") < at("load_material"));
     assert!(at("surface_normal_and_frame") < at("surface_texture_normal_variance"));
     assert!(at("surface_texture_normal_variance") < at("filtered_specular_roughness"));
-    assert!(at("filtered_specular_roughness") < at("apply_alpha_mask"));
+    assert!(at("surface_texture_normal_variance") < at("apply_alpha_mask"));
+    assert!(at("apply_alpha_mask") < at("weather_deposition"));
+    assert!(at("weather_deposition") < at("filtered_specular_roughness"));
     // 只一次effective roughness过滤；主Direct/IBL/Surface不能再各自二次扩核。
     assert_eq!(
         calls

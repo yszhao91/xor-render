@@ -146,6 +146,17 @@ pub(super) fn extend(
             inputs.push((filtered, A::Read));
             if let Some((_, main)) = shared {
                 inputs.push((ids[&main], A::Read));
+                // 主图逐样本回退透射深度，须延长原始法线附件的读寿命到 HDR。
+                if mapped.iter().any(|(_, kind)| *kind == P::GlassForward) {
+                    let marker = auxiliary
+                        .accesses()
+                        .iter()
+                        .find(|a| a.role == fg::AuxiliaryGraphRole::SourceNormalRoughness)
+                        .ok_or_else(fail)?;
+                    let name = fg::auxiliary::access::resource_name(marker);
+                    let normal = old.resources().find(|r| r.name == name).ok_or_else(fail)?;
+                    inputs.push((ids[&normal.id], A::Read));
+                }
             }
             inserted = true;
         }

@@ -1,6 +1,7 @@
 //! 单层屏幕玻璃：冷目录与不可变opaque背景沿同一Scene权威计划。
 pub(super) mod budget;
 mod commit;
+mod depth_reuse;
 mod draw;
 mod encoding;
 mod execution;

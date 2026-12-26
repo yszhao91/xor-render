@@ -14,6 +14,7 @@ use crate::{
 use std::sync::Arc;
 use xor_gpu::GpuContext;
 mod capture;
+mod depth_reuse;
 mod families;
 pub(super) mod fixture;
 mod fog;

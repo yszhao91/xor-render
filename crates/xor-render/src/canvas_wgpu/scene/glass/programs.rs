@@ -1,8 +1,9 @@
-//! 背景深度解析与逐mip面积过滤只有两项惰性PSO；提交后不临场编译。
+//! 背景深度解析、逐mip面积过滤和共享深度透射覆盖按需准备；提交后不临场编译。
 use super::super::SceneRenderer;
 use crate::canvas_wgpu::CanvasRenderError;
 use std::sync::Arc;
 pub(in crate::canvas_wgpu::scene) struct GlassBackgroundProgram {
+    pub(in crate::canvas_wgpu::scene) reuse: Option<super::depth_reuse::DepthReuse>,
     pub(super) depth_layout: wgpu::BindGroupLayout,
     pub(super) pyramid_layout: wgpu::BindGroupLayout,
     pub(super) depth: wgpu::RenderPipeline,
@@ -11,10 +12,11 @@ pub(in crate::canvas_wgpu::scene) struct GlassBackgroundProgram {
 }
 pub(in crate::canvas_wgpu::scene) struct GlassBackgroundStage {
     samples: u32,
+    reuse: bool,
 }
 impl GlassBackgroundStage {
     pub(in crate::canvas_wgpu::scene) fn pipeline_count(&self) -> u32 {
-        2
+        2 + u32::from(self.reuse)
     }
     pub(in crate::canvas_wgpu::scene) fn prepare(
         self,
@@ -128,6 +130,9 @@ impl GlassBackgroundStage {
             ..Default::default()
         });
         Arc::new(GlassBackgroundProgram {
+            reuse: self
+                .reuse
+                .then(|| super::depth_reuse::DepthReuse::create(device, self.samples)),
             depth_layout,
             pyramid_layout,
             depth,
@@ -154,6 +159,7 @@ impl SceneRenderer {
         }
         Ok(Some(GlassBackgroundStage {
             samples: self.pipelines.surface_sample_count(),
+            reuse: self.config.screen_ao == crate::production::ScreenAoMode::Ssao,
         }))
     }
 }

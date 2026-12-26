@@ -21,12 +21,11 @@ impl SceneRenderer {
     ) -> RenderWorkStats {
         let materials = self.materials.as_ref().expect("材质库须先通过整体准入");
         let mut work = RenderWorkStats::default();
-        // 只复用本帧已解析的原生逐样本深度。玻璃可能推迟着色，作者线与CAD顺序
+        // 只复用本帧已解析的原生逐样本深度。透射按样本回退，作者线与CAD顺序
         // 不承担主图深度合同；这些情形即使共用物理附件，也先清零并完整绘制。
         let prefilled = targets.screen_ao_enabled()
             && self.graph.screen_ao_layout().enabled()
             && self.graph.auxiliary_outputs_layout().shared_main_depth
-            && !self.glass.active
             && !self.mesh.has_authored_lines
             && !self.mesh.indices.is_empty()
             && views.views().iter().all(|v| {
@@ -68,6 +67,9 @@ impl SceneRenderer {
             occlusion_query_set: None,
             multiview_mask: None,
         });
+        if prefilled && self.glass.active {
+            work += self.reopen_transmission(&mut pass, uploads);
+        }
         for view in views.views() {
             let slot = view.output_slot as usize;
             let profile = view.profile;
@@ -83,7 +85,7 @@ impl SceneRenderer {
                 view.visibility_distance,
             );
             set_viewport(&mut pass, view.rect);
-            // 透射水面需要保留水后的完整不透明颜色，不能拿含水面的表面深度做早拒。
+            // 主深度已回退透射样本，水后天空与不透明颜色仍可正常绘制。
             // 在透射快照之前、降水和 Blend 之前，用真正的不透明主深度画天空。
             let late_sky = !prefilled
                 && super::ScenePipelines::sky_under(self.config)

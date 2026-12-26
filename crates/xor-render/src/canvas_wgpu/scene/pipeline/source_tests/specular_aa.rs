@@ -30,7 +30,9 @@ fn geometric_specular_derivatives_precede_material_discard_and_keep_scene_abi() 
             .collect();
         let at = |name| calls.iter().position(|call| *call == name).unwrap();
         assert!(at("geometric_specular_variance") < at("load_material"));
-        assert!(at("filtered_specular_roughness") < at("apply_alpha_mask"));
+        assert!(at("load_material") < at("apply_alpha_mask"));
+        assert!(at("apply_alpha_mask") < at("weather_deposition"));
+        assert!(at("weather_deposition") < at("filtered_specular_roughness"));
         let (_, helper) = module
             .functions
             .iter()

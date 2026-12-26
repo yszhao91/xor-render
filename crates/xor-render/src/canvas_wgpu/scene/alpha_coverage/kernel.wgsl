@@ -50,6 +50,9 @@ fn material_coverage_color(material: MaterialParams, sampled: vec4<f32>) -> vec3
 fn apply_material_coverage(material: MaterialParams, probability: f32, local: vec3<f32>,
                            local_dx: vec3<f32>, local_dy: vec3<f32>, seed: vec2<u32>) {
     if material.coverage.x == 1u {
+        // 阈值属于 [0,1)。完全覆盖和完全透明的纹素无需计算两级空间散列。
+        if probability >= 1.0 { return; }
+        if probability <= 0.0 { discard; return; }
         if probability <= coverage_hash_threshold(local, local_dx, local_dy, seed) { discard; }
     } else if hard_mask_discards(probability, material.flags.w) { discard; }
 }

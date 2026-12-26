@@ -1,10 +1,11 @@
 //! 解析BG持有实际输入附件的配对票据；只比较有界真实附件allocation。
-use super::super::{SceneRenderer, targets::AuxiliaryTargets};
+use super::super::{targets::AuxiliaryTargets, SceneRenderer};
 use crate::canvas::CanvasAuxiliaryOutputs;
 use crate::canvas_wgpu::{resource_budget::ResourceLease, uploads::FrameUploads};
 
 pub(super) struct ResolveBindings {
     pub(super) gpu: wgpu::BindGroup,
+    transmission: Option<wgpu::BindGroup>,
     leases: Vec<ResourceLease>,
     outputs: CanvasAuxiliaryOutputs,
     temporal_aa: bool,
@@ -27,6 +28,40 @@ impl ResolveBindings {
     }
 }
 impl SceneRenderer {
+    /// 主图视口设置之前在同一 HDR 通道内回退透射深度。解析结果保留最前层。
+    pub(in crate::canvas_wgpu::scene) fn reopen_transmission(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        uploads: &mut FrameUploads<'_>,
+    ) -> crate::production::RenderWorkStats {
+        let program = self
+            .glass
+            .program
+            .as_ref()
+            .and_then(|p| p.reuse.as_ref())
+            .expect("透射深度程序已准入");
+        let binding = self
+            .surface_outputs
+            .resolve_bindings
+            .as_ref()
+            .expect("共享表面已绑定");
+        binding.retain(uploads);
+        pass.set_pipeline(&program.pipeline);
+        pass.set_bind_group(
+            0,
+            binding.transmission.as_ref().expect("透射标记源已绑定"),
+            &[],
+        );
+        pass.draw(0..3, 0..1);
+        let mut work = crate::production::RenderWorkStats {
+            pipeline_bind_calls: 1,
+            resource_bind_calls: 1,
+            ..Default::default()
+        };
+        work.fullscreen();
+        work
+    }
+
     /// 在程序与附件提交后一次装配；encode阶段只读已准备BG，不晚建GPU资源。
     pub(in crate::canvas_wgpu) fn prepare_surface_bindings(&mut self, device: &wgpu::Device) {
         let Some(targets) = self.targets.as_ref().and_then(|t| t.auxiliary.as_ref()) else {
@@ -36,11 +71,20 @@ impl SceneRenderer {
         let views = targets.views();
         let outputs = outputs(targets);
         let temporal_aa = views.predicted_previous_depth_source.is_some();
+        // 只绑定源法线，避免同时采样正在写入的主深度。共享原解析附件租约。
+        let mask = self
+            .glass
+            .program
+            .as_ref()
+            .and_then(|p| p.reuse.as_ref())
+            .zip(views.normal_source);
         if self
             .surface_outputs
             .resolve_bindings
             .as_ref()
-            .is_some_and(|b| b.matches(targets, outputs))
+            .is_some_and(|b| {
+                b.matches(targets, outputs) && b.transmission.is_some() == mask.is_some()
+            })
         {
             return;
         }
@@ -83,6 +127,16 @@ impl SceneRenderer {
         });
         self.surface_outputs.resolve_bindings = Some(ResolveBindings {
             gpu,
+            transmission: mask.map(|(p, normal)| {
+                device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("Xor original transmission coverage"),
+                    layout: &p.layout,
+                    entries: &[wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(normal),
+                    }],
+                })
+            }),
             leases: targets.resource_leases().to_vec(),
             outputs,
             temporal_aa,

@@ -48,11 +48,9 @@ pub(super) fn create(
             source_with_predicted(outputs, samples, temporal_aa).into(),
         ),
     });
-    let mut targets = vec![
-        outputs
-            .depth
-            .then(|| super::raster::target(wgpu::TextureFormat::R32Float)),
-    ];
+    let mut targets = vec![outputs
+        .depth
+        .then(|| super::raster::target(wgpu::TextureFormat::R32Float))];
     if outputs.normal_roughness || outputs.object_id || outputs.motion_vectors {
         targets.push(
             outputs
@@ -169,7 +167,7 @@ pub(super) fn source_with_predicted(
         source.push_str(&format!("let token = textureLoad(source_id, pixel, {sample}); let valid = (token.x | (token.y << 16u)) != 0u;\n"));
     } else if outputs.normal_roughness {
         source.push_str(&format!(
-            "let valid = textureLoad(source_normal, pixel, {sample}).w > 0.0;\n"
+            "let valid = textureLoad(source_normal, pixel, {sample}).w != 0.0;\n"
         ));
     } else if outputs.motion_vectors {
         source.push_str(&format!(
@@ -185,7 +183,7 @@ pub(super) fn source_with_predicted(
         source.push_str("result.depth = nearest;\n");
     }
     if outputs.normal_roughness {
-        source.push_str(&format!("result.normal_roughness = vec4<f32>(0.0); if found {{ result.normal_roughness = textureLoad(source_normal, pixel, {}); }}\n", if samples > 1 { "selected" } else { "0i" }));
+        source.push_str(&format!("result.normal_roughness = vec4<f32>(0.0); if found {{ let marked = textureLoad(source_normal, pixel, {}); result.normal_roughness = vec4<f32>(marked.xyz, abs(marked.w)); }}\n", if samples > 1 { "selected" } else { "0i" }));
     }
     if outputs.object_id {
         source.push_str(&format!("result.object_id = 0u; if found {{ let token = textureLoad(source_id, pixel, {}); result.object_id = token.x | (token.y << 16u); }}\n", if samples > 1 { "selected" } else { "0i" }));

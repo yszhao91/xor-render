@@ -56,8 +56,13 @@ fn e80_actual_surface_layer_shader_families_preserve_abi_and_uniform_derivatives
                         < fs.find("let material = load_material").unwrap()
                 );
                 assert!(
-                    fs.find("surface_lobes=sample_surface_lobes").unwrap()
-                        < fs.find("apply_alpha_mask(material, coverage)").unwrap()
+                    fs.find("apply_alpha_mask(material, coverage)").unwrap()
+                        < fs.find("let deposition = weather_deposition").unwrap()
+                );
+                // 光学层取湿润后的法线及预先生成的梯度，不能在 discard 后求导。
+                assert!(
+                    fs.find("normal = weather_ripple").unwrap()
+                        < fs.find("surface_lobes=sample_surface_lobes(input,material,front,normal,uv_dx,uv_dy,world_dx,world_dy)").unwrap()
                 );
                 assert!(
                     !include_str!("../../shaders/surface_layer_sampling.wgsl").contains("dpdx(")
