@@ -68,7 +68,12 @@ impl SceneRenderer {
                 } else {
                     solar_illuminance
                 },
+                #[cfg(not(debug_assertions))]
                 atmosphere_padding: 0.,
+                #[cfg(debug_assertions)]
+                atmosphere_padding: super::pipeline::shader_study::marker(
+                    self.diagnostics.frame_index,
+                ),
                 light_view_projection: columns(light_view_projection),
                 camera_position: [
                     eye.x,

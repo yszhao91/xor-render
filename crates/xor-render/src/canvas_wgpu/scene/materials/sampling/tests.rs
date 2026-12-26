@@ -1,5 +1,46 @@
 //! 独立手算affine/Grad/ABI合同；图像和实际TBN交给本批真实GPU。
 use super::*;
+
+#[test]
+fn read_plan_tracks_real_slots_affine_sampler_and_residency() {
+    let plan = |t: &RenderMaterialTextures| {
+        let key = SamplingKey::resolve(t, None, None);
+        let bits = key.parameters().scales[2][3];
+        assert!(bits == 0 || f32::from_bits(bits).is_normal());
+        assert_eq!(key.with_normal_statistics_flags(1).signature()[11], bits);
+        bits >> 24
+    };
+    let mut t = RenderMaterialTextures::default();
+    assert_eq!(plan(&t), 0);
+    t.metallic_roughness = Some("orm".into());
+    assert_eq!(plan(&t), 1);
+    t.occlusion = Some("other".into());
+    assert_eq!(plan(&t), 3);
+    t.occlusion.clone_from(&t.metallic_roughness);
+    assert_eq!(plan(&t), 7);
+    t.samplers.occlusion =
+        Some(xor_asset::TextureSamplerDescriptor::from_codes([1, 0, 1, 5]).unwrap());
+    assert_eq!(plan(&t), 3);
+    t.samplers.occlusion = None;
+    t.coordinates.occlusion = Some(xor_asset::TextureUvTransform {
+        tex_coord: 1,
+        ..Default::default()
+    });
+    assert_eq!(plan(&t), 3);
+    t.coordinates.occlusion = None;
+    t.emissive = Some("glow".into());
+    assert_eq!(plan(&t), 15);
+    let mut scales = [[1.0; 2]; 5];
+    scales[2][0] = 1.5;
+    let key = SamplingKey::from_slots(scales).with_texture_reads(&t);
+    assert_eq!(key.signature()[11] >> 24, 11);
+    let mut mips = [[1, 1, 1, 0]; 5];
+    mips[3] = [2, 2, 2, 1];
+    let key = SamplingKey::from_slots([[1.0; 2]; 5])
+        .with_source_mips(mips)
+        .with_texture_reads(&t);
+    assert_eq!(key.signature()[11] >> 24, 11);
+}
 #[test]
 fn five_slot_uniform_has_exact_288_byte_layout_and_independent_affine_bits() {
     assert_eq!(std::mem::size_of::<MaterialSampling>(), 288);

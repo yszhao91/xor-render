@@ -77,6 +77,13 @@ impl ReceiverInputs {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
+        let gather = device.create_sampler(&wgpu::SamplerDescriptor {
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
         let layouts = [
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: None,
@@ -104,6 +111,12 @@ impl ReceiverInputs {
                         count: None,
                         ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
                     },
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 5,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        count: None,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    },
                     uniform_entry(7, 400),
                 ],
             }),
@@ -128,6 +141,10 @@ impl ReceiverInputs {
                     wgpu::BindGroupEntry {
                         binding: 1,
                         resource: wgpu::BindingResource::Sampler(&sampler),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 5,
+                        resource: wgpu::BindingResource::Sampler(&gather),
                     },
                     wgpu::BindGroupEntry {
                         binding: 7,

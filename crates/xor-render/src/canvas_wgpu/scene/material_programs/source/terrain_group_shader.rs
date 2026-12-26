@@ -132,7 +132,15 @@ fn layer(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
         )
         .unwrap();
     }
-    writeln!(code, "}}let v=ag_group_filter_{mask}(uv*inverse,gx*inverse*span,gy*inverse*span,origin,border,dim,maximum,enabled);").unwrap();
+    code.push_str("}\n");
+    projection(code, slots, mask);
+    code.push_str("}\n");
+    code.push_str("return r; }\n");
+}
+
+/// 已知单轴和一般三平面共用同一组纹理读取、法线反旋转和混合表达式。
+fn projection(code: &mut String, slots: &[u32], mask: u8) {
+    writeln!(code, "let v=ag_group_filter_{mask}(uv*inverse,gx*inverse*span,gy*inverse*span,origin,border,dim,maximum,enabled);").unwrap();
     for &slot in slots {
         if slot == 1 {
             // 合并槽只复用细节层的地址，法线仍需在白化投影前补回中尺度起伏。
@@ -143,8 +151,27 @@ fn layer(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
             writeln!(code, "r.s{slot}+=v.s{slot}*weight;").unwrap();
         }
     }
-    code.push_str("}\n");
-    code.push_str("return r; }\n");
+}
+
+/// 只有实际整组尺寸和 mip 数相同、且原权重恰好只保留 Y 轴时，才可去掉两层动态循环。
+/// 仍以原权重累加，不能将近零权重截断，也不能省略各向异性滤波或中尺度法线。
+pub(super) fn single_y(code: &mut String, slots: &[u32], mask: u8) {
+    let (uv, t, b, face) = PROJECTIONS[1];
+    code.push_str("if axes.x==0.0 && axes.z==0.0 && axes.y>0.0");
+    for slot in slots.iter().filter(|&&slot| slot != 2) {
+        write!(code, " && all(info{slot}==info2)").unwrap();
+    }
+    let coord = uv.replace('P', "p");
+    let gx = uv.replace('P', "dx");
+    let gy = uv.replace('P', "dy");
+    writeln!(code," {{let dim=vec2<f32>(info2.xy);let maximum=min(f32(info2.z-1u),log2(min(dim.x,dim.y))-1.0);let span=0.5-2.0*border;let inverse=1.0/meters[layer];let enabled={}u;let weight=axes.y;",mask&7).unwrap();
+    writeln!(
+        code,
+        "let uv={coord};let gx={gx};let gy={gy};let t={t};let b={b};let face={face};"
+    )
+    .unwrap();
+    projection(code, slots, mask);
+    code.push_str("return r;}\n");
 }
 
 fn compose(code: &mut String, slots: &[u32], ty: &str, mask: u8) {

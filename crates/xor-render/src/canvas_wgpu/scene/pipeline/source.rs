@@ -69,6 +69,13 @@ pub(in crate::canvas_wgpu::scene) fn shader_source_with_material_quality(
         include_str!("../shaders/scene_geometry.wgsl"),
         include_str!("../shaders/debug_view.wgsl"),
         include_str!("../shaders/shadow_receiver.wgsl"),
+        if cascades && full_environment {
+            include_str!("../shaders/shadow_block_gather.wgsl")
+        } else if cascades {
+            include_str!("../shaders/shadow_block_load.wgsl")
+        } else {
+            ""
+        },
         if cascades {
             concat!(
                 include_str!("../shaders/shadow_cascades_layout.wgsl"),

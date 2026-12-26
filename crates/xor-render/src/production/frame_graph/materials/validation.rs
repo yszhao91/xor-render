@@ -47,7 +47,7 @@ pub(in crate::production::frame_graph) fn validate(
         || layout.sampling.windows(2).any(|pair| pair[0] >= pair[1])
         || layout.sampling.iter().any(|row| {
             !super::source_mips::valid(&row[52..])
-                || row[11] != 0
+                || !valid_texture_reads(row)
                 || row[10] & !15 != 0
                 || row[10] & 6 == 6
                 || (row[10] != 0 && (!layout.normal_statistics_bank || row[10] & 1 == 0))
@@ -73,4 +73,33 @@ pub(in crate::production::frame_graph) fn validate(
         return Err(invalid());
     }
     Ok(())
+}
+
+/// 只开放 word11 的四个计划位。图像和采样器身份在实际绑定处另行核对。
+fn valid_texture_reads(row: &[u32; 72]) -> bool {
+    let reads = row[11] >> 24;
+    row[11] & !0x0f00_0000 == 0
+        && (reads & 4 == 0
+            || (reads & 3 == 3
+                && row[4..6] == row[6..8]
+                && row[28..36] == row[36..44]
+                && row[60..64] == row[64..68]))
+}
+
+#[test]
+fn packed_reads_reject_partial_slots_and_mismatched_footprints() {
+    let mut row = [0; 72];
+    for bits in 0..=255 {
+        row[11] = bits << 24;
+        assert_eq!(
+            valid_texture_reads(&row),
+            matches!(bits, 0..=3 | 7..=11 | 15)
+        );
+    }
+    row[11] = 7 << 24;
+    for field in [4, 7, 28, 39, 60, 67] {
+        row[field] = 1;
+        assert!(!valid_texture_reads(&row));
+        row[field] = 0;
+    }
 }

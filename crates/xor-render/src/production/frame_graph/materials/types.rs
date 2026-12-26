@@ -58,7 +58,8 @@ impl MaterialGraphTexture {
 }
 
 /// 两个实际准入域的共享目录及冷Mask来源；stable比较Arc不扫描资源或批次。
-/// 采样行是实际288B Uniform的72个u32 bits，word10为统计flags、word11为零、word52起是五槽源mip域；不是未来GPU owner。
+/// 实际 288B 采样行共 72 字。第 10 字为统计标志，第 11 字的位 24 至 27 依次标记
+/// 金属粗糙度、遮蔽、共用线性样本和自发光纹理，其余位为零。第 52 字起为五槽源 mip 域。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MaterialGraphLayout {
     /// SceneTable域真实named bank：(allocation id,实际容量,本帧新写)；None不伪造资源。

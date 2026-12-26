@@ -13,6 +13,6 @@ pub(super) fn apply(mut source: String) -> String {
         "    let sampled = textureSampleGrad(base_color_texture,",
         "    var sampled = textureSampleGrad(base_color_texture,",
     );
-    source.replace("    let sampled_pbr = textureSampleGrad(",
-        "    sampled = vec4<f32>(material_coverage_color(material, sampled), sampled.a);\n    let sampled_pbr = textureSampleGrad(")
+    source.replace("    let reads = material_reads();",
+        "    sampled = vec4<f32>(material_coverage_color(material, sampled), sampled.a);\n    let reads = material_reads();")
 }

@@ -18,7 +18,19 @@ fn shader(mask: u8) -> String {
     src.push_str(&terrain_group_shader::function(mask));
     src.push_str("@compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id:vec3u) {let pt=points[id.x]; let g=normalize(pt[1].xyz);");
     let args = "pt[0].xyz,g,pt[2].xyz,pt[3].xyz,pt[4].xyz,vec3f(1.0,1.3,2.38),0.03125";
-    writeln!(src, "let fused=ag_terrain_group_{mask}({args});").unwrap();
+    if mask & 8 == 0 {
+        writeln!(src, "let fused=ag_terrain_group_{mask}({args});").unwrap();
+    } else {
+        // 逐层高度组与逐槽投影使用同一组已知权重，独立验证单轴分支和异尺寸回退。
+        let inputs = args.replace("pt[4].xyz,", "");
+        writeln!(src,"var fused:AgTerrainGroup{mask};for(var j=0u;j<3u;j++){{let layer=ag_height_{mask}({inputs},j);").unwrap();
+        for slot in 0..3 {
+            if mask & (1 << slot) != 0 {
+                writeln!(src, "fused.s{slot}+=layer.s{slot}*pt[4][j];").unwrap();
+            }
+        }
+        src.push_str("}fused.s1=normalize(fused.s1);");
+    }
     for slot in 0..3 {
         writeln!(
             src,
@@ -27,7 +39,7 @@ fn shader(mask: u8) -> String {
         )
         .unwrap();
         let actual = if mask & (1 << slot) != 0 {
-            format!("fused.s{slot}")
+            format!("fused.s{slot}.xyz")
         } else {
             format!("orig{slot}")
         };
@@ -50,7 +62,12 @@ fn points() -> Vec<Point> {
             [1., 0., 0., 0.],
         ]);
     }
-    for g in [[0., 1., 0., 0.], [-0.45, -0.8, 0.4, 0.], [1., 0., 0., 0.]] {
+    for g in [
+        [0., 1., 0., 0.],
+        [0., -1., 0., 0.],
+        [-0.45, -0.8, 0.4, 0.],
+        [1., 0., 0., 0.],
+    ] {
         for w in [
             [0., 1., 0., 0.],
             [0., 0., 1., 0.],
@@ -147,7 +164,7 @@ fn grouped_stochastic_terrain_gpu_matches_independent_maps_and_oriented_normals(
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     });
-    for mask in [3, 7] {
+    for mask in [3, 7, 14, 15] {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("逐槽和融合地形采样"),
             source: wgpu::ShaderSource::Wgsl(shader(mask).into()),

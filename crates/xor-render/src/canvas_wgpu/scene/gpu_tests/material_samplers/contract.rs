@@ -1,5 +1,26 @@
 //! 对照作者单层真实上传，不从actual descriptor/plan复制答案。
 use super::{fixture as f, *};
+
+#[test]
+#[ignore = "实际GPU：共用线性 ORM 与独立同内容槽在 HDR 和显示端必须相等"]
+fn packed_orm_matches_explicit_independent_ao() {
+    let ctx = super::super::scene_msaa::fixture::context();
+    let (mut scene, mut assets) = f::data();
+    // 独立图像的红通道使用非白棋盘，避免常量 AO 恰好通过测试。
+    assets.textures[2].mips = assets.textures[3].mips.clone();
+    let m = &mut scene.objects[0].material;
+    m.inline_surface.metallic = 0.0;
+    m.inline_surface.occlusion_strength = 1.0;
+    m.inline_surface.emissive_strength = 0.0;
+    scene.lights.clear();
+    let draw = |s: &CanvasSceneSnapshot| f::draw(&mut f::renderer(&ctx, s, &assets), &ctx, s);
+    let reference = draw(&scene);
+    scene.objects[0].material.inline_textures.occlusion = Some("slot2".into());
+    let shared = draw(&scene);
+    f::equal("packed-orm", &shared, &reference);
+    scene.objects[0].material.inline_textures.occlusion = None;
+    assert_ne!(draw(&scene).hdr, shared.hdr, "禁用遮蔽的负控必须改变 HDR");
+}
 #[test]
 #[ignore = "实际GPU：五槽sampler寻址/六过滤、source0独立严格参考与min/mag区分"]
 fn production_slot_samplers_preserve_source_zero_and_distinct_min_mag() {

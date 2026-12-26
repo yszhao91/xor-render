@@ -34,12 +34,14 @@ mod normal_moment_limits;
 pub(super) mod passes;
 pub(super) mod precipitation;
 pub(super) mod sampled_pbr;
+#[cfg(debug_assertions)]
+pub(super) mod shader_study;
 /// 在链接原生材质前统一完成设备相关的几何覆盖与动态天空组0变体。
 pub(in crate::canvas_wgpu::scene) fn finalize_surface_source(
     device: &wgpu::Device,
     source: &str,
 ) -> String {
-    super::shelter::compose(
+    let source = super::shelter::compose(
         super::cloud_volume::compose(
             super::cloud_volume::solar_receiver(
                 super::surface_memo::receiver(
@@ -51,7 +53,10 @@ pub(in crate::canvas_wgpu::scene) fn finalize_surface_source(
             &device.limits(),
         ),
         &device.limits(),
-    )
+    );
+    #[cfg(debug_assertions)]
+    let source = shader_study::instrument(source);
+    source
 }
 
 pub(super) mod raster;

@@ -8,8 +8,12 @@ fn fs_scene(input: SceneOutput, @builtin(front_facing) front: bool) -> @location
 const RETAIN_OPAQUE: &str = "    if material.transmission.w>0.5 {discard;}\n";
 const COVERAGE_AND_PBR: &str = r#"    let coverage = material_mask_opacity(material, sampled, input.color.a);
     apply_alpha_mask(material, coverage);
-    let sampled_pbr = textureSampleGrad(metallic_roughness_texture, metallic_roughness_sampler, slot_uv(input.uv, 2u),
-        slot_gradient(uv_dx, 2u) * material_sampling.scale_23.xy, slot_gradient(uv_dy, 2u) * material_sampling.scale_23.xy);
+    let reads = material_reads();
+    var sampled_pbr = vec4<f32>(1.0);
+    if (reads & 1u) != 0u {
+        sampled_pbr = textureSampleGrad(metallic_roughness_texture, metallic_roughness_sampler, slot_uv(input.uv, 2u),
+            slot_gradient(uv_dx, 2u) * material_sampling.scale_23.xy, slot_gradient(uv_dy, 2u) * material_sampling.scale_23.xy);
+    }
 "#;
 const BASE_NORMAL: &str = r#"    var normal = surface_normal(input, material, front, slot_gradient(uv_dx, 1u), slot_gradient(uv_dy, 1u), world_dx, world_dy);
 "#;

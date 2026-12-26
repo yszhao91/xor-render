@@ -1,8 +1,11 @@
 //! 同生产CSM函数实际采样受控array；输出f32原bits，未借CPU filter生成黄金。
 use super::*;
 pub(super) fn source(variant: &str) -> String {
+    receiver_source(variant, false)
+}
+fn receiver_source(variant: &str, gather: bool) -> String {
     let mut source =
-        crate::canvas_wgpu::scene::pipeline::test_cascade_shader_source(false, false, true);
+        crate::canvas_wgpu::scene::pipeline::test_cascade_shader_source(false, gather, true);
     if variant == "plane" {
         source.push_str(plane::PROBE);
     }
@@ -34,6 +37,26 @@ pub(super) fn read(
     variant: &str,
     label: &str,
 ) -> Vec<u32> {
+    // 完整布局的 Gather 与精简布局逐字对照，然后仍由独立冻结参考值裁判。
+    let single = read_variant(ctx, input, variant, label, &input.shader);
+    let module = ctx
+        .device()
+        .create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("四组深度纹素的实际接收路径"),
+            source: wgpu::ShaderSource::Wgsl(receiver_source(variant, true).into()),
+        });
+    let grouped = read_variant(ctx, input, variant, &format!("{label}-gather"), &module);
+    assert_eq!(grouped, single, "{variant} 两种取样布局不同");
+    grouped
+}
+
+fn read_variant(
+    ctx: &Arc<GpuContext>,
+    input: &resources::ReceiverInputs,
+    variant: &str,
+    label: &str,
+    shader: &wgpu::ShaderModule,
+) -> Vec<u32> {
     let device = ctx.device();
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: None,
@@ -44,13 +67,13 @@ pub(super) fn read(
         label: None,
         layout: Some(&layout),
         vertex: wgpu::VertexState {
-            module: &input.shader,
+            module: shader,
             entry_point: Some("receiver_probe_vertex"),
             buffers: &[],
             compilation_options: Default::default(),
         },
         fragment: Some(wgpu::FragmentState {
-            module: &input.shader,
+            module: shader,
             entry_point: Some(if variant == "plane" {
                 "plane_read"
             } else {
@@ -76,7 +99,7 @@ pub(super) fn read(
     );
     let view = target.create_view(&Default::default());
     let mut encoder = device.create_command_encoder(&Default::default());
-    let writer = (variant == "plane").then(|| plane::writer(device, &input.shader));
+    let writer = (variant == "plane").then(|| plane::writer(device, shader));
     for layer in 0..input.texture.depth_or_array_layers() {
         let depth = input.texture.create_view(&wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::D2),

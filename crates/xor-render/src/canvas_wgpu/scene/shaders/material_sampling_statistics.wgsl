@@ -9,6 +9,7 @@ struct MaterialSampling {
     source_mips:array<vec4<u32>,5>,
 }
 @group(1) @binding(7) var<uniform> material_sampling: MaterialSampling;
+fn material_reads() -> u32 { return material_sampling.stats_pad >> 24u; }
 fn slot_uv(uv: vec4<f32>, slot: u32) -> vec2<f32> {
     let m = material_sampling.coordinates[slot];
     let source = select(uv.xy, uv.zw, m.tex_coord == 1u);

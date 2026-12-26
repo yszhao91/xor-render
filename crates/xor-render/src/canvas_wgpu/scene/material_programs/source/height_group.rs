@@ -111,7 +111,11 @@ pub(super) fn compose(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
         .unwrap();
     }
     writeln!(code,"let signs=select(vec3<f32>(-1.0),vec3<f32>(1.0),g>=vec3<f32>(0.0));let aw={STOCHASTIC_AXES};let axes=aw/max(dot(aw,vec3<f32>(1.0)),0.000001);var r:{ty};var pending={}u;",mask&7).unwrap();
-    code.push_str("let origin=vec2<f32>(select(0.0,0.5,layer==1u),select(0.0,0.5,layer==2u));\nloop {if pending==0u {break;}let first=firstTrailingBit(pending);var info=info2;\n");
+    code.push_str("let origin=vec2<f32>(select(0.0,0.5,layer==1u),select(0.0,0.5,layer==2u));\n");
+    super::terrain_group_shader::single_y(code, slots, mask);
+    code.push_str(
+        "loop {if pending==0u {break;}let first=firstTrailingBit(pending);var info=info2;\n",
+    );
     for &slot in slots {
         if slot != 2 {
             writeln!(code, "if first=={slot}u {{info=info{slot};}}").unwrap();

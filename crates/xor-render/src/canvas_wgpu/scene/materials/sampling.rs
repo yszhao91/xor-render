@@ -41,6 +41,7 @@ impl SamplingKey {
             .with_source_mips(resolve_slots(textures, |name, fallback| {
                 source_mips::resolve(name, fallback, future, current)
             }))
+            .with_texture_reads(textures)
             .with_normal_statistics_flags(if future.is_some() {
                 0
             } else {
@@ -48,6 +49,25 @@ impl SamplingKey {
                     cache.normal_statistics_flags(textures.normal.as_deref())
                 })
             })
+    }
+    /// 在绑定期决定基础材质读取。word11 的高字节同时适用于 uint 和旧 vec4<f32>
+    /// 布局，非零位型都是普通有限浮点，避免后端将次正规数冲零。此字参与冷计划和 COW。
+    fn with_texture_reads(mut self, t: &RenderMaterialTextures) -> Self {
+        let samplers = t.samplers.resolved();
+        // 这两个槽均绑定线性白色缺省值。已声明、仍在流送的图必须保留真实读取。
+        let mr = t.metallic_roughness.is_some();
+        let shared = mr
+            && t.metallic_roughness == t.occlusion
+            && samplers[2] == samplers[3]
+            && self.0[4..6] == self.0[6..8]
+            && self.0[28..36] == self.0[36..44]
+            && self.0[60..64] == self.0[64..68];
+        let reads = u32::from(mr)
+            | (u32::from(t.occlusion.is_some()) << 1)
+            | (u32::from(shared) << 2)
+            | (u32::from(t.emissive.is_some()) << 3);
+        self.0[11] = reads << 24;
+        self
     }
     /// 288B word10是uint统计合同；半球位互斥，available只来自真实pair。
     pub(super) fn with_normal_statistics_flags(mut self, flags: u32) -> Self {

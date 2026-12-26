@@ -1,8 +1,17 @@
 // 仅主图消费光学层、AO、自发光和灯光。梯度来自覆盖阶段。
-    let sampled_occlusion = textureSampleGrad(occlusion_texture, occlusion_sampler, slot_uv(input.uv, 3u),
-        slot_gradient(uv_dx, 3u) * material_sampling.scale_23.zw, slot_gradient(uv_dy, 3u) * material_sampling.scale_23.zw).r;
-    let sampled_emissive = textureSampleGrad(emissive_texture, emissive_sampler, slot_uv(input.uv, 4u),
-        slot_gradient(uv_dx, 4u) * emissive_scale, slot_gradient(uv_dy, 4u) * emissive_scale).rgb;
+    // 线性 ORM 同图同足迹只读一次。独立遮蔽、尚未驻留的图和自发光仍按原槽取样。
+    var sampled_occlusion = 1.0;
+    if (reads & 4u) != 0u {
+        sampled_occlusion = sampled_pbr.r;
+    } else if (reads & 2u) != 0u {
+        sampled_occlusion = textureSampleGrad(occlusion_texture, occlusion_sampler, slot_uv(input.uv, 3u),
+            slot_gradient(uv_dx, 3u) * material_sampling.scale_23.zw, slot_gradient(uv_dy, 3u) * material_sampling.scale_23.zw).r;
+    }
+    var sampled_emissive = vec3<f32>(1.0);
+    if (reads & 8u) != 0u {
+        sampled_emissive = textureSampleGrad(emissive_texture, emissive_sampler, slot_uv(input.uv, 4u),
+            slot_gradient(uv_dx, 4u) * emissive_scale, slot_gradient(uv_dy, 4u) * emissive_scale).rgb;
+    }
     let optics=material_specular(material);
     let view = view_direction(input.world_position);
     let metallic = clamp(material.pbr.x * sampled_pbr.b, 0.0, 1.0);

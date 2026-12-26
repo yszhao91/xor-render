@@ -13,28 +13,34 @@ fn cascade_depth_gradient(matrix: mat4x4<f32>, normal: vec3<f32>) -> vec2<f32> {
 
 // 3×3 双线性 PCF 覆盖 4×4 个不同纹素。合并重复权重后，每个纹素只读一次，
 // 在实际纹素中心比较接收平面深度，避免低角度光下统一斜率补偿吞掉接触阴影。
+// 同一横向接收平面覆盖四行。每个纹素仍以自身深度比较，保留原累加顺序。
+struct ShadowFootprint { a:vec4<f32>, b:vec4<f32>, c:vec4<f32>, d:vec4<f32> }
+fn cascade_row(stored:vec4<f32>, x_depth:vec4<f32>,
+    depth:f32, y_depth:f32, wx:vec4<f32>)->f32 {
+    let reference=min(vec4<f32>(1.0),vec4<f32>(depth)+(x_depth+vec4<f32>(y_depth)));
+    let w=select(vec4<f32>(0.0),wx,reference<=stored);
+    return ((w.x+w.y)+w.z)+w.w;
+}
+
 fn cascade_plane_pcf(cascade: u32, uv: vec2<f32>, depth: f32, gradient: vec2<f32>) -> f32 {
     let size = f32(shadow_csm.counts.y);
-    let last = vec2<i32>(i32(shadow_csm.counts.y) - 1);
+    let last = vec4<i32>(i32(shadow_csm.counts.y) - 1);
     let center = uv * size - 0.5;
-    let first = vec2<i32>(floor(center)) - 1;
+    let at = vec2<i32>(floor(center));
+    let offsets=vec4<i32>(-1,0,1,2);
+    let x=clamp(vec4<i32>(at.x)+offsets,vec4<i32>(0),last);
+    let y=clamp(vec4<i32>(at.y)+offsets,vec4<i32>(0),last);
+    let slope=gradient/size;
+    let dx=(vec4<f32>(x)-vec4<f32>(center.x))*slope.x;
+    let dy=(vec4<f32>(y)-vec4<f32>(center.y))*slope.y;
     let phase = fract(center);
     let wx = vec4<f32>(1.0 - phase.x, 1.0, 1.0, phase.x);
-    let wy = vec4<f32>(1.0 - phase.y, 1.0, 1.0, phase.y);
-    let slope = gradient / size;
-    var sum = 0.0;
-    for (var y = 0; y < 4; y++) {
-        var row = 0.0;
-        for (var x = 0; x < 4; x++) {
-            // 边缘重复取样时深度也使用同一中心。清屏深度 1 不可成为掠射遮挡物。
-            let coord = clamp(first + vec2<i32>(x, y), vec2<i32>(0), last);
-            let reference = min(1.0, depth + dot(vec2<f32>(coord) - center, slope));
-            let stored = textureLoad(directional_shadow, coord, i32(cascade), 0);
-            row += select(0.0, wx[x], reference <= stored);
-        }
-        sum += row * wy[y];
-    }
-    return sum / 9.0;
+    let block=cascade_block(i32(cascade),at,size,x,y);
+    let a=cascade_row(block.a,dx,depth,dy.x,wx);
+    let b=cascade_row(block.b,dx,depth,dy.y,wx);
+    let c=cascade_row(block.c,dx,depth,dy.z,wx);
+    let d=cascade_row(block.d,dx,depth,dy.w,wx);
+    return (((a*(1.0-phase.y)+b)+c)+d*phase.y)/9.0;
 }
 
 fn cascade_visibility(world: vec3<f32>, normal: vec3<f32>, light: vec3<f32>,
