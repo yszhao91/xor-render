@@ -245,3 +245,35 @@ fn cloud_trace_real_half_view_and_full_precision_reference() {
         assert!(signal > 0. && error > 0. && error < 0.04 * signal);
     }
 }
+
+/// 只有不透明物体时，没有风或透明物再编译末尾图来掩盖历史交换丢失的通道。
+#[test]
+#[ignore = "真实 GPU 连续帧，验证时域历史交换后仍先绘制和解析共享表面"]
+fn temporal_rebuild_keeps_screen_ao_before_forward() {
+    use crate::production::ProductionPass::{
+        HdrForward, ScreenAo, ScreenAoFilter, ScreenSurfaceResolve,
+    };
+    let context = super::scene_msaa::fixture::context();
+    let (scene, assets) = fixture::scene(false);
+    let mut options = config(SceneMsaaMode::Disabled, ScreenAoMode::Ssao, u64::MAX);
+    options.temporal_aa = crate::production::TemporalAaMode::Taa;
+    let mut r = renderer(&context, &scene, &assets, options);
+    let views = fixture::requests(&scene, [128, 64]);
+    for frame in 0..4 {
+        let hdr = tracked_hdr(&mut r, &context, [128, 64], &views[..1]);
+        let passes = r.scene.graph.passes();
+        let slot = |kind| {
+            passes
+                .iter()
+                .position(|p| *p == kind)
+                .unwrap_or_else(|| panic!("frame={frame} missing {kind:?} in {passes:?}"))
+        };
+        assert!(slot(ScreenSurfaceResolve) < slot(ScreenAo));
+        assert!(slot(ScreenAo) < slot(ScreenAoFilter));
+        assert!(slot(ScreenAoFilter) < slot(HdrForward));
+        let pixels = region(&hdr, [128, 64], 0, 64);
+        assert!(pixels
+            .chunks_exact(8)
+            .any(|pixel| pixel[..6].iter().any(|&v| v != 0)));
+    }
+}

@@ -1,7 +1,7 @@
 //! AO 只消费原 Scene/Target 计划；正常和恢复入口共用同一准入与执行出口。
 use super::super::{SceneFrameGraphPlan, SceneRenderer};
 use super::ScreenAoFramePlan;
-use crate::canvas_wgpu::{CanvasRenderError, views::FrameViewsPlan};
+use crate::canvas_wgpu::{views::FrameViewsPlan, CanvasRenderError};
 use crate::production::ScreenAoGraphLayout;
 use std::sync::Arc;
 
@@ -29,7 +29,14 @@ impl SceneRenderer {
             SceneFrameGraphPlan::Reuse => &self.graph,
             SceneFrameGraphPlan::Replace(graph) => graph,
         };
-        if current.screen_ao_layout().as_ref() == layout.as_ref() {
+        // 时域历史交换会重编译基础图，但保留原 AO 资源目录。附件同版不代表
+        // 两个生产通道仍在执行序列中，否则主图复用尚未绘制的深度，地表会发黑。
+        use crate::production::ProductionPass::{ScreenAo, ScreenAoFilter};
+        if current.screen_ao_layout().as_ref() == layout.as_ref()
+            && (!layout.enabled()
+                || (current.passes().contains(&ScreenAo)
+                    && current.passes().contains(&ScreenAoFilter)))
+        {
             return Ok(plan);
         }
         let mut config = self.config;
