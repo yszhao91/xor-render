@@ -90,7 +90,12 @@ impl<'a> RasterBuild<'a> {
             use crate::canvas_wgpu::scene::split_light;
             let source = if split_light::active(pipelines, outputs, temporal_aa) {
                 let complete = author.is_none() || source.contains("// XOR_COMPLETE_TERRAIN");
-                split_light::compose(source, pipelines.material_quality, complete)
+                let src = split_light::compose(source, pipelines.material_quality, complete);
+                if split_light::deferred(pipelines, outputs, temporal_aa) {
+                    split_light::visible_producer(src)
+                } else {
+                    src
+                }
             } else {
                 source
             };

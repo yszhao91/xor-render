@@ -19,7 +19,13 @@ pub(super) fn append(layout: FrameTargetLayout, out: &mut Vec<AttachmentRequest>
         });
     };
     if layout.surface_memo || layout.split {
-        for i in 0..if layout.split { 2 } else { 3 } {
+        for i in 0..if layout.deferred {
+            4
+        } else if layout.split {
+            2
+        } else {
+            3
+        } {
             add(
                 SurfaceMemo(i),
                 extent,

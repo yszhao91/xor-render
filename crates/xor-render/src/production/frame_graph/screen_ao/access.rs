@@ -123,7 +123,10 @@ pub(super) fn extend(
                 // 只在同帧 AO 重排后建立表面→主图边，普通 Resolve 不采样辐亮度。
                 if let (P::ScreenSurface, Some(pair)) = (kind(surface.id), auxiliary.split_light) {
                     let [w, h] = layout.extent;
-                    for (allocation, bytes) in pair {
+                    for (allocation, bytes) in pair
+                        .into_iter()
+                        .chain(auxiliary.deferred_material.into_iter().flatten())
+                    {
                         let id = graph.create_resource(ResourceDesc {
                             id: ResourceId(0),
                             name: format!("surface_light_allocation_{allocation}"),

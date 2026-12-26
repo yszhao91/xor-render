@@ -110,7 +110,15 @@ pub(in crate::production::frame_graph) fn validate_postconditions(
         .split_light
         .filter(|_| find(ProductionPass::ScreenAo).is_some());
     if producer.id.0 >= resolve.id.0
-        || producer.outputs.len() != resolve.inputs.len() + light.map_or(0, |_| 2)
+        || producer.outputs.len()
+            != resolve.inputs.len()
+                + light.map_or(0, |_| {
+                    if layout.deferred_material.is_some() {
+                        4
+                    } else {
+                        2
+                    }
+                })
     {
         return Err(fail());
     }
@@ -118,7 +126,10 @@ pub(in crate::production::frame_graph) fn validate_postconditions(
         let hdr = find(ProductionPass::HdrForward)
             .and_then(|id| graph.get_pass(id))
             .ok_or_else(fail)?;
-        for (allocation, bytes) in pair {
+        for (allocation, bytes) in pair
+            .into_iter()
+            .chain(layout.deferred_material.into_iter().flatten())
+        {
             let name = format!("surface_light_allocation_{allocation}");
             let resource = graph
                 .resources()

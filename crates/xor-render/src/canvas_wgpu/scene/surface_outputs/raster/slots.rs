@@ -95,7 +95,12 @@ impl RasterBuild<'_> {
         }
         if split {
             // 透射层最后覆盖 AOV，不得覆盖水下不透明物的光照、深度和可见标记。
-            targets.extend((0..2).map(|_| {
+            let count = if pipelines.split.as_ref().is_some_and(|p| p.deferred) {
+                4
+            } else {
+                2
+            };
+            targets.extend((0..count).map(|_| {
                 let mut t = target(wgpu::TextureFormat::Rgba32Float);
                 if self.preserve_background {
                     t.write_mask = wgpu::ColorWrites::empty();

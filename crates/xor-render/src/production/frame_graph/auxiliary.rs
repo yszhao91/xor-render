@@ -27,4 +27,6 @@ pub struct AuxiliaryGraphLayout {
     pub(crate) shared_main_depth: bool,
     /// 两张 RGBA32F 的真实租约编号及逻辑字节数，按固定光和间接光排列。
     pub(crate) split_light: Option<[(u64, u64); 2]>,
+    /// 可见像素延迟着色额外保存的基色和光学数据。同帧读写，禁止与遮蔽纹理别名。
+    pub(crate) deferred_material: Option<[(u64, u64); 2]>,
 }

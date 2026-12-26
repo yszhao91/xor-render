@@ -6,10 +6,15 @@ use crate::{
     production::{ProductionRendererConfig, ScreenAoMode},
 };
 mod source;
+mod visible;
 pub(super) use source::{compose, move_lights};
+pub(super) use visible::producer as visible_producer;
+#[cfg(test)]
+pub(super) use visible::receiver as visible_receiver;
 
 #[cfg_attr(test, derive(Clone))]
 pub(super) struct Program {
+    pub(super) deferred: bool,
     pub(super) lighting: wgpu::BindGroupLayout,
     layout: wgpu::BindGroupLayout,
     pub(super) resolve: wgpu::RenderPipeline,
@@ -18,15 +23,29 @@ pub(super) struct Program {
 pub(super) fn active(p: &ScenePipelines, o: CanvasAuxiliaryOutputs, taa: bool) -> bool {
     p.split.is_some() && o.normal_roughness && o.motion_vectors && o.object_id && taa
 }
+pub(super) fn deferred(p: &ScenePipelines, o: CanvasAuxiliaryOutputs, taa: bool) -> bool {
+    active(p, o, taa) && p.split.as_ref().is_some_and(|p| p.deferred)
+}
 impl Program {
     pub(super) fn new(
         device: &wgpu::Device,
         c: ProductionRendererConfig,
         flavor: EnvironmentPipelineFlavor,
+        view_layout: &wgpu::BindGroupLayout,
+        source: &str,
     ) -> Option<Self> {
         let l = device.limits();
-        if std::env::var_os("XOR_RENDER_SPLIT_LIGHT").is_none_or(|v| v != "1")
-            || c.screen_ao != ScreenAoMode::Ssao
+        let deferred = match std::env::var("XOR_RENDER_SPLIT_LIGHT").as_deref() {
+            Ok("1") => false,
+            Ok("visible")
+                if l.max_color_attachments >= 8
+                    && l.max_color_attachment_bytes_per_sample >= 88 =>
+            {
+                true
+            }
+            _ => return None,
+        };
+        if c.screen_ao != ScreenAoMode::Ssao
             || c.scene_msaa.sample_count() != 1
             || flavor != EnvironmentPipelineFlavor::FullBindings
             || !super::instance_binding::storage_instances(device)
@@ -46,31 +65,37 @@ impl Program {
         );
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("Xor opaque radiance inputs"),
-            entries: &[0, 1, 2].map(|binding| wgpu::BindGroupLayoutEntry {
-                binding,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            }),
+            entries: &(0..if deferred { 5 } else { 3 })
+                .map(|binding| wgpu::BindGroupLayoutEntry {
+                    binding,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                })
+                .collect::<Vec<_>>(),
         });
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Xor opaque radiance resolve"),
-            source: wgpu::ShaderSource::Wgsl(
+            source: wgpu::ShaderSource::Wgsl(if deferred {
+                visible::receiver(source, &l).into()
+            } else {
                 concat!(
                     include_str!("shaders/hdr_units.wgsl"),
                     "\n",
                     include_str!("split_light/resolve.wgsl")
                 )
-                .into(),
-            ),
+                .into()
+            }),
         });
+        let full = [Some(view_layout), Some(&layout), Some(&lighting)];
+        let short = [Some(&layout)];
         let pso = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Xor opaque radiance layout"),
-            bind_group_layouts: &[Some(&layout)],
+            bind_group_layouts: if deferred { &full } else { &short },
             immediate_size: 0,
         });
         let mut depth = pipeline::passes::camera_depth_state(true);
@@ -91,6 +116,7 @@ impl Program {
             1,
         );
         Some(Self {
+            deferred,
             lighting,
             layout,
             resolve,
@@ -106,15 +132,22 @@ impl Program {
         let ao = t
             .screen_ao_allocation(targets::AttachmentRole::ScreenAoFiltered)?
             .view();
-        Some(d.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Xor opaque radiance and filtered AO"),
-            layout: &self.layout,
-            entries: &[(0, fixed), (1, indirect), (2, ao)].map(|(binding, view)| {
-                wgpu::BindGroupEntry {
-                    binding,
-                    resource: wgpu::BindingResource::TextureView(view),
-                }
+        let extra = t.auxiliary.as_ref()?.deferred();
+        assert_eq!(extra.is_some(), self.deferred);
+        Some(
+            d.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("Xor opaque radiance and filtered AO"),
+                layout: &self.layout,
+                entries: &[fixed, indirect, ao]
+                    .into_iter()
+                    .chain(extra.into_iter().flatten())
+                    .enumerate()
+                    .map(|(i, view)| wgpu::BindGroupEntry {
+                        binding: i as u32,
+                        resource: wgpu::BindingResource::TextureView(view),
+                    })
+                    .collect::<Vec<_>>(),
             }),
-        }))
+        )
     }
 }

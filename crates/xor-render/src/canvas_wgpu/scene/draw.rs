@@ -131,14 +131,28 @@ impl SceneRenderer {
             #[cfg(debug_assertions)]
             if self.diagnostics.frame_index == 32 && self.pipelines.split.is_some() {
                 eprintln!(
-                    "[OpaqueLight] active={} profile={profile:?} prefilled={prefilled} style={style:?} glass={} local={} probes={}",
-                    split.is_some(), self.glass.active, self.local_shadow_lighting_snapshot().is_some(),
+                    "[OpaqueLight] active={} deferred={} profile={profile:?} prefilled={prefilled} style={style:?} glass={} local={} probes={}",
+                    split.is_some(), self.pipelines.split.as_ref().is_some_and(|p|p.deferred), self.glass.active, self.local_shadow_lighting_snapshot().is_some(),
                     self.environment.reflection_probes_enabled()
                 );
             }
             if let Some(group) = split {
-                pass.set_pipeline(&self.pipelines.split.as_ref().unwrap().resolve);
-                pass.set_bind_group(0, group, &[]);
+                let program = self.pipelines.split.as_ref().unwrap();
+                pass.set_pipeline(&program.resolve);
+                if program.deferred {
+                    pass.set_bind_group(
+                        0,
+                        self.light_binding(slot).gpu(),
+                        &[self.view_uniforms.offset(view.output_slot)],
+                    );
+                    pass.set_bind_group(1, group, &[]);
+                    let (light, offsets) = self.main_layer_lighting_for_view(view.output_slot, 2);
+                    pass.set_bind_group(2, light, offsets);
+                    self.retain_main_layer_lighting(view.output_slot, 2, uploads);
+                    work.resource_bind_calls += 2;
+                } else {
+                    pass.set_bind_group(0, group, &[]);
+                }
                 pass.draw(0..3, 0..1);
                 work.fullscreen();
                 work.pipeline_bind_calls += 1;

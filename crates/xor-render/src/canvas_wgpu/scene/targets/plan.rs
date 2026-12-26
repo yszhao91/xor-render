@@ -19,6 +19,7 @@ pub(in crate::canvas_wgpu) struct FrameTargetLayout {
     pub(super) screen_ao: bool,
     pub(super) surface_memo: bool,
     pub(in crate::canvas_wgpu::scene) split: bool,
+    pub(in crate::canvas_wgpu::scene) deferred: bool,
     logical_bytes: u64,
 }
 
@@ -102,6 +103,7 @@ impl FrameTargetLayout {
             screen_ao: false,
             surface_memo: false,
             split: false,
+            deferred: false,
             logical_bytes,
         })
     }
@@ -194,6 +196,7 @@ impl FrameTargetLayout {
         enabled: bool,
     ) -> Result<Self, CanvasRenderError> {
         assert!(!enabled || !self.surface_memo);
+        assert!(enabled || !self.deferred);
         if self.split != enabled {
             let bytes = multiply(self.hdr_bytes, 4)?;
             self.logical_bytes = if enabled {
@@ -202,6 +205,24 @@ impl FrameTargetLayout {
                 self.logical_bytes - bytes
             };
             self.split = enabled;
+        }
+        Ok(self)
+    }
+
+    /// 可见面着色增加两张全精度材质纹理，不使用半精度近似原输入。
+    pub(in crate::canvas_wgpu) fn with_deferred(
+        mut self,
+        enabled: bool,
+    ) -> Result<Self, CanvasRenderError> {
+        assert!(!enabled || self.split);
+        if self.deferred != enabled {
+            let bytes = multiply(self.hdr_bytes, 4)?;
+            self.logical_bytes = if enabled {
+                add(self.logical_bytes, bytes)?
+            } else {
+                self.logical_bytes - bytes
+            };
+            self.deferred = enabled;
         }
         Ok(self)
     }
@@ -237,7 +258,7 @@ impl FrameTargetLayout {
                     + 2 * u32::from(self.auxiliary_outputs.motion_vectors)
             }
             + 3 * u32::from(self.surface_memo)
-            + 2 * u32::from(self.split)
+            + 2 * (u32::from(self.split) + u32::from(self.deferred))
             + u32::from(self.screen_ao)
             + if self.temporal_aa {
                 3 + u32::from(self.scene_sample_count > 1)

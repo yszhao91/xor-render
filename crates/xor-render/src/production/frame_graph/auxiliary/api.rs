@@ -16,6 +16,7 @@ impl AuxiliaryGraphLayout {
             accesses,
             shared_main_depth: false,
             split_light: None,
+            deferred_material: None,
         })
     }
 

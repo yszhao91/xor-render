@@ -184,16 +184,22 @@ fn e81_screen_ao_shader_view_target_budget_and_actual_graph_contract() {
         uniform_bytes
     );
     // 双附件须来自两个独立租约。重复身份或字节数错配不允许进入正式图。
-    let compile_pair = |pair| {
+    let compile = |pair, extra| {
         let mut aux = auxiliary.clone();
         aux.shared_main_depth = true;
         aux.split_light = Some(pair);
+        aux.deferred_material = extra;
         CompiledProductionGraph::compile(config)
             .unwrap()
             .with_auxiliary_outputs(config, Arc::new(aux))
             .unwrap()
             .with_screen_ao_resources(config, Arc::new(layout.clone()))
     };
+    let pair = [(8, 8192), (9, 8192)];
+    compile(pair, Some([(10, 8192), (11, 8192)])).unwrap();
+    assert!(compile(pair, Some([(9, 8192), (11, 8192)])).is_err());
+    assert!(compile(pair, Some([(10, 8192), (10, 8192)])).is_err());
+    let compile_pair = |pair| compile(pair, None);
     let split = compile_pair([(8, 8192), (9, 8192)]).unwrap();
     let sequence = |p| split.passes().iter().position(|v| *v == p).unwrap();
     assert!(sequence(P::ScreenSurface) < sequence(P::ScreenAo));

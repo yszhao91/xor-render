@@ -147,7 +147,13 @@ impl ScenePipelines {
             }),
             visible,
             storage_instances: super::super::instance_binding::storage_instances(device),
-            split: super::super::split_light::Program::new(device, config, flavor),
+            split: super::super::split_light::Program::new(
+                device,
+                config,
+                flavor,
+                &uniform_layout,
+                &final_source,
+            ),
             surface_memo: config.screen_ao == crate::production::ScreenAoMode::Ssao
                 && super::super::surface_memo::supported(&device.limits()),
             material_quality: config.specular_aa,

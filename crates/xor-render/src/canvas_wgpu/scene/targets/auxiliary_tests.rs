@@ -224,6 +224,21 @@ fn full_float_memo_matches_real_requests_and_releases_the_whole_bundle() {
     );
     assert_eq!(split.logical_bytes(), layout.logical_bytes() + 53 * 21 * 32);
     assert_eq!(split.with_split(false).unwrap(), layout);
+    let deferred = split.with_deferred(true).unwrap();
+    let outputs = requests::requests(deferred);
+    assert_eq!(outputs.len(), deferred.resource_count() as usize);
+    assert_eq!(
+        deferred.logical_bytes(),
+        layout.logical_bytes() + 53 * 21 * 64
+    );
+    assert_eq!(
+        outputs
+            .iter()
+            .map(|e| e.key.logical_bytes().unwrap())
+            .sum::<u64>(),
+        deferred.logical_bytes()
+    );
+    assert_eq!(deferred.with_deferred(false).unwrap(), split);
     let with = layout.with_surface_memo(true).unwrap();
     let entries = requests::requests(with);
     assert_eq!(entries.len(), with.resource_count() as usize);

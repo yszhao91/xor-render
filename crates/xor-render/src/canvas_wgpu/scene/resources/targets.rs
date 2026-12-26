@@ -92,6 +92,11 @@ impl SceneRenderer {
             &self.pipelines,
             outputs,
             temporal_aa,
+        ))?
+        .with_deferred(super::super::split_light::deferred(
+            &self.pipelines,
+            outputs,
+            temporal_aa,
         ))?;
         let allocations =
             AdmittedTargetAllocations::plan(&mut self.target_pool, &self.target_budget, layout)?;

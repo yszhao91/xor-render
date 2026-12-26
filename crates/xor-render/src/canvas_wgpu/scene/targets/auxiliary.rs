@@ -22,6 +22,7 @@ pub(in crate::canvas_wgpu) struct AuxiliaryTargets {
     motion_source: Option<Arc<AttachmentAllocation>>,
     predicted_source: Option<Arc<AttachmentAllocation>>,
     split: Option<[Arc<AttachmentAllocation>; 2]>,
+    deferred: Option<[Arc<AttachmentAllocation>; 2]>,
     memo: Option<[Arc<AttachmentAllocation>; 3]>,
     depth: Option<Arc<AttachmentAllocation>>,
     normal: Option<Arc<AttachmentAllocation>>,
@@ -77,11 +78,15 @@ impl AuxiliaryTargets {
                 get(AttachmentRole::SurfaceMemo(i as u8)).expect("两份辐亮度系数")
             })
         });
+        let deferred = layout.deferred.then(|| {
+            [2, 3].map(|i| get(AttachmentRole::SurfaceMemo(i)).expect("两份可见材质参数"))
+        });
         let leases = owners
             .into_iter()
             .filter_map(get)
             .chain(memo.iter().flatten().cloned())
             .chain(split.iter().flatten().cloned())
+            .chain(deferred.iter().flatten().cloned())
             .map(|owner| owner.lease().clone())
             .collect();
         Some(Self {
@@ -98,11 +103,17 @@ impl AuxiliaryTargets {
             leases,
             memo,
             split,
+            deferred,
             extent: [layout.width, layout.height],
             outputs: layout.auxiliary_outputs,
             sample_count: layout.scene_sample_count,
             temporal_aa: layout.temporal_aa,
         })
+    }
+    pub(in crate::canvas_wgpu::scene) fn deferred(&self) -> Option<[&wgpu::TextureView; 2]> {
+        self.deferred
+            .as_ref()
+            .map(|a| a.each_ref().map(|b| b.view()))
     }
     pub(in crate::canvas_wgpu::scene) fn split(&self) -> Option<[&wgpu::TextureView; 2]> {
         self.split.as_ref().map(|a| a.each_ref().map(|b| b.view()))
@@ -197,6 +208,7 @@ impl AuxiliaryTargets {
                 .as_ref()
                 .and_then(|a| a.get(i as usize))
                 .or_else(|| self.split.as_ref()?.get(i as usize))
+                .or_else(|| self.deferred.as_ref()?.get(usize::from(i.checked_sub(2)?)))
                 .map(AsRef::as_ref),
             _ => None,
         }

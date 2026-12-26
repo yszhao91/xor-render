@@ -43,6 +43,9 @@ impl SceneRenderer {
         if let Some(views) = auxiliary.split() {
             attachments.extend(views.map(|v| Some(clear_color(v))));
         }
+        if let Some(views) = auxiliary.deferred() {
+            attachments.extend(views.map(|v| Some(clear_color(v))));
+        }
         if !outputs.normal_roughness && !outputs.object_id && !outputs.motion_vectors {
             attachments.clear();
         }

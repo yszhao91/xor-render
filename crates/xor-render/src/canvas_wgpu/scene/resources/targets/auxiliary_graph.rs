@@ -74,14 +74,25 @@ impl SceneRenderer {
             };
             Some((lease.id(), lease.bytes(), format))
         };
-        let split_light = split.then(|| {
-            [0, 1].map(|i| {
+        let light_pair = |first: u8| {
+            [first, first + 1].map(|i| {
                 let (id, bytes, format) = allocation(AttachmentRole::SurfaceMemo(i))
                     .expect("同版表面必须有两份辐亮度附件");
                 debug_assert_eq!(format, wgpu::TextureFormat::Rgba32Float);
                 (id, bytes)
             })
-        });
+        };
+        let split_light = split.then(|| light_pair(0));
+        let deferred_material = match plan {
+            TargetFramePlan::Replace { layout, .. } => layout.deferred,
+            TargetFramePlan::Reuse => self
+                .targets
+                .as_ref()
+                .and_then(|t| t.auxiliary.as_ref())
+                .is_some_and(|a| a.deferred().is_some()),
+            TargetFramePlan::NoRender => false,
+        }
+        .then(|| light_pair(2));
         let texture = |role| -> Option<AuxiliaryGraphTexture> {
             let (allocation_id, logical_bytes, format) = allocation(role)?;
             let format = match format {
@@ -104,7 +115,8 @@ impl SceneRenderer {
             .views()
             .iter()
             .filter(|view| !view.auxiliary_outputs.is_empty());
-        let matches = current.split_light == split_light
+        let matches = current.deferred_material == deferred_material
+            && current.split_light == split_light
             && current.shared_main_depth == shared_main_depth
             && current.source_ids() == source_ids
             && current.views().len() == enabled.clone().count()
@@ -212,6 +224,7 @@ impl SceneRenderer {
             .map(|mut layout| {
                 layout.shared_main_depth = shared_main_depth;
                 layout.split_light = split_light;
+                layout.deferred_material = deferred_material;
                 Arc::new(layout)
             })
             .map_err(|_| CanvasRenderError::InvalidCanvasView {
