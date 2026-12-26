@@ -7,17 +7,17 @@ use super::{
 };
 use crate::{
     canvas_wgpu::{
+        CanvasRenderError,
         resource_budget::ResourceBudget,
         uploads::{DeferredStagingPlan, FrameUploads},
         views::FrameViewsPlan,
-        CanvasRenderError,
     },
     production::{
         TemporalColorGraphFormat as F, TemporalColorGraphLayout, TemporalColorGraphTexture,
         TemporalGraphBuffer, TemporalGraphBufferUsage,
     },
 };
-use std::sync::{atomic::AtomicBool, Arc};
+use std::sync::{Arc, atomic::AtomicBool};
 
 pub(in crate::canvas_wgpu::scene::temporal) struct TemporalColorPlan {
     layout: ColorLayout,
@@ -34,6 +34,7 @@ impl TemporalColorPlan {
         input: super::TemporalColorInputs,
         epoch: u64,
         budget: &ResourceBudget,
+        pool: &mut crate::canvas_wgpu::scene::targets::AttachmentPool,
     ) -> Result<Option<Self>, CanvasRenderError> {
         let mask = views
             .views()
@@ -44,7 +45,7 @@ impl TemporalColorPlan {
             return Ok(None);
         }
         let layout = ColorLayout::new(&device.limits(), input.host_extent)?;
-        let leases = ColorLeases::admit(layout, budget)?;
+        let leases = ColorLeases::admit(layout, budget, pool)?;
         let staging = uploads.plan_deferred(layout.view_bytes)?;
         let descriptor = |row: &[crate::canvas_wgpu::resource_budget::ResourceLease; 4]| {
             std::array::from_fn(|index| TemporalColorGraphTexture {

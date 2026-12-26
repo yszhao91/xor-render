@@ -37,14 +37,14 @@ fn diffuse_transfer_octants_local_cloud_phase_relights_fixed_receiver() {
                 .unwrap()
                 .with_diffuse_transfer(Some(Arc::new(grid))),
         ));
-        let mut draw = |shift: f32| {
+        let mut draw = |shift: f32, step: &str| {
             s.environment
                 .atmosphere
                 .as_mut()
                 .unwrap()
                 .cloud_wind_offset_xz_m = [shift, 0.];
             r.set_scene(&s);
-            let c = fixture::draw(&mut r, &gpu, &s, &format!("transfer-{tag}-{shift}"));
+            let c = fixture::draw(&mut r, &gpu, &s, &format!("transfer-{tag}-{step}-{shift}"));
             let p = 16 * 64 + 32;
             assert_ne!(c.id(p), 0);
             let k = p * 8;
@@ -52,9 +52,9 @@ fn diffuse_transfer_octants_local_cloud_phase_relights_fixed_receiver() {
             half::f16::from_bits(u16::from_le_bytes([c.hdr[k], c.hdr[k + 1]])).to_f32() * 64.
         };
         // 中层噪声主体在格 x=2 约 0.16，在格 x=−1 约 0.70，跨过密度过渡带。
-        let clear = draw(4800.);
-        let covered = draw(-2400.);
-        assert_eq!(draw(4800.), clear);
+        let clear = draw(4800., "first");
+        let covered = draw(-2400., "covered");
+        assert_eq!(draw(4800., "restored"), clear);
         clear - covered
     };
     assert_eq!(compare("legacy", old), 0.);

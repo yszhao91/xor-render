@@ -8,7 +8,7 @@ pub(super) fn apply(mut source: String) -> String {
     );
     source = source.replace("apply_alpha_mask(material, coverage);",
         "apply_material_coverage(material, coverage, input.coverage_local, coverage_dx, coverage_dy, input.coverage_seed);");
-    // 原所有纹理Grad已先执行；再把实际过滤的概率预乘RGB还原，不改变Hard字节。
+    // 覆盖只消费透明度。通过后再解开概率预乘 RGB，显式梯度不依赖分支。
     source = source.replace(
         "    let sampled = textureSampleGrad(base_color_texture,",
         "    var sampled = textureSampleGrad(base_color_texture,",

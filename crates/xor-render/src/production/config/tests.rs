@@ -47,7 +47,10 @@ fn local_lighting_defaults_and_explicit_quality_choices_survive_sanitization() {
     assert!(!defaults.gpu_local_light_depth);
     assert!(!defaults.gpu_local_light_directory);
     assert_eq!(defaults.local_lighting_budget_bytes, 64 * 1024 * 1024);
-    assert_eq!(defaults.target_budget_bytes, 1024 * 1024 * 1024);
+    assert_eq!(
+        defaults.target_budget_bytes,
+        ProductionRendererConfig::AUTO_TARGET_BUDGET
+    );
     assert_eq!(defaults.resident_texture_budget_bytes, 1024 * 1024 * 1024);
     assert_eq!(
         defaults.material_texture_residency,

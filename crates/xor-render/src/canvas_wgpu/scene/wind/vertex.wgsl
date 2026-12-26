@@ -21,7 +21,8 @@ fn wind_axis(model:mat4x4<f32>,velocity:vec2<f32>,weather:u32)->vec3<f32> {
     return vec3<f32>(d.x,0.0,d.y)*inv;
 }
 fn wind_position_at(position:vec3<f32>,phase_sin:f32,direction:vec3<f32>)->vec3<f32> {
-    if wind.state.x==0u || wind.direction_amplitude.w==0.0 {return position;}
+    if wind.state.x==0u || wind.direction_amplitude.w==0.0 || phase_sin==0.0
+        || position.y<=wind.bend.x {return position;}
     let displacement=wind.direction_amplitude.w*phase_sin*wind_weight(position.y).x;
     return position+direction*displacement;
 }
@@ -39,6 +40,8 @@ fn wind_unit(v:vec3<f32>)->vec3<f32>{
 }
 fn wind_current_frame(position:vec3<f32>,normal:vec3<f32>,tangent:vec4<f32>,model:mat4x4<f32>)->WindVertex {
     if wind.state.x==0u || wind.direction_amplitude.w==0.0 || wind.bend.z==0.0 { return WindVertex(position,normal,tangent); }
+    // 根高以下位移与导数恒为零，原始法线、切线保持和无风帧相同，避免阵风切换时跳变。
+    if position.y<=wind.bend.x {return WindVertex(position,normal,tangent);}
     let weights=wind_weight(position.y);
     let c=wind.direction_amplitude.w*wind.bend.z;
     // 先算c/H：冷门证明该比值可表示，不先生成可能溢出的1/H。

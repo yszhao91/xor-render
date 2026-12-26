@@ -10,7 +10,10 @@ pub struct FrameTargetMemory {
     pub current_capacity_bytes: u64,
     pub live_capacity_bytes: u64,
     pub retained_capacity_bytes: u64,
+    /// 自动模式为当前已准入容量水位，固定模式为显式上限。单位 B。
     pub budget_bytes: u64,
+    /// 旧回执及显式固定配额均为 false。
+    pub automatic_growth: bool,
     /// 当前真正独立的纹理分配数，Bloom关闭时两个采样槽共用一份8B黑纹理。
     pub resource_count: u32,
     pub bloom_fallback_shared: bool,

@@ -92,7 +92,9 @@ impl RuntimeRenderOptions {
                 "启用LOD时阈值必须在(0,1000000]内",
             ));
         }
-        if c.gpu_mesh_lod && c.gpu_occlusion_producer {
+        // 与帧图及设备准入一致。观察模式不能用原始网格替代实际 LOD 遮挡物。
+        // 配对查询模式在种子选择时排除多层几何，由 LOD Count 消费本帧的保守深度。
+        if c.gpu_mesh_lod && c.gpu_occlusion_producer && !c.gpu_occlusion_culling {
             return Err(fail(
                 "gpu_occlusion_producer",
                 "当前LOD与HZB观察producer不能同时启用",
@@ -109,5 +111,28 @@ impl RuntimeRenderOptions {
             .validate()
             .map_err(|reason| fail("material_texture_residency", reason))?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lod_accepts_paired_occlusion_but_rejects_observation_only() {
+        let mut config = ProductionRendererConfig {
+            gpu_visibility: true,
+            gpu_mesh_lod: true,
+            gpu_occlusion_producer: true,
+            gpu_occlusion_culling: false,
+            ..Default::default()
+        };
+        assert_eq!(
+            RuntimeRenderOptions::new(config).unwrap_err().field,
+            "gpu_occlusion_producer"
+        );
+        config.gpu_occlusion_culling = true;
+        let options = RuntimeRenderOptions::new(config).unwrap();
+        assert_eq!(options.renderer_config(), config);
     }
 }

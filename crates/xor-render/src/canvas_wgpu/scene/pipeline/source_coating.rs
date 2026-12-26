@@ -8,6 +8,8 @@ pub(in crate::canvas_wgpu::scene) fn compose(
 ) -> String {
     let mut source =
         super::source::shader_source_with_material_quality(storage, full, cascades, quality);
+    // 清漆独立法线可朝向灯光，即使基底背光也必须保留遮挡查询。
+    super::material_evaluation::independent_lobes(&mut source);
     // local灯的目录和衰减完全保留，只把末端BRDF换为统一层组合并传同一coat。
     source = source.replace(
         "radiance_kind:vec4<f32>,optics:SpecularSurface)->vec3<f32>",

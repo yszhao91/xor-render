@@ -36,7 +36,7 @@ fn normal_moment_surface_uses_same_effective_roughness_and_real_integer_flags() 
         assert!(at("geometric_specular_variance") < at("load_material"));
         assert!(at("surface_normal_and_frame") < at("surface_texture_normal_variance"));
         assert!(at("surface_texture_normal_variance") < at("filtered_specular_roughness"));
-        assert!(at("surface_texture_normal_variance") < at("apply_alpha_mask"));
+        assert!(at("apply_alpha_mask") < at("surface_normal_and_frame"));
         assert!(at("apply_alpha_mask") < at("weather_deposition"));
         assert!(at("weather_deposition") < at("filtered_specular_roughness"));
         assert_eq!(

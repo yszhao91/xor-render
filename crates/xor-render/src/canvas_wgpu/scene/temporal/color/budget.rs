@@ -73,9 +73,10 @@ impl ColorLeases {
     pub(super) fn admit(
         layout: ColorLayout,
         budget: &ResourceBudget,
+        pool: &mut crate::canvas_wgpu::scene::targets::AttachmentPool,
     ) -> Result<Self, CanvasRenderError> {
         let bytes = layout.target_bytes()?;
-        let mut reserve = budget.reserve(bytes).map_err(|error| match error {
+        let mut reserve = pool.reserve(budget, bytes).map_err(|error| match error {
             ResourceBudgetError::Capacity {
                 required_bytes,
                 limit_bytes,

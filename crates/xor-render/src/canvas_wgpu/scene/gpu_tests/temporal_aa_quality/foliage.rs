@@ -2,7 +2,7 @@
 use super::*;
 
 #[test]
-#[ignore = "真实GPU：静止及水平移动的亚像素轮廓八相位稳定性"]
+#[ignore = "真实GPU：静止及水平、垂直移动的亚像素轮廓八相位稳定性"]
 fn temporal_aa_thin_coverage_is_stable_with_fixed_and_moving_camera() {
     let context = fixture::context();
     let (mut scene, assets) = geometry::data(false);
@@ -10,7 +10,7 @@ fn temporal_aa_thin_coverage_is_stable_with_fixed_and_moving_camera() {
     scene.objects[0].material.inline_textures = Default::default();
     scene.objects[0].material.inline_surface.base_color = [0.88, 0.93, 1., 1.];
     scene.objects[1].material.inline_surface.base_color = [0.04, 0.16, 0.05, 1.];
-    for step in [0usize, 1, 2] {
+    for step in [0usize, 1, 2, 3] {
         let mut renderer =
             fixture::renderer(&context, &scene, &assets, SceneMsaaMode::Disabled, true);
         let mut last: Option<[Vec<f64>; 2]> = None;
@@ -20,12 +20,17 @@ fn temporal_aa_thin_coverage_is_stable_with_fixed_and_moving_camera() {
             let mut requests = fixture::requests(1, true);
             let camera = &mut requests[0].view_camera.as_mut().unwrap().camera;
             // 第三组交替微移 0.1 像素，观察双线性历史跨过细条两侧时的跳变。
-            let shift = if step == 2 { 0 } else { phase * step };
+            let shift = if step >= 2 { 0 } else { phase * step };
             camera.position[0] = shift as f32 * 0.05;
             if step == 2 {
                 camera.position[0] += (phase % 2) as f32 * 0.005;
             }
             camera.target.as_mut().unwrap()[0] = camera.position[0];
+            // 仅 Y 轴有小数位移。中心横截面仍贯穿叶片，X 轴零权重邻点不能参与历史读取。
+            if step == 3 {
+                camera.position[1] = (phase % 2) as f32 * 0.005;
+                camera.target.as_mut().unwrap()[1] = camera.position[1];
+            }
             let frame = capture::draw(
                 &mut renderer,
                 &context,

@@ -122,15 +122,26 @@ fn independent_u128_formula_covers_main_rectangles_and_bloom() {
 }
 
 #[test]
-fn main_only_default_quota_keeps_four_versions_and_rejects_fifth() {
+fn main_only_explicit_one_gib_keeps_four_versions_while_auto_accepts_fifth() {
     let mib = 1_048_576;
-    let quota = crate::production::ProductionRendererConfig::default().target_budget_bytes;
+    let config = crate::production::ProductionRendererConfig {
+        target_budget_bytes: 1024 * mib,
+        ..Default::default()
+    }
+    .sanitized();
+    let quota = config.target_budget_bytes;
     assert_eq!(quota, 1024 * mib);
     let plan = layout([3840, 2160], true);
     let bytes = plan.logical_bytes();
     assert_eq!(bytes, 232_243_200);
     assert_eq!(2 * bytes, 464_486_400);
     assert_eq!(3 * bytes, 696_729_600);
+    let elastic = ResourceBudget::elastic();
+    let versions = std::array::from_fn::<_, 5, _>(|_| elastic.reserve(bytes).unwrap());
+    assert_eq!(elastic.used_bytes(), 5 * bytes);
+    assert_eq!(elastic.limit_bytes(), 5 * bytes);
+    drop(versions);
+    assert_eq!(elastic.used_bytes(), 0);
     let smaller = ResourceBudget::with_initial(384 * mib, 0).0;
     let held = smaller.reserve(bytes).unwrap();
     assert!(matches!(

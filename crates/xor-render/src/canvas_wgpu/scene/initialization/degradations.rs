@@ -14,7 +14,9 @@ pub(super) fn messages(
         vec!["共享设备未启用 GPU 时间戳查询；仅报告 CPU 命令编码耗时".into()]
     };
     if config.gpu_spatial_visibility && !spatial_enabled {
-        degradations.push(if visibility_enabled {
+        degradations.push(if lod_enabled {
+            "当前使用逐实例 GPU LOD 筛选，未执行独立空间树遍历".into()
+        } else if visibility_enabled {
             "空间遍历需要获准的八个 Compute Storage/十个绑定；当前降为线性 GPU 筛选".into()
         } else {
             "空间遍历需要启用 GPU 可见性；当前保持直接路径".into()
@@ -31,4 +33,23 @@ pub(super) fn messages(
         );
     }
     degradations
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn actual_lod_route_is_distinct_from_an_unsupported_device() {
+        let config = ProductionRendererConfig {
+            gpu_spatial_visibility: true,
+            gpu_mesh_lod: true,
+            ..Default::default()
+        };
+        let lod = messages(config, true, true, false, true, true);
+        assert_eq!(lod.len(), 1);
+        assert!(lod[0].contains("逐实例 GPU LOD"));
+        let missing = messages(config, true, true, false, false, true);
+        assert!(missing[0].contains("Compute Storage"));
+    }
 }

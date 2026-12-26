@@ -1,13 +1,13 @@
 //! 计划先锁定可复用owner并消费新租约，图预检可看到真实身份而GPU尚未创建。
 use super::{
-    requests::requests, AttachmentAllocation, AttachmentPool, AttachmentRequest, AttachmentRole,
-    FrameTargetLayout,
+    AttachmentAllocation, AttachmentPool, AttachmentRequest, AttachmentRole, FrameTargetLayout,
+    requests::requests,
 };
 #[cfg(test)]
 use crate::canvas_wgpu::resource_budget::ResourceReservation;
 use crate::canvas_wgpu::{
-    resource_budget::{ResourceBudget, ResourceBudgetError, ResourceLease},
     CanvasRenderError,
+    resource_budget::{ResourceBudget, ResourceBudgetError, ResourceLease},
 };
 use std::sync::Arc;
 
@@ -69,14 +69,9 @@ impl AdmittedTargetAllocations {
             .filter(|(_, owner)| owner.is_none())
             .try_fold(0u64, |a, (r, _)| a.checked_add(r.key.logical_bytes().ok()?))
             .ok_or(CanvasRenderError::FrameTargetCapacityOverflow)?;
-        let mut reservation = match budget.reserve(bytes) {
-            Err(ResourceBudgetError::Capacity { .. }) => {
-                pool.evict_idle();
-                budget.reserve(bytes)
-            }
-            result => result,
-        }
-        .map_err(|error| budget_error(error, bytes))?;
+        let mut reservation = pool
+            .reserve(budget, bytes)
+            .map_err(|error| budget_error(error, bytes))?;
         let entries = requests
             .into_iter()
             .zip(selections)

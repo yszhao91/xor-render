@@ -138,10 +138,10 @@ fn diffuse_transfer_samples_local_light_and_keeps_weather_surface() {
     for canopy in [false, true] {
         s.environment.weather_shelter = capture([-20.; 3], red, canopy);
         r.set_scene(&s);
-        let a = fixture::draw(&mut r, &gpu, &s, "transfer-red");
+        let a = fixture::draw(&mut r, &gpu, &s, &format!("transfer-red-canopy-{canopy}"));
         s.environment.weather_shelter = capture([-20.; 3], green, canopy);
         r.set_scene(&s);
-        let b = fixture::draw(&mut r, &gpu, &s, "transfer-green");
+        let b = fixture::draw(&mut r, &gpu, &s, &format!("transfer-green-canopy-{canopy}"));
         assert_eq!(before.raw[1], a.raw[1]);
         assert_eq!(a.raw[1], b.raw[1]);
         let mut changed = 0;

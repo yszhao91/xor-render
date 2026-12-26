@@ -51,6 +51,8 @@ pub(in crate::canvas_wgpu::scene) fn compose_with_lightmaps(
     if !layers {
         return source;
     }
+    // 绒面与各向异性材质显式沿用完整直射处理，包括已绑定清漆的组合族。
+    super::material_evaluation::independent_lobes(&mut source);
     let marker = "    let occlusion =";
     assert!(source.contains(marker));
     source=source.replace(marker,"    surface_lobes=sample_surface_lobes(input,material,front,normal,uv_dx,uv_dy,world_dx,world_dy);

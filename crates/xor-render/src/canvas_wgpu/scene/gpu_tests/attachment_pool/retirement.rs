@@ -83,3 +83,60 @@ fn attachment_pool_held_host_rejects_before_mutation_and_cancel_unlocks_original
     drop(renderer);
     assert_eq!(budget.used_bytes(), 0);
 }
+
+#[test]
+#[ignore = "真实GPU：跨分辨率历史申请不能驱逐在途读者，释放后同额度可重试"]
+fn attachment_pool_history_reservation_collects_only_after_last_host() {
+    let context = context();
+    let fixed = super::super::target_budget::support::uniform_capacity(context.device()) + 4 + 8;
+    // 两个尺寸仅有 HDR 与深度随像素增长，每像素 12 B。
+    let old = 64 * 48 * 12;
+    let limit = fixed + old + 32 * 24 * 12;
+    let mut renderer = renderer(&context, limit);
+    let budget = renderer.scene.target_budget.clone();
+    encode(&mut renderer, &context, [64, 48], true)
+        .unwrap()
+        .submit(&context);
+    settle(&mut renderer, &context);
+    let held = encode(&mut renderer, &context, [64, 48], true).unwrap();
+    let previous = renderer.scene.targets.as_ref().unwrap().test_hdr_owner();
+    encode(&mut renderer, &context, [32, 24], true)
+        .unwrap()
+        .submit(&context);
+    settle(&mut renderer, &context);
+    let current = renderer.scene.targets.as_ref().unwrap().test_hdr_owner();
+    let history = 2 * 17 * 32 * 24 + 4096;
+    assert_eq!(budget.used_bytes(), limit);
+    assert!(
+        renderer
+            .scene
+            .target_pool
+            .reserve(&budget, history)
+            .is_err()
+    );
+    assert!(previous.upgrade().is_some());
+    drop(held);
+    settle(&mut renderer, &context);
+    assert_eq!(renderer.scene.target_pool.idle_bytes(), old);
+    let ticket = renderer
+        .scene
+        .target_pool
+        .reserve(&budget, history)
+        .unwrap();
+    assert_eq!(budget.used_bytes(), limit - old + history);
+    assert_eq!(renderer.scene.target_pool.snapshot().evicted_textures, 2);
+    assert!(previous.upgrade().is_none());
+    assert!(current.upgrade().is_some());
+    drop(ticket);
+    let actual = encode(&mut renderer, &context, [32, 24], true)
+        .unwrap()
+        .submit(&context);
+    assert_fresh(
+        "attachment-pool-history-pressure",
+        &actual,
+        &context,
+        [32, 24],
+    );
+    drop(renderer);
+    assert_eq!(budget.used_bytes(), 0);
+}

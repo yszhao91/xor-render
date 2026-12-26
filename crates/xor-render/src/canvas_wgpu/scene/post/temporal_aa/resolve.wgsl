@@ -39,13 +39,15 @@
         if !in_view(previous_uv) { return fallback; }
         motion_pixels = length((uv - previous_uv) * taa.current_rect.zw);
     }
-    if !history_taps_valid(previous_uv, proxy.id, predicted_distance) {
+    // 验证与颜色重建必须使用同一份已对齐的历史纹素坐标，只有通过覆盖重验才换坐标。
+    var history_texel = history_position(previous_uv);
+    if !history_taps_valid(history_texel, proxy.id, predicted_distance) {
         // 最近表面重投影失败时，仅允许慢于每帧 1/8 像素的覆盖在原像素重验。
         // 仍需检查旧层本身，不能凭最近代理的速度放行远层。快速运动只重建当前帧。
         if !neighbors.edge || motion_pixels > 0.125 || !coverage_history(pixel,uv,neighbors.multi_surface) { return fallback; }
-        previous_uv = uv;
+        history_texel = history_position(uv);
     }
-    var history = history_color(previous_uv);
+    var history = history_color(history_texel);
     if !finite3(history) { return fallback; }
     // 将直接光邻域整体平移到当前间接光，避免平坦接收面把反射色裁掉。
     let shift = ycocg(indirect);

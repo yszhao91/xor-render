@@ -1,8 +1,8 @@
 //! 所有活版本及尚未消费的预留共用一个原子收费计数器。
 use super::{lease::ResourceLease, reservation::ResourceReservation};
 use std::sync::{
-    atomic::{AtomicU64, Ordering},
     Arc,
+    atomic::{AtomicU64, Ordering},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,8 +19,15 @@ pub(in crate::canvas_wgpu) enum ResourceBudgetError {
 }
 
 #[derive(Debug)]
+enum Capacity {
+    Fixed(u64),
+    // 各读者共享同一个容量水位。该数字仅供准入与回收调度，不转为物理分配尺寸。
+    Elastic(AtomicU64),
+}
+
+#[derive(Debug)]
 pub(super) struct Account {
-    pub limit: u64,
+    capacity: Capacity,
     pub charged: AtomicU64,
     next_id: AtomicU64,
 }
@@ -47,7 +54,7 @@ impl ResourceBudget {
             .expect("固定初始资源数量不能耗尽身份");
         let budget = Self {
             account: Arc::new(Account {
-                limit,
+                capacity: Capacity::Fixed(limit),
                 charged: AtomicU64::new(initial),
                 next_id: AtomicU64::new(next_id),
             }),
@@ -68,21 +75,57 @@ impl ResourceBudget {
         (budget, lease)
     }
 
+    /// 空账本按实际活跃请求增长。显式配额仍通过 with_initial 构造。
+    pub(in crate::canvas_wgpu) fn elastic() -> Self {
+        Self {
+            account: Arc::new(Account {
+                capacity: Capacity::Elastic(AtomicU64::new(0)),
+                charged: AtomicU64::new(0),
+                next_id: AtomicU64::new(0),
+            }),
+        }
+    }
+
     /// 整批新增分配只做一次准入；拒绝不会分配GPU资源或改变计数器。
     pub(in crate::canvas_wgpu) fn reserve(
         &self,
         bytes: u64,
+    ) -> Result<ResourceReservation, ResourceBudgetError> {
+        self.try_reserve(bytes, true)
+    }
+
+    /// 带缓存的调用方先尝试已有容量，给空闲资源一次实际退役机会。
+    pub(in crate::canvas_wgpu) fn reserve_existing(
+        &self,
+        bytes: u64,
+    ) -> Result<ResourceReservation, ResourceBudgetError> {
+        self.try_reserve(bytes, false)
+    }
+
+    fn try_reserve(
+        &self,
+        bytes: u64,
+        allow_growth: bool,
     ) -> Result<ResourceReservation, ResourceBudgetError> {
         let mut current = self.account.charged.load(Ordering::Acquire);
         loop {
             let required = current
                 .checked_add(bytes)
                 .ok_or(ResourceBudgetError::ArithmeticOverflow)?;
-            if required > self.account.limit {
-                return Err(ResourceBudgetError::Capacity {
-                    required_bytes: required,
-                    limit_bytes: self.account.limit,
-                });
+            let limit_bytes = self.limit_bytes();
+            if required > limit_bytes {
+                match &self.account.capacity {
+                    Capacity::Elastic(high) if allow_growth => {
+                        // 只提高逻辑水位。其它线程可能同时归还或申请，收费仍须通过下方 CAS。
+                        high.fetch_max(required, Ordering::AcqRel);
+                    }
+                    _ => {
+                        return Err(ResourceBudgetError::Capacity {
+                            required_bytes: required,
+                            limit_bytes,
+                        });
+                    }
+                }
             }
             match self.account.charged.compare_exchange_weak(
                 current,
@@ -102,7 +145,10 @@ impl ResourceBudget {
     }
 
     pub(in crate::canvas_wgpu) fn limit_bytes(&self) -> u64 {
-        self.account.limit
+        match &self.account.capacity {
+            Capacity::Fixed(limit) => *limit,
+            Capacity::Elastic(high) => high.load(Ordering::Acquire),
+        }
     }
 }
 

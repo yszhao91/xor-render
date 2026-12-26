@@ -17,8 +17,7 @@ fn valid_history_pixel(tap: vec2<i32>, token: u32, predicted_distance: f32) -> b
     return finite(distance) && abs(distance - predicted_distance) <= taa.response.z * predicted_distance;
 }
 
-fn history_taps_valid(uv: vec2<f32>, token: u32, predicted_distance: f32) -> bool {
-    let position = history_position(uv);
+fn history_taps_valid(position: vec2<f32>, token: u32, predicted_distance: f32) -> bool {
     let base = vec2<i32>(floor(position));
     let fraction = fract(position);
     if all(fraction == vec2<f32>(0.0)) {
@@ -64,14 +63,18 @@ fn coverage_history(pixel: vec2<i32>, uv: vec2<f32>, layered: bool) -> bool {
     return false;
 }
 
-fn history_color(uv: vec2<f32>) -> vec3<f32> {
-    let position = history_position(uv);
+fn history_color(position: vec2<f32>) -> vec3<f32> {
     let base = vec2<i32>(floor(position));
     let fraction = fract(position);
     let a = textureLoad(previous_color, previous_pixel(base), 0).rgb;
     // 稳定机位或整数位移只有一个有效采样，不读取其余三个无权重的颜色。
     if all(fraction == vec2<f32>(0.0)) { return a; }
+    // 纯水平或垂直运动时，正交方向的样本未通过身份验证且权重恒为零，绝不读取。
+    if fraction.x == 0.0 {
+        return mix(a,textureLoad(previous_color,previous_pixel(base+vec2<i32>(0,1)),0).rgb,fraction.y);
+    }
     let b = textureLoad(previous_color, previous_pixel(base + vec2<i32>(1, 0)), 0).rgb;
+    if fraction.y == 0.0 {return mix(a,b,fraction.x);}
     let c = textureLoad(previous_color, previous_pixel(base + vec2<i32>(0, 1)), 0).rgb;
     let d = textureLoad(previous_color, previous_pixel(base + vec2<i32>(1, 1)), 0).rgb;
     return mix(mix(a, b, fraction.x), mix(c, d, fraction.x), fraction.y);

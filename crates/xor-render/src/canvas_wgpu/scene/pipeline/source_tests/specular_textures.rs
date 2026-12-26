@@ -29,7 +29,7 @@ fn e77_specular_texture_families_preserve_sampling_and_base_contract() {
                     let fs = &source[source.find("fn fs_scene(").unwrap()..];
                     assert!(
                         fs.find("sample_material_specular(input").unwrap()
-                            < fs.find("apply_alpha_mask(material, coverage)").unwrap()
+                            > fs.find("apply_alpha_mask(material, coverage)").unwrap()
                     );
                     let mut ordinals = module
                         .global_variables

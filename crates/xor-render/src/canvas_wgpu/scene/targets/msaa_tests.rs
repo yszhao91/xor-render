@@ -32,12 +32,23 @@ fn msaa_replaces_depth_and_adds_one_color_without_multisampling_post_or_shadow()
 }
 
 #[test]
-fn four_k_msaa_old_new_peak_is_rejected_by_unchanged_one_gib_quota() {
-    let quota = ProductionRendererConfig::default().target_budget_bytes;
+fn four_k_msaa_old_new_peak_grows_only_for_automatic_capacity() {
+    let quota = ProductionRendererConfig {
+        target_budget_bytes: 1 << 30,
+        ..Default::default()
+    }
+    .sanitized()
+    .target_budget_bytes;
     assert_eq!(quota, 1024 * 1024 * 1024);
     let plan = layout([3840, 2160], true, true, SceneMsaaMode::Msaa4x);
     let oracle = (8_u64 + 4 * 8 + 4 * 4 + 16 + 4) * 3840 * 2160;
     assert_eq!(plan.logical_bytes(), oracle);
+    let elastic = ResourceBudget::elastic();
+    let old = elastic.reserve(oracle).unwrap();
+    let new = elastic.reserve(oracle).unwrap();
+    assert_eq!(elastic.used_bytes(), 2 * oracle);
+    drop((old, new));
+    assert_eq!(elastic.used_bytes(), 0);
     let budget = ResourceBudget::with_initial(quota, 0).0;
     let reader = budget.reserve(oracle).unwrap();
     assert!(budget.reserve(oracle).is_err());

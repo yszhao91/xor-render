@@ -1,5 +1,8 @@
 //! 有限真实Texture缓存；闲置缓存也收费，绝不预支在途或旧绑定的未来退款。
 use super::{AttachmentAllocation, AttachmentKey};
+use crate::canvas_wgpu::resource_budget::{
+    ResourceBudget, ResourceBudgetError, ResourceReservation,
+};
 use std::sync::Arc;
 
 const MAX_RECORDS: usize = 64;
@@ -52,8 +55,23 @@ impl AttachmentPool {
         }
         self.entries.push(owner.clone());
     }
+    /// 帧附件、运动数据和颜色历史共享同一账本。仅容量不足时回收池独占的纹理，
+    /// 再按实际释放的费用重试一次。已选中或仍在途的附件始终持有引用。
+    pub(in crate::canvas_wgpu::scene) fn reserve(
+        &mut self,
+        budget: &ResourceBudget,
+        bytes: u64,
+    ) -> Result<ResourceReservation, ResourceBudgetError> {
+        match budget.reserve_existing(bytes) {
+            Err(ResourceBudgetError::Capacity { .. }) => {
+                self.evict_idle();
+                budget.reserve(bytes)
+            }
+            result => result,
+        }
+    }
     /// 仅在新准入不足时执行安全GC；不改变任何active资源或业务权威状态。
-    pub(super) fn evict_idle(&mut self) {
+    fn evict_idle(&mut self) {
         let before = self.entries.len();
         self.entries
             .retain(|owner| !AttachmentAllocation::is_idle(owner));

@@ -96,6 +96,8 @@ impl SceneRenderer {
             live_capacity_bytes: live_targets,
             retained_capacity_bytes: live_targets.saturating_sub(current_targets),
             budget_bytes: self.target_budget.limit_bytes(),
+            automatic_growth: self.config.target_budget_bytes
+                == crate::production::ProductionRendererConfig::AUTO_TARGET_BUDGET,
             resource_count: self
                 .targets
                 .as_ref()

@@ -135,11 +135,7 @@ pub(in crate::canvas_wgpu::scene) fn shader_source_with_material_quality(
         } else {
             include_str!("../shaders/local_lights_uniform.wgsl")
         },
-        if statistics || footprint {
-            include_str!("../shaders/scene_surface_statistics.wgsl")
-        } else {
-            include_str!("../shaders/scene_surface.wgsl")
-        },
+        &super::material_evaluation::main_fragment(statistics || footprint),
         if storage {
             concat!(
                 include_str!("../shaders/visibility_vertex.wgsl"),

@@ -6,18 +6,21 @@ fn temporal_all_alive_candidate_input_and_held_reader_cannot_refund_early() {
     let layout = TemporalLayout::new(&wgpu::Limits::default(), 1, true).unwrap();
     let (scene, _) = ResourceBudget::with_initial(layout.source_bytes * 3, 0);
     let (target, _) = ResourceBudget::with_initial(layout.view_bytes * 3 + 48, 0);
-    let first = TemporalLeases::admit(layout, &scene, &target, true).unwrap();
+    let first =
+        TemporalLeases::admit(layout, &scene, &target, &mut Default::default(), true).unwrap();
     let submitted = first.candidate.clone();
     drop(first);
     assert_eq!(scene.used_bytes(), layout.source_bytes);
-    let second = TemporalLeases::admit(layout, &scene, &target, true).unwrap();
+    let second =
+        TemporalLeases::admit(layout, &scene, &target, &mut Default::default(), true).unwrap();
     let held_input = second.input.clone();
-    assert!(TemporalLeases::admit(layout, &scene, &target, true).is_err());
+    assert!(TemporalLeases::admit(layout, &scene, &target, &mut Default::default(), true).is_err());
     drop(second);
     assert_eq!(scene.used_bytes(), layout.source_bytes * 2);
-    assert!(TemporalLeases::admit(layout, &scene, &target, true).is_err());
+    assert!(TemporalLeases::admit(layout, &scene, &target, &mut Default::default(), true).is_err());
     drop(submitted);
-    let third = TemporalLeases::admit(layout, &scene, &target, true).unwrap();
+    let third =
+        TemporalLeases::admit(layout, &scene, &target, &mut Default::default(), true).unwrap();
     drop((third, held_input));
     assert_eq!(scene.used_bytes(), 0);
     assert_eq!(target.used_bytes(), 0);
@@ -33,7 +36,7 @@ fn temporal_exact_joint_domains_accept_and_one_byte_rejects_atomically() {
     ] {
         let (scene, _) = ResourceBudget::with_initial(scene_bytes, 0);
         let (target, _) = ResourceBudget::with_initial(target_bytes, 0);
-        let result = TemporalLeases::admit(layout, &scene, &target, true);
+        let result = TemporalLeases::admit(layout, &scene, &target, &mut Default::default(), true);
         assert_eq!(result.is_ok(), accepted);
         drop(result);
         assert_eq!(scene.used_bytes(), 0);
@@ -41,7 +44,8 @@ fn temporal_exact_joint_domains_accept_and_one_byte_rejects_atomically() {
     }
     let (scene, _) = ResourceBudget::with_initial(layout.source_bytes * 2, 0);
     let (target, _) = ResourceBudget::with_initial(layout.view_bytes, 0);
-    let attrs = TemporalLeases::admit(layout, &scene, &target, false).unwrap();
+    let attrs =
+        TemporalLeases::admit(layout, &scene, &target, &mut Default::default(), false).unwrap();
     assert!(attrs.capture.is_none());
 }
 

@@ -78,6 +78,7 @@ fn clearcoat_all_fixed_families_validate_dual_statistics_and_unchanged_base_outp
                             .unwrap()
                             < fragment.find("load_material(input)").unwrap()
                     );
+                    assert!(source.contains("const INDEPENDENT_LIGHT_LOBES = true;"));
                     assert!(source.contains("coat.weight*clearcoat_light_without_f"));
                     if full {
                         assert!(source.contains("clamp(dfg.x+dfg.y,0.0,1.0)"));

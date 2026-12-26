@@ -12,7 +12,7 @@ fn temporal_color_exact_all_alive_budget_and_last_reader_refund_are_atomic() {
     assert_eq!(bytes, 2 * 595 + 4096);
     for (limit, accepted) in [(bytes, true), (bytes - 1, false)] {
         let (budget, _) = ResourceBudget::with_initial(limit, 0);
-        let plan = ColorLeases::admit(layout, &budget);
+        let plan = ColorLeases::admit(layout, &budget, &mut Default::default());
         assert_eq!(plan.is_ok(), accepted);
         if let Ok(plan) = &plan {
             assert_eq!(budget.used_bytes(), bytes);
@@ -33,7 +33,7 @@ fn temporal_color_exact_all_alive_budget_and_last_reader_refund_are_atomic() {
         assert_eq!(budget.used_bytes(), 0);
     }
     let (budget, _) = ResourceBudget::with_initial(bytes * 2, 0);
-    let first = ColorLeases::admit(layout, &budget).unwrap();
+    let first = ColorLeases::admit(layout, &budget, &mut Default::default()).unwrap();
     let immutable = first.candidate.clone();
     // 旧BG实际读四input、candidateColor及UB；别名保owner但不重复收费。
     let reader = (
@@ -43,14 +43,14 @@ fn temporal_color_exact_all_alive_budget_and_last_reader_refund_are_atomic() {
     );
     drop(first);
     assert_eq!(budget.used_bytes(), bytes);
-    let second = ColorLeases::admit(layout, &budget).unwrap();
+    let second = ColorLeases::admit(layout, &budget, &mut Default::default()).unwrap();
     assert_eq!(budget.used_bytes(), bytes * 2);
-    assert!(ColorLeases::admit(layout, &budget).is_err());
+    assert!(ColorLeases::admit(layout, &budget, &mut Default::default()).is_err());
     drop(reader);
     assert_eq!(budget.used_bytes(), bytes + 595);
-    assert!(ColorLeases::admit(layout, &budget).is_err());
+    assert!(ColorLeases::admit(layout, &budget, &mut Default::default()).is_err());
     drop(immutable);
-    let third = ColorLeases::admit(layout, &budget).unwrap();
+    let third = ColorLeases::admit(layout, &budget, &mut Default::default()).unwrap();
     drop((third, second));
     assert_eq!(budget.used_bytes(), 0);
 }

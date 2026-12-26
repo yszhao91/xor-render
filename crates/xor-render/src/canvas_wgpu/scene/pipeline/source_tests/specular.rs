@@ -47,9 +47,11 @@ fn e77_specular_material_abi_and_all_scalar_shader_contract() {
         };
         assert!(surface.validate_specular(&explicit).is_err());
     }
-    assert!(RenderMaterialSurface { unlit: true, ..old }
-        .validate_specular(&explicit)
-        .is_err());
+    assert!(
+        RenderMaterialSurface { unlit: true, ..old }
+            .validate_specular(&explicit)
+            .is_err()
+    );
     for quality in [
         SpecularAaMode::Disabled,
         SpecularAaMode::GeometricAndTexture,
@@ -78,10 +80,14 @@ fn e77_specular_material_abi_and_all_scalar_shader_contract() {
                         [0, 16, 32, 48, 64, 80, 96, 112, 128, 144, 160, 176, 192, 208]
                     );
                     assert!(source.contains("dielectric_specular_fresnel"));
+                    assert_eq!(
+                        source.contains("const INDEPENDENT_LIGHT_LOBES = true;"),
+                        coated
+                    );
                     let fs = &source[source.find("fn fs_scene(").unwrap()..];
                     assert!(
                         fs.find("material_specular(material)").unwrap()
-                            < fs.find("apply_alpha_mask(material, coverage)").unwrap()
+                            > fs.find("apply_alpha_mask(material, coverage)").unwrap()
                     );
                     // scalar-only族没有任何新增贴图/采样Uniform，弱设备原路径仍成立。
                     assert!(!source.contains("@binding(23)"));

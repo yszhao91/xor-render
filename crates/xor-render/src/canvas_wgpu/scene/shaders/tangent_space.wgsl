@@ -1,9 +1,5 @@
 // MikkTSpace基在顶点单位化后独立插值；映射方向和最终基组合分别安全归一化。
 fn surface_normal(input: SceneOutput, material: MaterialParams, front: bool, uv_dx: vec2<f32>, uv_dy: vec2<f32>, world_dx: vec3<f32>, world_dy: vec3<f32>) -> vec3<f32> {
-    // 在分支前采样保持导数处于一致控制流；无normal纹理时不使用RGBA8近似中性值。
-    var mapped = textureSampleGrad(normal_texture, normal_sampler, slot_uv(input.uv, 1u),
-        uv_dx * material_sampling.scale_01.zw, uv_dy * material_sampling.scale_01.zw).xyz * 2.0 - 1.0;
-    mapped = scaled_tangent_normal(mapped, material.pbr.w);
     var normal = input.normal;
     if material.flags.y > 0.5 && !front {
         // glTF双面合同只反转N，T/B保留原表面参数化方向。
@@ -12,6 +8,10 @@ fn surface_normal(input: SceneOutput, material: MaterialParams, front: bool, uv_
     if material.flags.z < 0.5 {
         return stable_normalize(normal, vec3<f32>(0.0, 1.0, 0.0));
     }
+    // 只有使用贴图的材质才读取法线。导数由覆盖判断之前的入口显式传入。
+    var mapped = textureSampleGrad(normal_texture, normal_sampler, slot_uv(input.uv, 1u),
+        uv_dx * material_sampling.scale_01.zw, uv_dy * material_sampling.scale_01.zw).xyz * 2.0 - 1.0;
+    mapped = scaled_tangent_normal(mapped, material.pbr.w);
     if material_sampling.coordinates[1].normal_frame != 0u {
         let n = stable_normalize(normal, vec3<f32>(0.0, 1.0, 0.0));
         // 用联合正尺度归一化导数，不除det、不按绝对世界/UV尺度猜退化。

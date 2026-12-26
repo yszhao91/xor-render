@@ -194,11 +194,7 @@ pub(in crate::canvas_wgpu::scene) fn source_for_quality_layout(
         source.push_str(" -> SurfaceValues");
     }
     source.push_str(" {\n");
-    source.push_str(if with_frame {
-        include_str!("surface_fragment_statistics.wgsl")
-    } else {
-        include_str!("surface_fragment.wgsl")
-    });
+    super::super::pipeline::material_evaluation::append_surface(&mut source, with_frame);
     if !fields.is_empty() {
         source.push_str("var result: SurfaceValues;\n");
         source.push_str(&writes);

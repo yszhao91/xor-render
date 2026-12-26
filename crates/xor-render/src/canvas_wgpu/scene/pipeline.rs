@@ -27,6 +27,7 @@ pub(in crate::canvas_wgpu::scene) mod feedback;
 mod initialization;
 mod lighting_layout;
 mod lighting_layout_local;
+pub(super) mod material_evaluation;
 pub(super) mod moon;
 pub(in crate::canvas_wgpu::scene) mod native_lines;
 mod normal_moment_limits;

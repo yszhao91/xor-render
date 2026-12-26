@@ -41,12 +41,12 @@ fn surface_normal_frame(input: SceneOutput, material: MaterialParams, front: boo
 fn surface_normal_and_frame(input: SceneOutput, material: MaterialParams, front: bool,
     uv_dx: vec2<f32>, uv_dy: vec2<f32>, world_dx: vec3<f32>, world_dy: vec3<f32>
 ) -> SurfaceNormalResult {
+    let frame = surface_normal_frame(input, material, front, uv_dx, uv_dy, world_dx, world_dy);
+    if !frame.uses_texture { return SurfaceNormalResult(frame.fallback, frame.columns, false); }
     // actualRGBA/BC7 normal与旧路线采样和scale顺序一致，额外统计不改变作者法线方向。
     var mapped = textureSampleGrad(normal_texture, normal_sampler, slot_uv(input.uv, 1u),
         uv_dx * material_sampling.scale_01.zw, uv_dy * material_sampling.scale_01.zw).xyz * 2.0 - 1.0;
     mapped = scaled_tangent_normal(mapped, material.pbr.w);
-    let frame = surface_normal_frame(input, material, front, uv_dx, uv_dy, world_dx, world_dy);
-    if !frame.uses_texture { return SurfaceNormalResult(frame.fallback, frame.columns, false); }
     // 同旧sum的运算结合顺序；不把旧Mikk改为新的matmul/FMA误差来源。
     let combined = frame.columns[0] * mapped.x + frame.columns[1] * mapped.y + frame.columns[2] * mapped.z;
     return SurfaceNormalResult(stable_normalize(combined, frame.fallback), frame.columns, true);

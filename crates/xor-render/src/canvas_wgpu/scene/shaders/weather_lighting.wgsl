@@ -61,12 +61,18 @@ fn weather_diffuse_radiance(normal:vec3<f32>)->vec3<f32> {
 }
 fn weather_indirect_lighting(base:vec3<f32>,normal:vec3<f32>,view:vec3<f32>,metallic:f32,
     roughness:f32,occlusion:f32,optics:SpecularSurface)->vec3<f32> {
+    if occlusion==0.0 {return vec3<f32>(0.0);}
     let reflectance=physical_reflectance(base);
     let f0=mix(select(vec3<f32>(0.04),optics.f0,optics.enabled),reflectance,metallic);
     let f90=mix(select(vec3<f32>(1.0),optics.f90,optics.enabled),vec3<f32>(1.0),metallic);
     let nv=clamp(dot(normal,view),0.0,1.0);
     let fresnel=f0+(max(f0,f90*(1.0-roughness))-f0)*pow(1.0-nv,5.0);
     let reflection=weather_reflected_radiance(reflect(-view,normal),roughness);
-    let diffuse=reflectance*(1.0-metallic)*(vec3<f32>(1.0)-fresnel)*weather_diffuse_radiance(normal);
+    // 镜面仍看天空。漫反射系数全零时不访问三维传递场和云层光段，其他表面保留全部采样。
+    let diffuse_weight=reflectance*(1.0-metallic)*(vec3<f32>(1.0)-fresnel);
+    var diffuse=vec3<f32>(0.0);
+    if any(diffuse_weight!=vec3<f32>(0.0)) && glass_diffuse_transmission!=1.0 {
+        diffuse=diffuse_weight*weather_diffuse_radiance(normal);
+    }
     return (diffuse*(1.0-glass_diffuse_transmission)+fresnel*reflection)*occlusion;
 }

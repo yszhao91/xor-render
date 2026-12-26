@@ -1,13 +1,13 @@
 //! 同未来场景与宿主尺寸的历史准入；帧入口只组织顺序，不承载域参数装配。
 use super::SceneFrame;
 use crate::canvas_wgpu::{
+    CanvasRenderError, WgpuCanvasTarget,
     scene::{SceneTemporalPlan, SceneUpdatePlan, TemporalColorInputs, TemporalFrameInputs},
     uploads::FrameUploads,
     views::FrameViewsPlan,
-    CanvasRenderError, WgpuCanvasTarget,
 };
 pub(super) fn plan(
-    frame: &SceneFrame<'_>,
+    frame: &mut SceneFrame<'_>,
     target: &WgpuCanvasTarget<'_>,
     uploads: &FrameUploads<'_>,
     scene: &SceneUpdatePlan,

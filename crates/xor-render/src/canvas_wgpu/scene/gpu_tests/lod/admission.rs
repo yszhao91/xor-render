@@ -105,7 +105,7 @@ fn public_lod_joint_admission_rejects_before_asset_scene_commit() {
     let error = reject_unchanged(&mut denied, &device, &queue, "lod-m1-conflict");
     assert!(
         matches!(error,CanvasRenderError::InvalidSceneInstance { ref object_id,
-        reason:"LOD像素误差必须有限且为正；当前LOD与M1遮挡producer配置互斥" } if object_id=="__xor_lod_frame")
+        reason:"LOD像素误差必须有限且为正；单独M1与LOD互斥；M2只允许已排除多层seed的真实当前帧路线" } if object_id=="__xor_lod_frame")
     );
 
     // 实际requested whole-binding限2048B仍支持112B seed，20对象需2240B，规模仅20。
@@ -154,11 +154,13 @@ fn public_lod_joint_admission_rejects_before_asset_scene_commit() {
         &fallback_queue,
         std::slice::from_ref(&view),
     );
-    assert!(unsupported
-        .scene
-        .lod_active_views
-        .iter()
-        .all(|active| !*active));
+    assert!(
+        unsupported
+            .scene
+            .lod_active_views
+            .iter()
+            .all(|active| !*active)
+    );
     let mut config = fixture::config();
     config.gpu_mesh_lod = false;
     let mut reference = fixture::renderer(&fallback, &scene, &assets, config);

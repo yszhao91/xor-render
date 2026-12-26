@@ -73,8 +73,17 @@ fn shadow_multi_draw_matches_per_bin_images_depth_and_reduces_actual_api_calls()
                 assert_eq!(merged.multi_draw_indexed_indirect_count_calls, 0);
                 assert_eq!(original.multi_draw_indexed_indirect_calls, 0);
                 assert!(merged.indirect_indexed_draw_calls < original.indirect_indexed_draw_calls);
-                assert!(merged.pipeline_bind_calls < original.pipeline_bind_calls);
-                assert!(merged.geometry_page_bind_calls < original.geometry_page_bind_calls);
+                // 两条路径都按 PSO 和页切换绑定。合批不能改变状态边界，只减少绘制调用。
+                // 在逐批路径也必须命中缓存，避免两端同时退化为每个 bin 重绑。
+                assert!(original.pipeline_bind_calls > 0);
+                assert!(original.geometry_page_bind_calls > 0);
+                assert!(original.pipeline_bind_calls < original.indirect_indexed_draw_calls);
+                assert!(original.geometry_page_bind_calls < original.indirect_indexed_draw_calls);
+                assert_eq!(merged.pipeline_bind_calls, original.pipeline_bind_calls);
+                assert_eq!(
+                    merged.geometry_page_bind_calls,
+                    original.geometry_page_bind_calls
+                );
                 // 原单条数量=合批条目+剩余singleton；不是GPU活动实例/三角形数量。
                 let singletons =
                     merged.indirect_indexed_draw_calls - merged.multi_draw_indexed_indirect_calls;

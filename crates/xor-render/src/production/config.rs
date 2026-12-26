@@ -86,8 +86,8 @@ pub struct ProductionRendererConfig {
     pub environment_update_policy: super::EnvironmentUpdatePolicy,
     /// 灯表/目录/参数所有存活版本的逻辑容量预算，含编码和重放读者；不是全资源VRAM。
     pub local_lighting_budget_bytes: u64,
-    /// 帧附件所有存活版本的逻辑容量上限；含未提交/在途读者，不是驱动VRAM。
-    /// 默认1GiB在场景MSAA关闭时可容纳4K/Bloom/4096阴影三个版本；重配先联合准入。
+    /// 帧附件及未提交、在途版本的逻辑容量，单位 B。默认按需求增长。
+    /// 非 AUTO 值均为显式硬上限，含零及旧运行包写入的 1 GiB。设备限制始终有效。
     pub target_budget_bytes: u64,
     /// 材质纹理全部mip、fallback和旧读者版本的逻辑容量；不是驱动物理VRAM。
     /// 默认1GiB，零额度保持零，重载必须整体容纳旧新峰值。
@@ -140,6 +140,9 @@ pub struct ProductionRendererConfig {
 }
 
 impl ProductionRendererConfig {
+    /// 自动帧附件容量的线格式标记。只为当前请求分配资源，不预分配此字节数。
+    pub const AUTO_TARGET_BUDGET: u64 = u64::MAX;
+
     /// 把外部配置限制到着色器与 GPU 资源允许的安全范围。
     pub fn sanitized(mut self) -> Self {
         self.upload_staging_budget_bytes = self.upload_staging_budget_bytes.max(65536);
@@ -203,7 +206,7 @@ impl Default for ProductionRendererConfig {
             environment_max_evaluations: 192 * 1024 * 1024,
             environment_update_policy: super::EnvironmentUpdatePolicy::Immediate,
             local_lighting_budget_bytes: 64 * 1024 * 1024,
-            target_budget_bytes: 1024 * 1024 * 1024,
+            target_budget_bytes: Self::AUTO_TARGET_BUDGET,
             resident_texture_budget_bytes: 1024 * 1024 * 1024,
             material_texture_residency: super::MaterialTextureResidencyPolicy::Full,
             material_texture_streaming: Default::default(),

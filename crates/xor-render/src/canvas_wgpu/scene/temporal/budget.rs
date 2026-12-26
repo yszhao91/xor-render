@@ -128,6 +128,7 @@ impl TemporalLeases {
         layout: TemporalLayout,
         scene: &ResourceBudget,
         target: &ResourceBudget,
+        pool: &mut crate::canvas_wgpu::scene::targets::AttachmentPool,
         storage: bool,
     ) -> Result<Self, CanvasRenderError> {
         let scene_bytes = layout.source_bytes.checked_mul(2).ok_or_else(overflow)?;
@@ -138,8 +139,8 @@ impl TemporalLeases {
         let mut scene = scene
             .reserve(scene_bytes)
             .map_err(|e| budget_error(e, scene_bytes, "场景表与运动来源"))?;
-        let mut target = target
-            .reserve(target_bytes)
+        let mut target = pool
+            .reserve(target, target_bytes)
             .map_err(|e| budget_error(e, target_bytes, "附件与运动Uniform"))?;
         Ok(Self {
             candidate: scene.lease(layout.source_bytes).map_err(|_| overflow())?,

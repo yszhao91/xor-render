@@ -8,15 +8,15 @@ use super::{
     },
 };
 use crate::canvas_wgpu::{
+    CanvasRenderError,
     scene::{
-        resources::{SceneResourcePlan, SceneUpdatePlan},
         SceneRenderer,
+        resources::{SceneResourcePlan, SceneUpdatePlan},
     },
     uploads::FrameUploads,
-    CanvasRenderError,
 };
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 impl SceneRenderer {
     /// 只在本次实际Render图commit后替换；NoRender调用者保留旧目录票据。
@@ -71,7 +71,7 @@ impl SceneRenderer {
         }
     }
     pub(in crate::canvas_wgpu) fn plan_scene_temporal(
-        &self,
+        &mut self,
         device: &wgpu::Device,
         uploads: &FrameUploads<'_>,
         future: &SceneUpdatePlan,
@@ -91,10 +91,11 @@ impl SceneRenderer {
             },
             self.instance_buffers.resource_budget(),
             &self.target_budget,
+            &mut self.target_pool,
         )
     }
     pub(in crate::canvas_wgpu) fn plan_recovery_temporal(
-        &self,
+        &mut self,
         device: &wgpu::Device,
         uploads: &FrameUploads<'_>,
         future: &SceneResourcePlan,
@@ -114,6 +115,7 @@ impl SceneRenderer {
             },
             self.instance_buffers.resource_budget(),
             &self.target_budget,
+            &mut self.target_pool,
         )
     }
     pub(in crate::canvas_wgpu) fn commit_temporal(

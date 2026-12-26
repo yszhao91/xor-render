@@ -50,6 +50,7 @@ fn e80_actual_surface_layer_shader_families_preserve_abi_and_uniform_derivatives
                 for b in [8, 9, 10] {
                     assert!(binding(&m, 2, b));
                 }
+                assert!(source.contains("const INDEPENDENT_LIGHT_LOBES = true;"));
                 let fs = source.split("fn fs_scene(").nth(1).unwrap();
                 assert!(
                     fs.find("let uv_dx = dpdx").unwrap()

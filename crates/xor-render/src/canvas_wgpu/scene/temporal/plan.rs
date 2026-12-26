@@ -1,20 +1,20 @@
 //! 正常/恢复的未来来源纯计划；先联合收费，再创建候选资源。
 use super::{
-    budget::{overflow, validate_capture_limits, TemporalLayout, TemporalLeases},
+    budget::{TemporalLayout, TemporalLeases, overflow, validate_capture_limits},
     color::{TemporalColorInputs, TemporalColorPlan},
     snapshot::TemporalState,
     view_key::{self, FrameHistoryKey, TemporalView},
 };
 use crate::canvas_wgpu::{
+    CanvasRenderError,
     uploads::{DeferredStagingPlan, FrameUploads},
     views::FrameViewsPlan,
-    CanvasRenderError,
 };
 use crate::canvas_world::CanvasWorldFrame;
 use crate::production::{
     TemporalColorGraphLayout, TemporalGraphBuffer, TemporalGraphBufferUsage, TemporalGraphLayout,
 };
-use std::sync::{atomic::Ordering, Arc};
+use std::sync::{Arc, atomic::Ordering};
 
 pub(in crate::canvas_wgpu) struct SceneTemporalPlan {
     pub(super) epoch: u64,
@@ -86,6 +86,7 @@ impl TemporalState {
         input: PlanInputs<'_>,
         scene_budget: &crate::canvas_wgpu::resource_budget::ResourceBudget,
         target_budget: &crate::canvas_wgpu::resource_budget::ResourceBudget,
+        pool: &mut crate::canvas_wgpu::scene::targets::AttachmentPool,
     ) -> Result<SceneTemporalPlan, CanvasRenderError> {
         let epoch = if input.changed {
             self.catalog_epoch.checked_add(1).ok_or_else(overflow)?
@@ -124,7 +125,8 @@ impl TemporalState {
         let limits = device.limits();
         validate_capture_limits(&limits, input.storage, input.vertex_storage)?;
         let layout = TemporalLayout::new(&limits, input.sources, input.storage)?;
-        let leases = TemporalLeases::admit(layout, scene_budget, target_budget, input.storage)?;
+        let leases =
+            TemporalLeases::admit(layout, scene_budget, target_budget, pool, input.storage)?;
         let staging = uploads.plan_deferred(layout.view_bytes)?;
         let color = TemporalColorPlan::plan(
             device,
@@ -133,6 +135,7 @@ impl TemporalState {
             input.color,
             color_epoch,
             target_budget,
+            pool,
         )?;
         let color_graph = color.as_ref().map_or_else(
             || Arc::new(TemporalColorGraphLayout::default()),

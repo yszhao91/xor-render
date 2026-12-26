@@ -133,18 +133,19 @@ fn submission(label: &str, actual: &WgpuCanvasRenderer, legacy: &WgpuCanvasRende
     fixture::diagnostics(&format!("{label}-legacy"), legacy);
     assert!(actual.diagnostics().capabilities.gpu_multi_draw);
     let work = actual.diagnostics().work;
-    assert!(
-        work.multi_draw_indexed_indirect_calls > 0,
-        "{label}须真实调用多绘制API"
-    );
-    assert!(
-        work.multi_draw_argument_commands >= u64::from(work.multi_draw_indexed_indirect_calls) * 2
-    );
-    assert_eq!(
-        legacy.diagnostics().work.multi_draw_indexed_indirect_calls,
-        0
-    );
-    assert_eq!(legacy.diagnostics().work.multi_draw_argument_commands, 0);
+    // 支持计数间接绘制的设备可压实同一组参数。分别检查固定组与计数组，
+    // 计数组报告的是可用参数上限，不能把它当作 GPU 实际绘制的几何数量。
+    let fixed = work.multi_draw_indexed_indirect_calls;
+    let counted = work.multi_draw_indexed_indirect_count_calls;
+    assert!(fixed + counted > 0, "{label}须真实调用多绘制API");
+    assert!(work.multi_draw_argument_commands >= u64::from(fixed) * 2);
+    assert!(work.multi_draw_count_max_argument_commands >= u64::from(counted) * 2);
+    let reference = legacy.diagnostics().work;
+    assert!(work.indirect_indexed_draw_calls < reference.indirect_indexed_draw_calls);
+    assert_eq!(reference.multi_draw_indexed_indirect_calls, 0);
+    assert_eq!(reference.multi_draw_argument_commands, 0);
+    assert_eq!(reference.multi_draw_indexed_indirect_count_calls, 0);
+    assert_eq!(reference.multi_draw_count_max_argument_commands, 0);
 }
 
 fn words(context: &Arc<GpuContext>, buffer: &wgpu::Buffer, label: &str) -> Vec<u32> {
