@@ -212,6 +212,18 @@ fn full_float_memo_matches_real_requests_and_releases_the_whole_bundle() {
     .unwrap()
     .with_screen_ao(true)
     .unwrap();
+    let split = layout.with_split(true).unwrap();
+    let actual = requests::requests(split);
+    assert_eq!(actual.len(), split.resource_count() as usize);
+    assert_eq!(
+        actual
+            .iter()
+            .map(|r| r.key.logical_bytes().unwrap())
+            .sum::<u64>(),
+        layout.logical_bytes() + 53 * 21 * 32
+    );
+    assert_eq!(split.logical_bytes(), layout.logical_bytes() + 53 * 21 * 32);
+    assert_eq!(split.with_split(false).unwrap(), layout);
     let with = layout.with_surface_memo(true).unwrap();
     let entries = requests::requests(with);
     assert_eq!(entries.len(), with.resource_count() as usize);

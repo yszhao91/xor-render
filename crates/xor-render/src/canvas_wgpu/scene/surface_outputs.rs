@@ -88,6 +88,40 @@ impl SurfaceOutputState {
                 .sum::<u32>()
     }
 
+    pub(super) fn supports_transmission(
+        &self,
+        mesh: &super::mesh::SceneMesh,
+        outputs: CanvasAuxiliaryOutputs,
+    ) -> bool {
+        let program = &self.program(outputs, true).producer;
+        // 使用装配阶段按 glass 标志建立的透射目录，避免每个视图重扫不透明批次。
+        mesh.glass.iter().all(|draw| {
+            mesh.batches[draw.batch]
+                .material_key
+                .program_digest()
+                .is_some_and(|id| !program.passthrough.contains(&id))
+        })
+    }
+    pub(super) fn complete(
+        &self,
+        outputs: CanvasAuxiliaryOutputs,
+        key: &super::materials::MaterialBindingKey,
+        raster: u8,
+    ) -> bool {
+        let Some(id) = key.program_digest() else {
+            return true;
+        };
+        self.program(outputs, true)
+            .producer
+            .specialized
+            .get(&(
+                id,
+                import_resources::family(key),
+                key.control_key().is_some(),
+                raster,
+            ))
+            .is_some_and(|v| v.complete)
+    }
     fn program(&self, outputs: CanvasAuxiliaryOutputs, temporal_aa: bool) -> &SurfaceOutputProgram {
         self.programs[programs::resolve_key(outputs, temporal_aa)]
             .as_ref()

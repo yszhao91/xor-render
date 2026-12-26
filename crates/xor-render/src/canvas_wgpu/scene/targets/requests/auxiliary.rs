@@ -18,8 +18,8 @@ pub(super) fn append(layout: FrameTargetLayout, out: &mut Vec<AttachmentRequest>
             immutable_zero: zero,
         });
     };
-    if layout.surface_memo {
-        for i in 0..3 {
+    if layout.surface_memo || layout.split {
+        for i in 0..if layout.split { 2 } else { 3 } {
             add(
                 SurfaceMemo(i),
                 extent,

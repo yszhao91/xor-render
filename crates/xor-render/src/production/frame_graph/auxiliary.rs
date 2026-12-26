@@ -25,4 +25,6 @@ pub struct AuxiliaryGraphLayout {
     accesses: Vec<AuxiliaryGraphAccess>,
     /// 仅由实际附件计划设置，表示同帧AO的源深度就是主相机原生深度。
     pub(crate) shared_main_depth: bool,
+    /// 两张 RGBA32F 的真实租约编号及逻辑字节数，按固定光和间接光排列。
+    pub(crate) split_light: Option<[(u64, u64); 2]>,
 }

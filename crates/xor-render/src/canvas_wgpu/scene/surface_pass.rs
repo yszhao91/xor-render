@@ -9,9 +9,9 @@ use crate::{
 };
 
 impl SceneRenderer {
-    #[cfg_attr(
-        debug_assertions,
-        expect(clippy::too_many_arguments, reason = "额外统计仅在开发构建可用")
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "主图携带当前视图的跨通道交接状态"
     )]
     pub(super) fn draw_surfaces<'a>(
         &'a self,
@@ -21,6 +21,7 @@ impl SceneRenderer {
         style: CanvasDisplayStyle,
         routes: SceneDrawRoutes<'a>,
         view: &FrameView,
+        split: bool,
         #[cfg(debug_assertions)] mut stats: Option<&mut super::gpu_timing::raster::RasterStudy>,
     ) -> RenderWorkStats {
         let mut work = RenderWorkStats::default();
@@ -84,6 +85,18 @@ impl SceneRenderer {
                 batch.double_sided,
                 self.skin_mirrored(base, batch.mirrored),
             );
+            if split
+                && batch.draw_domain == super::mesh::SceneDrawDomain::Scene
+                && batch.primitive.is_surface()
+                && (super::pipeline::main_layers::key(&batch.material_key, true) & !256) == 16
+                && self.surface_outputs.complete(
+                    view.auxiliary_outputs,
+                    &batch.material_key,
+                    raster,
+                )
+            {
+                continue;
+            }
             let surfaces = self.main_surface_for(
                 &batch.material_key,
                 batch.default_optics(),

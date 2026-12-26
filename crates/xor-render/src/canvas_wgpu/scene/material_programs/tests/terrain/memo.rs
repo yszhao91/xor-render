@@ -41,6 +41,15 @@ pub(super) fn validate_pair(recipe: &xor_asset::TerrainMaterialRecipe) {
         true,
         quality,
     );
+    let combined = generate_one(&p, ProgramConsumer::Main, 7)
+        .unwrap()
+        .apply(
+            producer.clone() + "\n// XOR_COMPLETE_TERRAIN\n",
+            ProgramConsumer::SurfaceRoughness,
+            true,
+        )
+        .unwrap();
+    verify_split(combined.host().to_owned(), quality, &limits);
     let producer = surface_memo::producer(producer) + "\n// XOR_COMPLETE_TERRAIN\n";
     let producer = generate_one(&p, ProgramConsumer::Main, 7)
         .unwrap()
@@ -94,6 +103,17 @@ fn opaque_material_and_wind_share_one_lighting_tail() {
             assert!(miss.contains("textureSampleGrad(base_color_texture,"));
             assert_eq!(fs.matches("var lit = indirect_environment(").count(), 1);
             super::super::shaders::validate(&main);
+            let src =
+                surface_outputs::test_author_surface_source(true, true, true, outputs, true, q);
+            verify_split(
+                if leaves {
+                    wind::shader::compose(src)
+                } else {
+                    src
+                },
+                q,
+                &limits,
+            );
             let surface = finish(surface_memo::producer(
                 surface_outputs::test_author_surface_source(true, true, true, outputs, true, q),
             ));
@@ -122,4 +142,22 @@ fn opaque_material_and_wind_share_one_lighting_tail() {
         );
         assert_eq!(surface_memo::link_receiver(src.clone(), &limits), src);
     }
+}
+
+/// 用真实生产拼装顺序核对光照只消费一次覆盖与天气，并且不提前读取 SSAO。
+fn verify_split(src: String, q: crate::production::SpecularAaMode, limits: &wgpu::Limits) {
+    use crate::canvas_wgpu::scene::{alpha_coverage, cloud_volume, split_light};
+    let src = split_light::compose(src, q, true);
+    let src = split_light::move_lights(cloud_volume::solar_receiver(
+        alpha_coverage::source::compose(&src, true),
+        limits,
+    ));
+    let fs = src.split_once("fn fs_surface(").unwrap().1;
+    assert_eq!(fs.matches("weather_deposition(").count(), 1);
+    assert_eq!(fs.matches("var lit = indirect_environment(").count(), 1);
+    assert!(fs.contains("input.interaction_lighting.x,true);"));
+    assert!(!fs.contains("screen_ao_visibility("));
+    assert!(fs.contains("result.ambient_light=vec4<f32>(indirect,split_transmission);"));
+    assert!(src.contains("@group(4) @binding(15)"));
+    super::super::shaders::validate(&src);
 }

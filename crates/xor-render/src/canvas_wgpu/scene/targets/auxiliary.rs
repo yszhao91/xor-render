@@ -21,6 +21,7 @@ pub(in crate::canvas_wgpu) struct AuxiliaryTargets {
     id_source: Option<Arc<AttachmentAllocation>>,
     motion_source: Option<Arc<AttachmentAllocation>>,
     predicted_source: Option<Arc<AttachmentAllocation>>,
+    split: Option<[Arc<AttachmentAllocation>; 2]>,
     memo: Option<[Arc<AttachmentAllocation>; 3]>,
     depth: Option<Arc<AttachmentAllocation>>,
     normal: Option<Arc<AttachmentAllocation>>,
@@ -71,10 +72,16 @@ impl AuxiliaryTargets {
                 get(AttachmentRole::SurfaceMemo(i as u8)).expect("三份同帧附件")
             })
         });
+        let split = layout.split.then(|| {
+            std::array::from_fn(|i| {
+                get(AttachmentRole::SurfaceMemo(i as u8)).expect("两份辐亮度系数")
+            })
+        });
         let leases = owners
             .into_iter()
             .filter_map(get)
             .chain(memo.iter().flatten().cloned())
+            .chain(split.iter().flatten().cloned())
             .map(|owner| owner.lease().clone())
             .collect();
         Some(Self {
@@ -90,11 +97,15 @@ impl AuxiliaryTargets {
             predicted: get(AttachmentRole::AuxiliaryPredictedDepth),
             leases,
             memo,
+            split,
             extent: [layout.width, layout.height],
             outputs: layout.auxiliary_outputs,
             sample_count: layout.scene_sample_count,
             temporal_aa: layout.temporal_aa,
         })
+    }
+    pub(in crate::canvas_wgpu::scene) fn split(&self) -> Option<[&wgpu::TextureView; 2]> {
+        self.split.as_ref().map(|a| a.each_ref().map(|b| b.view()))
     }
     pub(in crate::canvas_wgpu::scene) fn memo(
         &self,
@@ -181,9 +192,12 @@ impl AuxiliaryTargets {
             AttachmentRole::AuxiliaryId => self.id.as_deref(),
             AttachmentRole::AuxiliaryMotion => self.motion.as_deref(),
             AttachmentRole::AuxiliaryPredictedDepth => self.predicted.as_deref(),
-            AttachmentRole::SurfaceMemo(i) => {
-                self.memo.as_ref()?.get(i as usize).map(AsRef::as_ref)
-            }
+            AttachmentRole::SurfaceMemo(i) => self
+                .memo
+                .as_ref()
+                .and_then(|a| a.get(i as usize))
+                .or_else(|| self.split.as_ref()?.get(i as usize))
+                .map(AsRef::as_ref),
             _ => None,
         }
     }

@@ -41,6 +41,26 @@ pub(super) fn validate(
         }
     }
     let uniform = layout.uniform.ok_or_else(fail)?;
+    if let Some(pair) = aux.split_light {
+        // 同帧两个光照输出在 AO 期间仍存活，不得与任意表面或遮蔽资源别名。
+        if !aux.shared_main_depth || pair[0].0 == pair[1].0 {
+            return Err(fail());
+        }
+        for (id, size) in pair {
+            if [
+                0,
+                raw.allocation_id,
+                filtered.allocation_id,
+                uniform.allocation_id,
+            ]
+            .contains(&id)
+                || aux.accesses().iter().any(|a| a.texture.allocation_id == id)
+                || bytes.checked_mul(16) != Some(size)
+            {
+                return Err(fail());
+            }
+        }
+    }
     if uniform.allocation_id == raw.allocation_id
         || uniform.allocation_id == filtered.allocation_id
         || aux

@@ -119,12 +119,30 @@ pub(super) fn extend(
         let mut inputs = remap(&p.inputs);
         if k == P::HdrForward {
             for surface in &surfaces {
+                let mut writes = remap(&surface.outputs);
+                // 只在同帧 AO 重排后建立表面→主图边，普通 Resolve 不采样辐亮度。
+                if let (P::ScreenSurface, Some(pair)) = (kind(surface.id), auxiliary.split_light) {
+                    let [w, h] = layout.extent;
+                    for (allocation, bytes) in pair {
+                        let id = graph.create_resource(ResourceDesc {
+                            id: ResourceId(0),
+                            name: format!("surface_light_allocation_{allocation}"),
+                            resource_type: ResourceType::Texture,
+                            width: Some(w),
+                            height: Some(h),
+                            size: Some(bytes),
+                            transient: true,
+                        });
+                        writes.push((id, A::Write));
+                        inputs.push((id, A::Read));
+                    }
+                }
                 fg::assembly::add_pass(
                     &mut graph,
                     &mut out,
                     kind(surface.id),
                     remap(&surface.inputs),
-                    remap(&surface.outputs),
+                    writes,
                 );
             }
             fg::assembly::add_pass(

@@ -163,6 +163,7 @@ pub(in crate::production::frame_graph) fn build_with_scene_post_resources(
         fg::environment::attach(&mut graph, &mut mapped, environment)
     };
     hdr_inputs.extend_from_slice(&csm_inputs.lighting);
+    let surface_lighting = auxiliary.split_light.map(|_| hdr_inputs.clone());
     hdr_inputs.extend_from_slice(&count_inputs.raster);
     hdr_inputs.extend_from_slice(&geometry_inputs);
     hdr_inputs.extend_from_slice(&material_inputs.hdr);
@@ -198,6 +199,17 @@ pub(in crate::production::frame_graph) fn build_with_scene_post_resources(
     if auxiliary.enabled() {
         // 复用已导入的真实目录与producer输出，避免另一套选择状态或独立Scene权威。
         let mut inputs = geometry_inputs.clone();
+        // 提前着色与前向读同一环境、CSM、阴影、光表和云层暂存。SSAO 仍在其后。
+        if let Some(mut lighting) = surface_lighting {
+            lighting.extend(attachments.shadows.iter().map(|id| (*id, AccessMode::Read)));
+            if config.gpu_local_lights {
+                lighting.extend_from_slice(&lights.hdr);
+            }
+            if color.clouds {
+                lighting.push((color_inputs.candidate[0], AccessMode::Read));
+            }
+            inputs.extend(lighting);
+        }
         inputs.extend_from_slice(&temporal_inputs.raster);
         if temporal.enabled() && temporal.storage() {
             // motion VS读取当前真实Select行；不因已有indirect依赖而漏记这个Buffer。

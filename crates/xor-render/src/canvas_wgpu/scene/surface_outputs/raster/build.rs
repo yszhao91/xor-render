@@ -12,6 +12,7 @@ pub(super) struct RasterBuild<'a> {
     pub(super) temporal_aa: bool,
     pub(super) dynamic: bool,
     pub(super) writes_memo: bool,
+    pub(super) preserve_background: bool,
     pub(super) shader: wgpu::ShaderModule,
     pub(super) wind_layout: Option<wgpu::BindGroupLayout>,
     pub(super) control_layout: Option<wgpu::BindGroupLayout>,
@@ -86,7 +87,14 @@ impl<'a> RasterBuild<'a> {
             } else {
                 source
             };
-            crate::canvas_wgpu::scene::pipeline::finalize_surface_source(device, &source)
+            use crate::canvas_wgpu::scene::split_light;
+            let source = if split_light::active(pipelines, outputs, temporal_aa) {
+                let complete = author.is_none() || source.contains("// XOR_COMPLETE_TERRAIN");
+                split_light::compose(source, pipelines.material_quality, complete)
+            } else {
+                source
+            };
+            split_light::move_lights(pipeline::finalize_surface_source(device, &source))
         });
         #[cfg(test)]
         let observation_group =
@@ -143,6 +151,7 @@ impl<'a> RasterBuild<'a> {
             temporal_aa,
             dynamic,
             writes_memo,
+            preserve_background: author.is_some_and(|a| a.resource_family & 4 != 0),
             shader,
             wind_layout,
             control_layout,

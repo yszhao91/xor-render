@@ -53,6 +53,7 @@ pub(in crate::canvas_wgpu) mod material_probe;
 pub(in crate::canvas_wgpu) mod material_programs;
 mod materials;
 mod post_settings;
+mod split_light;
 mod surface_memo;
 pub(in crate::canvas_wgpu) use materials::lightmap::{LightmapFramePlan, LightmapSceneInputs};
 pub(in crate::canvas_wgpu) use resources::SceneResourceBase;

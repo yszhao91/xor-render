@@ -18,6 +18,7 @@ pub(in crate::canvas_wgpu) struct FrameTargetLayout {
     pub(super) temporal_aa: bool,
     pub(super) screen_ao: bool,
     pub(super) surface_memo: bool,
+    pub(in crate::canvas_wgpu::scene) split: bool,
     logical_bytes: u64,
 }
 
@@ -100,6 +101,7 @@ impl FrameTargetLayout {
             temporal_aa: false,
             screen_ao: false,
             surface_memo: false,
+            split: false,
             logical_bytes,
         })
     }
@@ -186,6 +188,24 @@ impl FrameTargetLayout {
         Ok(self)
     }
 
+    /// 两个 RGBA32F 系数附件，合计 32 B/像素，互斥于三附件试验。
+    pub(in crate::canvas_wgpu) fn with_split(
+        mut self,
+        enabled: bool,
+    ) -> Result<Self, CanvasRenderError> {
+        assert!(!enabled || !self.surface_memo);
+        if self.split != enabled {
+            let bytes = multiply(self.hdr_bytes, 4)?;
+            self.logical_bytes = if enabled {
+                add(self.logical_bytes, bytes)?
+            } else {
+                self.logical_bytes - bytes
+            };
+            self.split = enabled;
+        }
+        Ok(self)
+    }
+
     /// 每个像素三份 RGBA32F，和帧附件一起核算新旧租约的峰值。
     pub(in crate::canvas_wgpu) fn with_surface_memo(
         mut self,
@@ -217,6 +237,7 @@ impl FrameTargetLayout {
                     + 2 * u32::from(self.auxiliary_outputs.motion_vectors)
             }
             + 3 * u32::from(self.surface_memo)
+            + 2 * u32::from(self.split)
             + u32::from(self.screen_ao)
             + if self.temporal_aa {
                 3 + u32::from(self.scene_sample_count > 1)

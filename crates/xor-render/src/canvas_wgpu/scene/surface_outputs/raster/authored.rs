@@ -111,6 +111,7 @@ pub(in crate::canvas_wgpu::scene::surface_outputs) fn create_author_with_wind(
             result.specialized.insert(
                 (prefix.0, prefix.1, prefix.2, raster as u8),
                 SurfaceVariant {
+                    complete: source.source.host().contains("// XOR_COMPLETE_TERRAIN"),
                     direct,
                     visible,
                     owner,

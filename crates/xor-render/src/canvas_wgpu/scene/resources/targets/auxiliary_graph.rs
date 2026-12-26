@@ -40,7 +40,16 @@ impl SceneRenderer {
             }
             TargetFramePlan::NoRender => unreachable!(),
         };
-        let texture = |role| -> Option<AuxiliaryGraphTexture> {
+        let split = match plan {
+            TargetFramePlan::Replace { layout, .. } => layout.split,
+            TargetFramePlan::Reuse => self
+                .targets
+                .as_ref()
+                .and_then(|t| t.auxiliary.as_ref())
+                .is_some_and(|a| a.split().is_some()),
+            TargetFramePlan::NoRender => false,
+        };
+        let allocation = |role| {
             let (lease, format) = match plan {
                 TargetFramePlan::Replace { allocations, .. } => {
                     let role = if shared_main_depth && role == AttachmentRole::AuxiliaryDepthSource
@@ -63,6 +72,18 @@ impl SceneRenderer {
                 }
                 TargetFramePlan::NoRender => return None,
             };
+            Some((lease.id(), lease.bytes(), format))
+        };
+        let split_light = split.then(|| {
+            [0, 1].map(|i| {
+                let (id, bytes, format) = allocation(AttachmentRole::SurfaceMemo(i))
+                    .expect("同版表面必须有两份辐亮度附件");
+                debug_assert_eq!(format, wgpu::TextureFormat::Rgba32Float);
+                (id, bytes)
+            })
+        });
+        let texture = |role| -> Option<AuxiliaryGraphTexture> {
+            let (allocation_id, logical_bytes, format) = allocation(role)?;
             let format = match format {
                 wgpu::TextureFormat::Depth32Float => AuxiliaryGraphFormat::Depth32Float,
                 wgpu::TextureFormat::R32Float => AuxiliaryGraphFormat::R32Float,
@@ -72,8 +93,8 @@ impl SceneRenderer {
                 _ => unreachable!("辅助附件严格冻结格式"),
             };
             Some(AuxiliaryGraphTexture {
-                allocation_id: lease.id(),
-                logical_bytes: lease.bytes(),
+                allocation_id,
+                logical_bytes,
                 format,
             })
         };
@@ -83,7 +104,8 @@ impl SceneRenderer {
             .views()
             .iter()
             .filter(|view| !view.auxiliary_outputs.is_empty());
-        let matches = current.shared_main_depth == shared_main_depth
+        let matches = current.split_light == split_light
+            && current.shared_main_depth == shared_main_depth
             && current.source_ids() == source_ids
             && current.views().len() == enabled.clone().count()
             && current
@@ -189,6 +211,7 @@ impl SceneRenderer {
         AuxiliaryGraphLayout::new(entries, source_ids)
             .map(|mut layout| {
                 layout.shared_main_depth = shared_main_depth;
+                layout.split_light = split_light;
                 Arc::new(layout)
             })
             .map_err(|_| CanvasRenderError::InvalidCanvasView {

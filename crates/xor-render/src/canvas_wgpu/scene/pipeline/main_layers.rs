@@ -76,6 +76,12 @@ impl super::ScenePipelines {
             .find(|(i, v)| (*i & 127) >> 3 == usize::from(mode) && v.is_some())
             .and_then(|(_, v)| v.as_ref())
             .map(|v| &v.lighting_layout)
+            .or_else(|| {
+                self.split
+                    .as_ref()
+                    .filter(|_| mode == 2)
+                    .map(|p| &p.lighting)
+            })
     }
     pub(in crate::canvas_wgpu::scene) fn main_layer_surface(
         &self,

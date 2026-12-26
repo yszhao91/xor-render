@@ -34,6 +34,11 @@ impl RasterBuild<'_> {
         if let Some(draw) = &draw_layout {
             layouts.push(Some(draw));
         }
+        let split = crate::canvas_wgpu::scene::split_light::active(pipelines, outputs, temporal_aa);
+        if split {
+            layouts.resize(4, None);
+            layouts.push(Some(&pipelines.split.as_ref().unwrap().lighting));
+        }
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Xor shared screen surface pipeline layout"),
             bind_group_layouts: &layouts,
@@ -83,6 +88,16 @@ impl RasterBuild<'_> {
             targets.extend((0..3).map(|_| {
                 let mut t = target(wgpu::TextureFormat::Rgba32Float);
                 if !self.writes_memo {
+                    t.write_mask = wgpu::ColorWrites::empty();
+                }
+                Some(t)
+            }));
+        }
+        if split {
+            // 透射层最后覆盖 AOV，不得覆盖水下不透明物的光照、深度和可见标记。
+            targets.extend((0..2).map(|_| {
+                let mut t = target(wgpu::TextureFormat::Rgba32Float);
+                if self.preserve_background {
                     t.write_mask = wgpu::ColorWrites::empty();
                 }
                 Some(t)

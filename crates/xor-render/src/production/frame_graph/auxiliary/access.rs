@@ -105,11 +105,36 @@ pub(in crate::production::frame_graph) fn validate_postconditions(
         .and_then(|id| graph.get_pass(id))
         .ok_or_else(fail)?;
     let resolve = resolve.and_then(|id| graph.get_pass(id)).ok_or_else(fail)?;
-    if producer.id.0 >= resolve.id.0 || producer.outputs.len() != resolve.inputs.len() {
+    // 未装配 SSAO 的中间图没有辐亮度边。完整图中这两张附件只由 HDR 消费。
+    let light = layout
+        .split_light
+        .filter(|_| find(ProductionPass::ScreenAo).is_some());
+    if producer.id.0 >= resolve.id.0
+        || producer.outputs.len() != resolve.inputs.len() + light.map_or(0, |_| 2)
+    {
         return Err(fail());
     }
-    for (id, mode) in &producer.outputs {
-        if *mode != AccessMode::Write || !resolve.inputs.contains(&(*id, AccessMode::Read)) {
+    if let Some(pair) = light {
+        let hdr = find(ProductionPass::HdrForward)
+            .and_then(|id| graph.get_pass(id))
+            .ok_or_else(fail)?;
+        for (allocation, bytes) in pair {
+            let name = format!("surface_light_allocation_{allocation}");
+            let resource = graph
+                .resources()
+                .find(|r| r.name == name)
+                .ok_or_else(fail)?;
+            if resource.size != Some(bytes)
+                || !producer.outputs.contains(&(resource.id, AccessMode::Write))
+                || !hdr.inputs.contains(&(resource.id, AccessMode::Read))
+                || resolve.inputs.contains(&(resource.id, AccessMode::Read))
+            {
+                return Err(fail());
+            }
+        }
+    }
+    for (id, mode) in &resolve.inputs {
+        if *mode != AccessMode::Read || !producer.outputs.contains(&(*id, AccessMode::Write)) {
             return Err(fail());
         }
     }

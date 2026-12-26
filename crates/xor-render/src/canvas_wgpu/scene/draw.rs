@@ -110,6 +110,40 @@ impl SceneRenderer {
                 }
                 continue;
             }
+            let split = self
+                .target_bindings
+                .as_ref()
+                .and_then(|b| b.split.as_ref())
+                .filter(|_| {
+                    prefilled
+                        && views.views().len() == 1
+                        && matches!(
+                            profile,
+                            RenderCanvasProfile::Game | RenderCanvasProfile::Scene3D
+                        )
+                        && style == CanvasDisplayStyle::Shaded
+                        && self
+                            .surface_outputs
+                            .supports_transmission(&self.mesh, view.auxiliary_outputs)
+                        && self.local_shadow_lighting_snapshot().is_none()
+                        && !self.environment.reflection_probes_enabled()
+                });
+            #[cfg(debug_assertions)]
+            if self.diagnostics.frame_index == 32 && self.pipelines.split.is_some() {
+                eprintln!(
+                    "[OpaqueLight] active={} profile={profile:?} prefilled={prefilled} style={style:?} glass={} local={} probes={}",
+                    split.is_some(), self.glass.active, self.local_shadow_lighting_snapshot().is_some(),
+                    self.environment.reflection_probes_enabled()
+                );
+            }
+            if let Some(group) = split {
+                pass.set_pipeline(&self.pipelines.split.as_ref().unwrap().resolve);
+                pass.set_bind_group(0, group, &[]);
+                pass.draw(0..3, 0..1);
+                work.fullscreen();
+                work.pipeline_bind_calls += 1;
+                work.resource_bind_calls += 1;
+            }
             pass.set_bind_group(
                 0,
                 self.light_binding(slot).gpu(),
@@ -143,6 +177,7 @@ impl SceneRenderer {
                     style,
                     routes,
                     view,
+                    split.is_some(),
                     #[cfg(debug_assertions)]
                     stats.as_mut(),
                 )

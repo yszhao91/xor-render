@@ -17,6 +17,7 @@ pub(super) struct SurfaceProducerProgram {
 }
 #[derive(Clone)]
 pub(super) struct SurfaceVariant {
+    pub(super) complete: bool,
     pub direct: wgpu::RenderPipeline,
     pub visible: Option<wgpu::RenderPipeline>,
     pub owner: Arc<super::super::material_programs::AuthorProgramOwner>,

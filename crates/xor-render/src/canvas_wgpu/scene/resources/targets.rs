@@ -87,6 +87,11 @@ impl SceneRenderer {
             &self.pipelines,
             outputs,
             temporal_aa,
+        ))?
+        .with_split(super::super::split_light::active(
+            &self.pipelines,
+            outputs,
+            temporal_aa,
         ))?;
         let allocations =
             AdmittedTargetAllocations::plan(&mut self.target_pool, &self.target_budget, layout)?;
@@ -113,6 +118,11 @@ impl SceneRenderer {
                     FrameTargets::from_admitted(device, layout, allocations, &mut self.target_pool);
                 let post = self.post.bindings(device, &targets);
                 self.target_bindings = Some(TargetBindings {
+                    split: self
+                        .pipelines
+                        .split
+                        .as_ref()
+                        .and_then(|p| p.bind(device, &targets)),
                     post,
                     temporal_color: false,
                     author_color: false,

@@ -91,7 +91,8 @@ impl SurfaceAuthorDescriptor {
                 | if family & 2 != 0 { 3 << 8 } else { 0 }
                 | if family & 4 != 0 { 3 << 10 } else { 0 }
                 | if family & 8 != 0 { 7 << 12 } else { 0 };
-            let consumer = if super::super::surface_memo::active(p, outputs, taa)
+            let consumer = if (super::super::surface_memo::active(p, outputs, taa)
+                || super::super::split_light::active(p, outputs, taa))
                 && super::super::surface_memo::eligible(program)
             {
                 ProgramConsumer::Main

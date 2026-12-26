@@ -52,11 +52,13 @@ impl<'a> RasterBindings<'a> {
         work: &mut RenderWorkStats,
     ) {
         if changed(&mut self.page, page) {
-            let first = if self.surface && !scene.pipelines.surface_memo {
-                scene.mesh.geometry_pages[page.0 as usize].surface_offset
-            } else {
-                0
-            };
+            let first =
+                if self.surface && !scene.pipelines.surface_memo && scene.pipelines.split.is_none()
+                {
+                    scene.mesh.geometry_pages[page.0 as usize].surface_offset
+                } else {
+                    0
+                };
             scene.geometry_pages.bind_from(page, first, pass, uploads);
             work.geometry_page_bind_calls += 1;
         }

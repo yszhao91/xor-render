@@ -25,7 +25,7 @@ pub(in crate::canvas_wgpu::scene) use specular::SpecularCandidate;
 pub(in crate::canvas_wgpu) use specular::SpecularDemand;
 pub(in crate::canvas_wgpu::scene) mod feedback;
 mod initialization;
-mod lighting_layout;
+pub(super) mod lighting_layout;
 mod lighting_layout_local;
 pub(super) mod material_evaluation;
 pub(super) mod moon;
@@ -82,6 +82,7 @@ pub(in crate::canvas_wgpu) struct ScenePipelines {
     pub(super) visible: Option<super::visibility::VisiblePipelines>,
     pub(super) storage_instances: bool,
     pub(super) surface_memo: bool,
+    pub(super) split: Option<super::split_light::Program>,
     pub(super) shader_target: Option<xor_xsl::shader_module::ShaderModuleTarget>,
     /// 实际Shader质量族；运行足迹不冒充两统计Texture的布局。
     pub(super) material_quality: crate::production::SpecularAaMode,

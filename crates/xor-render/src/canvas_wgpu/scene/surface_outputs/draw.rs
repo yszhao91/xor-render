@@ -40,6 +40,9 @@ impl SceneRenderer {
         if let Some(memo) = auxiliary.memo() {
             attachments.extend(memo.map(|(view, _)| Some(clear_color(view))));
         }
+        if let Some(views) = auxiliary.split() {
+            attachments.extend(views.map(|v| Some(clear_color(v))));
+        }
         if !outputs.normal_roughness && !outputs.object_id && !outputs.motion_vectors {
             attachments.clear();
         }
@@ -94,6 +97,12 @@ impl SceneRenderer {
                     .as_ref()
                     .expect("运动输入须在编码前准备")
                     .bind(&mut pass, uploads, view.output_slot);
+            }
+            if auxiliary.split().is_some() {
+                let (group, offsets) = self.main_layer_lighting_for_view(view.output_slot, 2);
+                pass.set_bind_group(4, group, offsets);
+                self.retain_main_layer_lighting(view.output_slot, 2, uploads);
+                work.resource_bind_calls += 1;
             }
             work.resource_bind_calls += 2;
             let style = if view.profile == RenderCanvasProfile::Game {

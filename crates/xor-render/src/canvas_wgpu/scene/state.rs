@@ -10,6 +10,7 @@ use crate::production::{
 };
 use std::collections::HashMap;
 pub(super) struct TargetBindings {
+    pub(super) split: Option<wgpu::BindGroup>,
     pub(super) post: PostBindings,
     pub(super) temporal_color: bool,
     pub(super) author_color: bool,
