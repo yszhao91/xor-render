@@ -94,14 +94,17 @@ pub(in crate::canvas_wgpu::scene) fn receiver(
         all = cloud_volume::solar_receiver(all, limits);
     }
     if late {
-        // 只在最终着色中让两次查询共用同一地址的四个 RGBA 纹素。其余入口不新增寄存器。
-        all = all
-            .replace("// XOR_SUN_SHARED", include_str!("shared_sun.wgsl"))
-            .replace(
-                "let a=sun_grid_value(at,lane);",
-                "sun_prefetch(at); let a=sun_grid_value(at,lane);",
-            )
-            .replace("let v=textureLoad(sun_grid,p,0);", "let v=sun_cached(p);");
+        return share_sun(all);
     }
     all
+}
+
+/// 相同接收位置的直射光与间接光读取同一组四个纹素，两个通道的积分与回退仍独立。
+pub(super) fn share_sun(all: String) -> String {
+    all.replace("// XOR_SUN_SHARED", include_str!("shared_sun.wgsl"))
+        .replace(
+            "let a=sun_grid_value(at,lane);",
+            "sun_prefetch(at); let a=sun_grid_value(at,lane);",
+        )
+        .replace("let v=textureLoad(sun_grid,p,0);", "let v=sun_cached(p);")
 }

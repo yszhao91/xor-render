@@ -1,5 +1,6 @@
 //! 可见性必须验证 GPU 生成参数及颜色附件，不能只检查 dispatch 次数。
 use super::*;
+mod visibility_buffer;
 
 pub(in crate::canvas_wgpu::scene) fn read_buffer(
     device: &wgpu::Device,

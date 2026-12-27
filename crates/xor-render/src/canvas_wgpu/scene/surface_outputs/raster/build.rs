@@ -115,8 +115,8 @@ impl<'a> RasterBuild<'a> {
             } else {
                 source
             };
-            let source =
-                split_light::move_lights(pipeline::finalize_surface_source(device, &source));
+            let source = pipeline::finalize_surface_source(device, &source);
+            let source = split_light::move_lights(split_light::surface(pipelines, source));
             if wind && author.is_none() && super::coverage_enabled(pipelines, outputs, temporal_aa)
             {
                 let selected = pipelines.split.as_ref().unwrap();
