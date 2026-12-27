@@ -16,6 +16,10 @@ pub(super) use visible::receiver as visible_receiver;
 pub(super) struct Program {
     pub(super) deferred: bool,
     pub(super) covered: bool,
+    /// 位置预写与索引复用分别开关，以便同一程序单变量对照。
+    pub(super) position_depth: bool,
+    pub(super) depth_stream: bool,
+    pub(super) packed: bool,
     pub(super) final_receiver: bool,
     /// 同一设备只固定一种实验路径。对照仅写可见身份，实验组再按身份拒绝被遮片元。
     pub(super) wind_ids: bool,
@@ -44,26 +48,30 @@ impl Program {
     ) -> Option<Self> {
         let l = device.limits();
         let mode = std::env::var("XOR_RENDER_SPLIT_LIGHT");
-        let covered = mode.as_deref() == Ok("covered");
-        let reuse_groups = matches!(mode.as_deref(), Ok("vb-cpu" | "final-cpu"));
+        let packed = mode.as_deref() == Ok("packed");
+        let position_depth = packed || matches!(mode.as_deref(), Ok("lean-base" | "lean"));
+        let depth_stream = packed || matches!(mode.as_deref(), Ok("lean" | "vb-stream"));
+        let covered = position_depth || mode.as_deref() == Ok("covered");
+        let reuse_groups = position_depth || matches!(mode.as_deref(), Ok("vb-cpu" | "final-cpu"));
         let filter_wind = matches!(mode.as_deref(), Ok("vb" | "vb-cpu"));
         let count_wind = cfg!(debug_assertions)
             && filter_wind
             && std::env::var("XOR_RENDER_RASTER_STATS").as_deref() == Ok("1");
-        let wind_ids = filter_wind || mode.as_deref() == Ok("vb-depth");
+        let wind_ids = filter_wind || matches!(mode.as_deref(), Ok("vb-depth" | "vb-stream"));
         if wind_ids
             && (!device.features().contains(wgpu::Features::PRIMITIVE_INDEX)
                 || l.max_sampled_textures_per_shader_stage < 32)
         {
             return None;
         }
-        let final_receiver = wind_ids || matches!(mode.as_deref(), Ok("final" | "final-cpu"));
+        let final_receiver =
+            position_depth || wind_ids || matches!(mode.as_deref(), Ok("final" | "final-cpu"));
         let deferred = match mode.as_deref() {
             Ok("1" | "covered") => false,
-            Ok("visible" | "final" | "vb-depth" | "vb" | "vb-cpu" | "final-cpu")
-                if l.max_color_attachments >= 8
-                    && l.max_color_attachment_bytes_per_sample >= 88 =>
-            {
+            Ok(
+                "visible" | "final" | "lean-base" | "lean" | "packed" | "vb-stream" | "vb-depth"
+                | "vb" | "vb-cpu" | "final-cpu",
+            ) if l.max_color_attachments >= 8 && l.max_color_attachment_bytes_per_sample >= 88 => {
                 true
             }
             _ => return None,
@@ -141,6 +149,9 @@ impl Program {
         Some(Self {
             deferred,
             covered,
+            position_depth,
+            packed,
+            depth_stream,
             final_receiver,
             wind_ids,
             filter_wind,
@@ -180,5 +191,46 @@ impl Program {
                     .collect::<Vec<_>>(),
             }),
         )
+    }
+}
+
+#[cfg(debug_assertions)]
+impl Program {
+    pub(super) fn log(
+        &self,
+        scene: &super::SceneRenderer,
+        active: bool,
+        profile: crate::canvas::RenderCanvasProfile,
+        prefilled: bool,
+        style: crate::canvas_scene::CanvasDisplayStyle,
+    ) {
+        let pages = scene
+            .mesh
+            .geometry_pages
+            .iter()
+            .filter(|p| p.depth_offset != 0)
+            .count();
+        let bytes = scene
+            .mesh
+            .geometry_pages
+            .iter()
+            .map(|p| size_of_val(p.positions.as_slice()) as u64)
+            .sum::<u64>();
+        eprintln!(
+            "[OpaqueLight] active={} deferred={} covered={} final_receiver={} wind_ids={} filter_wind={} reuse_groups={} profile={profile:?} prefilled={prefilled} style={style:?} glass={} local={} probes={} depth_stream={} position_depth={} packed={} depth_pages={pages} packed_bytes={bytes}",
+            active,
+            self.deferred,
+            self.covered,
+            self.final_receiver,
+            self.wind_ids,
+            self.filter_wind,
+            self.reuse_groups,
+            scene.glass.active,
+            scene.local_shadow_lighting_snapshot().is_some(),
+            scene.environment.reflection_probes_enabled(),
+            self.depth_stream,
+            self.position_depth,
+            self.packed,
+        );
     }
 }

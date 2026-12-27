@@ -100,7 +100,7 @@ pub(super) fn wind_rect(mesh: &SceneMesh, light: Matrix, size: u32) -> Option<Re
         f64::NEG_INFINITY,
         f64::NEG_INFINITY,
     ];
-    project_wind(mesh, light, |b| {
+    project_wind(mesh, light, u64::MAX, |b| {
         for axis in 0..2 {
             bounds[axis] = bounds[axis].min(b[axis]);
             bounds[axis + 2] = bounds[axis + 2].max(b[axis + 2]);
@@ -114,12 +114,13 @@ pub(super) fn wind_regions(
     mesh: &SceneMesh,
     light: Matrix,
     size: u32,
+    changed_recipes: u64,
 ) -> Option<[Option<Rect>; 2]> {
     if size == 0 {
         return None;
     }
     let mut regions = sparse::Regions::default();
-    project_wind(mesh, light, |bounds| {
+    project_wind(mesh, light, changed_recipes, |bounds| {
         if let Some(rect) = footprint(bounds, size) {
             regions.insert(rect, size);
         }
@@ -127,9 +128,18 @@ pub(super) fn wind_regions(
     regions.plan(size)
 }
 
-fn project_wind(mesh: &SceneMesh, light: Matrix, mut visit: impl FnMut([f64; 4])) -> Option<()> {
+fn project_wind(
+    mesh: &SceneMesh,
+    light: Matrix,
+    changed_recipes: u64,
+    mut visit: impl FnMut([f64; 4]),
+) -> Option<()> {
     for batch in &mesh.batches {
-        if batch.wind_recipe.is_none() || !batch.casts_shadow {
+        // 只缩小失效范围。清除后仍重画与矩形相交的所有投影者，包括未变化的树和地面。
+        let Some(recipe) = batch.wind_recipe else {
+            continue;
+        };
+        if !batch.casts_shadow || changed_recipes & (1 << (recipe % 64)) == 0 {
             continue;
         }
         for slot in batch.instances.clone() {

@@ -121,3 +121,28 @@ fn wind_invalidates_only_affected_cascades_and_never_crosses_an_allocation() {
     new.target_allocation += 1;
     assert_eq!(new.matching_layers(&old), 0);
 }
+
+#[test]
+fn dirty_recipe_summary_preserves_phase_bits_direction_and_large_directories() {
+    let mut old = signature();
+    let mut rows = vec![([1; 7], 0.0f32); 130];
+    let make = |rows: &[([u32; 7], f32)]| {
+        Some(layers::WindPose {
+            direction: None,
+            entries: Arc::from(rows),
+        })
+    };
+    old.layers[0].wind = make(&rows);
+    let mut new = old.clone();
+    rows[129].1 = -0.0;
+    rows[63].1 = 0.5;
+    new.layers[0].wind = make(&rows);
+    let plan = new.reuse_plan(&old);
+    assert_eq!(plan.wind_only, 1);
+    assert_eq!(plan.changed_recipes, 2 | (1u64 << 63));
+    new.layers[0].wind.as_mut().unwrap().direction = Some([1, 0]);
+    assert_eq!(new.reuse_plan(&old).changed_recipes, u64::MAX);
+    rows[0].0[3] += 1;
+    new.layers[0].wind = make(&rows);
+    assert_eq!(new.reuse_plan(&old).wind_only, 0);
+}

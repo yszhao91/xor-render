@@ -98,6 +98,8 @@ impl SceneRenderer {
         layer.retain(uploads);
         #[cfg(test)]
         eprintln!("实际Shadow layer开始：{:?}", layer.key());
+        #[cfg(debug_assertions)]
+        let mut stats = family::study(self, uploads, family.resolution, layer, clip);
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Xor directional shadow pass"),
             color_attachments: &[],
@@ -147,7 +149,7 @@ impl SceneRenderer {
             .as_ref()
             .filter(|_| self.shadow_casters_active);
         let grouped = casters.is_some() && self.indirect_index_mode.global_first_instance();
-        let mut bindings = super::draw_routes::RasterBindings::surface();
+        let mut bindings = super::draw_routes::RasterBindings::depth(self);
         let mut wind = None;
         let reuse = self
             .pipelines
@@ -163,6 +165,7 @@ impl SceneRenderer {
             let physical_bin = route.bins.start as usize;
             let batch = &self.mesh.batches[route.base_batch];
             let geometry = route.geometry;
+            let packed = bindings.caster(self, geometry.page, batch.opaque_wind_depth());
             let masked = batch.material.surface.alpha_mode == RenderAlphaMode::Mask;
             let pipelines = if masked {
                 &self.pipelines.mask_shadow
@@ -185,6 +188,7 @@ impl SceneRenderer {
             } else if batch.wind_recipe.is_some() {
                 self.wind_shadow_pipeline(
                     masked,
+                    packed,
                     casters.is_some(),
                     false,
                     batch.double_sided,
@@ -246,6 +250,14 @@ impl SceneRenderer {
                 work.resource_bind_calls += 1;
             }
             bindings.geometry(self, geometry.page, &mut pass, uploads, &mut work);
+            #[cfg(debug_assertions)]
+            if let Some(stats) = stats.as_mut() {
+                stats.select(
+                    &mut pass,
+                    batch.wind_recipe.is_some(),
+                    batch.material_key.normal_key().is_some(),
+                );
+            }
             if let Some(casters) = casters {
                 let count = route.bins.end - route.bins.start;
                 if count == 1 {
@@ -265,6 +277,12 @@ impl SceneRenderer {
             }
             #[cfg(test)]
             eprintln!("实际Shadow bin={physical_bin} draw编码完成");
+        }
+        #[cfg(debug_assertions)]
+        if let Some(mut stats) = stats {
+            stats.close(&mut pass);
+            drop(pass);
+            stats.finish(encoder);
         }
         #[cfg(test)]
         eprintln!("实际Shadow layer编码完成：{:?}", layer.key());

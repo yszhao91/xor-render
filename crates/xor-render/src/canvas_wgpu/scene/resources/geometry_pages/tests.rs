@@ -9,6 +9,8 @@ use bytemuck::Zeroable;
 fn page(vertices: usize, indices: Vec<u32>) -> GeometryCpuPage {
     GeometryCpuPage {
         surface_offset: 0,
+        depth_offset: 0,
+        positions: Vec::new(),
         source_vertices: None,
         vertices: vec![SceneVertex::zeroed(); vertices],
         indices,
@@ -68,4 +70,25 @@ fn invalid_index_or_one_oversized_page_is_rejected_before_creation() {
         }
     );
     assert_eq!(used, [0, 0]);
+}
+
+#[test]
+fn compact_stream_is_charged_in_index_lease_and_reuse_identity() {
+    let mut a = page(3, vec![0, 1, 2, 0, 1, 2]);
+    let mut b = page(3, vec![0, 1, 2, 0, 1, 2]);
+    let mut limits = wgpu::Limits::default();
+    a.depth_offset = 3;
+    b.depth_offset = 3;
+    a.positions = vec![[0.; 3]; 3];
+    assert!(!same_bytes(&a, &b));
+    let bytes = 3 * size_of::<SceneVertex>() as u64;
+    limits.max_buffer_size = bytes;
+    let (cap, used) = describe(&limits, &a).unwrap();
+    assert_eq!(cap.vertices, bytes);
+    assert_eq!(used, [bytes, 60]);
+    assert_eq!(cap.indices, 60);
+    limits.max_buffer_size -= 1;
+    assert!(describe(&limits, &a).is_err());
+    a.positions.pop();
+    assert!(describe(&wgpu::Limits::default(), &a).is_err());
 }

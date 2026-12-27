@@ -129,16 +129,12 @@ impl SceneRenderer {
                         && !self.environment.reflection_probes_enabled()
                 });
             #[cfg(debug_assertions)]
-            if self.pipelines.split.is_some()
-                && (self.diagnostics.frame_index == 32
+            if let Some(settings) = self.pipelines.split.as_ref().filter(|_| {
+                self.diagnostics.frame_index == 32
                     || (profile == RenderCanvasProfile::Game
-                        && self.diagnostics.frame_index.is_multiple_of(256)))
-            {
-                eprintln!(
-                    "[OpaqueLight] active={} deferred={} covered={} final_receiver={} wind_ids={} filter_wind={} reuse_groups={} profile={profile:?} prefilled={prefilled} style={style:?} glass={} local={} probes={}",
-                    split.is_some(), self.pipelines.split.as_ref().is_some_and(|p|p.deferred), self.pipelines.split.as_ref().is_some_and(|p|p.covered), self.pipelines.split.as_ref().is_some_and(|p|p.final_receiver), self.pipelines.split.as_ref().is_some_and(|p|p.wind_ids), self.pipelines.split.as_ref().is_some_and(|p|p.filter_wind), self.pipelines.split.as_ref().is_some_and(|p|p.reuse_groups), self.glass.active, self.local_shadow_lighting_snapshot().is_some(),
-                    self.environment.reflection_probes_enabled()
-                );
+                        && self.diagnostics.frame_index.is_multiple_of(256))
+            }) {
+                settings.log(self, split.is_some(), profile, prefilled, style);
             }
             if let Some(group) = split {
                 let program = self.pipelines.split.as_ref().unwrap();

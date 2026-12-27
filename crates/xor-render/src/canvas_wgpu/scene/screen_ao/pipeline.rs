@@ -106,6 +106,10 @@ pub(super) fn shader() -> String {
     let mut filter = String::new();
     for y in -2..=2 {
         for x in -2..=2 {
+            if x == 0 && y == 0 {
+                filter.push_str("    sum += filter_center(pixel,n);\n");
+                continue;
+            }
             writeln!(
                 filter,
                 "    sum += filter_tap(pixel,p,n,vec2<i32>({x},{y}));"

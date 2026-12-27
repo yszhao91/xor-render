@@ -12,6 +12,9 @@ fn history_position(uv: vec2<f32>) -> vec2<f32> {
 fn valid_history_pixel(tap: vec2<i32>, token: u32, predicted_distance: f32) -> bool {
     if textureLoad(previous_reactive, tap, 0).r > 0.0 ||
         textureLoad(previous_id, tap, 0).r != token { return false; }
+    return history_depth_matches(tap, token, predicted_distance);
+}
+fn history_depth_matches(tap: vec2<i32>, token: u32, predicted_distance: f32) -> bool {
     if token == 0u { return true; }
     let distance = view_depth(textureLoad(previous_depth, tap, 0).r);
     return finite(distance) && abs(distance - predicted_distance) <= taa.response.z * predicted_distance;
@@ -20,17 +23,14 @@ fn valid_history_pixel(tap: vec2<i32>, token: u32, predicted_distance: f32) -> b
 fn history_taps_valid(position: vec2<f32>, token: u32, predicted_distance: f32) -> bool {
     let base = vec2<i32>(floor(position));
     let fraction = fract(position);
-    if all(fraction == vec2<f32>(0.0)) {
-        return valid_history_pixel(previous_pixel(base), token, predicted_distance);
-    }
-    for (var y = 0; y < 2; y++) {
-        for (var x = 0; x < 2; x++) {
-            let weight_x = select(1.0 - fraction.x, fraction.x, x == 1);
-            let weight_y = select(1.0 - fraction.y, fraction.y, y == 1);
-            if weight_x == 0.0 || weight_y == 0.0 { continue; }
-            let tap = previous_pixel(base + vec2<i32>(x, y));
-            if !valid_history_pixel(tap, token, predicted_distance) { return false; }
-        }
+    // 与 history_color 使用同一双线性足迹，按行验证每个非零权重。避免动态循环和重复取整。
+    if !valid_history_pixel(previous_pixel(base), token, predicted_distance) { return false; }
+    if fraction.x != 0.0 &&
+        !valid_history_pixel(previous_pixel(base + vec2<i32>(1, 0)), token, predicted_distance) { return false; }
+    if fraction.y != 0.0 {
+        if !valid_history_pixel(previous_pixel(base + vec2<i32>(0, 1)), token, predicted_distance) { return false; }
+        if fraction.x != 0.0 &&
+            !valid_history_pixel(previous_pixel(base + vec2<i32>(1, 1)), token, predicted_distance) { return false; }
     }
     return true;
 }
@@ -81,8 +81,10 @@ fn paired_coverage(position:vec2<f32>, front:u32, distance:f32, back:vec2<i32>, 
         let offset=vec2<i32>(i%2,i/2);
         if (offset.x==1 && f.x==0.0) || (offset.y==1 && f.y==0.0) { continue; }
         let tap=previous_pixel(base+offset);
-        let near=textureLoad(previous_id,tap,0).r==front;
-        if !valid_history_pixel(tap,select(other,front,near),select(d,distance,near)) { return false; }
+        let id=textureLoad(previous_id,tap,0).r;
+        let near=id==front;
+        if (!near && id!=other) || textureLoad(previous_reactive,tap,0).r>0.0 { return false; }
+        if !history_depth_matches(tap,id,select(d,distance,near)) { return false; }
         mask |= select(2u,1u,near);
     }
     return mask==3u;

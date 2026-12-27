@@ -81,6 +81,7 @@ pub(super) fn prepare(
             true,
             key.visible,
             !key.local && p.shadow_cascades,
+            false,
         );
         let lease = capacity
             .as_mut()

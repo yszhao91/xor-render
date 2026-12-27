@@ -4,11 +4,13 @@ use super::super::super::{SceneBatch, SceneVertex};
 use super::super::GeometryCpuPage;
 use super::*;
 
+mod depth;
 pub(super) type Cache = HashMap<GeometryKey, Entry>;
 pub(super) struct Entry {
     contours: bool,
     reuse: bool,
     main: bool,
+    depth: bool,
     addresses: Vec<GeometryDrawAddress>,
 }
 
@@ -18,6 +20,7 @@ impl Entry {
         let surface = &batch.material.surface;
         let skip_base = surface.alpha_mode == crate::production::RenderAlphaMode::Opaque
             && surface.mask_coverage != xor_asset::MaterialMaskCoverage::AreaHash;
+        self.depth &= batch.opaque_wind_depth();
         self.main &= batch.material_key.wind_uses_primary_uv_only(false);
         self.reuse &= batch.wind_recipe.is_some()
             && !batch.primitive.is_authored_line()
@@ -49,6 +52,7 @@ pub(super) fn visit_geometry(
             contours,
             reuse: !contours,
             main: true,
+            depth: !contours,
             addresses: packer.geometry_with_contours(triangles.clone(), edges.clone(), contours)?,
         }),
     };
@@ -107,15 +111,15 @@ pub(super) fn reuse_vertices(
         page.surface_offset = n as u32;
         page.indices.extend_from_within(..);
     }
-    for entry in cache.into_values().filter(|e| e.reuse && !e.main) {
-        for address in entry.addresses {
+    for entry in cache.values().filter(|e| e.reuse && !e.main) {
+        for address in &entry.addresses {
             let page = &mut pages[address.page.0 as usize];
             if page.surface_offset != 0 {
-                remap(page, &address, page.surface_offset as usize, cancel)?;
+                remap(page, address, page.surface_offset as usize, cancel)?;
             }
         }
     }
-    Ok(())
+    depth::build(cache, pages, page_bytes, limit, cancel)
 }
 
 fn remap(

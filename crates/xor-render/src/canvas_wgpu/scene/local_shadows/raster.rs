@@ -63,7 +63,7 @@ impl SceneRenderer {
             let grouped =
                 state.casters.is_some() && self.indirect_index_mode.global_first_instance();
             // 每个局部灯面有独立深度附件、相机和偏移。缓存不得跨面或跨帧复用。
-            let mut bindings = super::super::draw_routes::RasterBindings::surface();
+            let mut bindings = super::super::draw_routes::RasterBindings::depth(self);
             let mut wind = None;
             for route in ShadowDrawRoutes::for_light(
                 &self.mesh,
@@ -73,6 +73,7 @@ impl SceneRenderer {
                 let physical_bin = route.bins.start as usize;
                 let batch = &self.mesh.batches[route.base_batch];
                 let geometry = route.geometry;
+                let packed = bindings.caster(self, geometry.page, batch.opaque_wind_depth());
                 let masked = batch.material.surface.alpha_mode == RenderAlphaMode::Mask;
                 let mirrored = self.skin_mirrored(route.base_batch, batch.mirrored);
                 let author = masked
@@ -91,6 +92,7 @@ impl SceneRenderer {
                 } else if batch.wind_recipe.is_some() {
                     self.wind_shadow_pipeline(
                         masked,
+                        packed,
                         state.casters.is_some(),
                         true,
                         batch.double_sided,

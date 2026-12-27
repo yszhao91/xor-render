@@ -43,6 +43,8 @@ impl PageBuilder {
         self.exact = None;
         GeometryCpuPage {
             surface_offset: 0,
+            depth_offset: 0,
+            positions: Vec::new(),
             vertices: std::mem::take(&mut self.vertices),
             indices: std::mem::take(&mut self.indices),
             source_vertices: self.source_vertices.as_mut().map(std::mem::take),
@@ -157,6 +159,8 @@ impl PageBuilder {
     pub(super) fn finish(self) -> GeometryCpuPage {
         GeometryCpuPage {
             surface_offset: 0,
+            depth_offset: 0,
+            positions: Vec::new(),
             vertices: self.vertices,
             indices: self.indices,
             source_vertices: self.source_vertices,

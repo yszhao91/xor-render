@@ -106,7 +106,11 @@ impl<'a> RasterBuild<'a> {
                 && author.is_none()
                 && super::coverage_enabled(pipelines, outputs, temporal_aa)
             {
-                super::coverage::append(source)
+                if pipelines.split.as_ref().is_some_and(|p| p.position_depth) {
+                    source + include_str!("position.wgsl")
+                } else {
+                    super::coverage::append(source)
+                }
             } else {
                 source
             };

@@ -12,20 +12,34 @@ pub(in crate::canvas_wgpu::scene) fn shadow_pipeline(
     masked: bool,
     visible: bool,
     cascades: bool,
+    packed: bool,
 ) -> wgpu::RenderPipeline {
+    let mut buffers = vertex_buffers(device);
+    if packed {
+        debug_assert!(!masked && buffers.len() == 1);
+        buffers[0] = super::vertex_layout::position_layout();
+    }
     render_pipeline(
         device,
         label,
         shader,
         layout,
-        match (masked, visible) {
-            (false, false) => "vs_shadow",
-            (true, false) => "vs_shadow_mask",
-            (false, true) => "vs_shadow_visible",
-            (true, true) => "vs_shadow_mask_visible",
+        if packed {
+            if visible {
+                "vs_packed_shadow_visible"
+            } else {
+                "vs_packed_shadow"
+            }
+        } else {
+            match (masked, visible) {
+                (false, false) => "vs_shadow",
+                (true, false) => "vs_shadow_mask",
+                (false, true) => "vs_shadow_visible",
+                (true, true) => "vs_shadow_mask_visible",
+            }
         },
         masked.then_some("fs_shadow_mask"),
-        &vertex_buffers(device),
+        &buffers,
         None,
         Some(shadow_depth_state(cascades, shadow_depth_bias)),
         primitive,

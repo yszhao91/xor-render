@@ -34,3 +34,29 @@ pub(in crate::canvas_wgpu::scene) fn compose(mut source: String) -> String {
     source.push_str(include_str!("vertex.wgsl"));
     source
 }
+
+#[cfg(test)]
+#[test]
+fn position_caster_links_local_and_cascade_direct_and_visible() {
+    use crate::{
+        canvas_wgpu::scene::{local_shadows, pipeline},
+        production::SpecularAaMode,
+    };
+    let q = SpecularAaMode::GeometricAndTexture;
+    for raw in [
+        pipeline::shader_source_with_material_quality(true, true, true, q),
+        pipeline::shader_source_with_material_quality(true, true, false, q),
+        local_shadows::shader::source(true, q),
+    ] {
+        let src = compose(raw) + include_str!("shadow_position.wgsl");
+        let module = wgpu::naga::front::wgsl::parse_str(&src)
+            .unwrap_or_else(|e| panic!("{}", e.emit_to_string(&src)));
+        wgpu::naga::valid::Validator::new(
+            wgpu::naga::valid::ValidationFlags::all(),
+            wgpu::naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .unwrap();
+        assert!(src.contains("wind_current_position(input.position,model_matrix(instance))"));
+    }
+}

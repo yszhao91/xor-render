@@ -2,11 +2,11 @@
 use super::types::{AdmittedGeometryPagesPlan, GeometryPageCapacity, GeometryPages, PlannedPage};
 use super::validation::{check_limits, describe};
 use crate::canvas_wgpu::{
-    CanvasRenderError,
     scene::{
         mesh::GeometryCpuPage,
         resources::{geometry_budget, scene_upload::SceneResourceBase},
     },
+    CanvasRenderError,
 };
 use std::sync::Arc;
 
@@ -69,6 +69,10 @@ impl GeometryPages {
                 claimed[index] = true;
             } else {
                 new_bytes = geometry_budget::sum([new_bytes, capacity.vertices, capacity.indices])?;
+                if !next.positions.is_empty() {
+                    // 尾部位置独立写入，其数据已计入 IB，另计一次暂存对齐。
+                    staging_bytes = geometry_budget::sum([staging_bytes, 8])?;
+                }
                 for bytes in used.into_iter().filter(|bytes| *bytes != 0) {
                     staging_bytes = geometry_budget::sum([staging_bytes, bytes, 8])?;
                 }
@@ -142,6 +146,8 @@ impl GeometryPages {
 
 pub(super) fn same_bytes(left: &GeometryCpuPage, right: &GeometryCpuPage) -> bool {
     bytemuck::cast_slice::<_, u8>(&left.vertices) == bytemuck::cast_slice::<_, u8>(&right.vertices)
+        && bytemuck::cast_slice::<_, u8>(&left.positions)
+            == bytemuck::cast_slice::<_, u8>(&right.positions)
         && left.indices == right.indices
         && left.source_vertices == right.source_vertices
 }

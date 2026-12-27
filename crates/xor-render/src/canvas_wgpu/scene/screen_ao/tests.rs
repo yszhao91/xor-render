@@ -18,7 +18,11 @@ use std::sync::Arc;
 fn e81_screen_ao_shader_view_target_budget_and_actual_graph_contract() {
     let shader = super::pipeline::shader();
     assert_eq!(shader.matches("obscurance += gather_tap(").count(), 32);
-    assert_eq!(shader.matches("sum += filter_tap(").count(), 25);
+    assert_eq!(shader.matches("sum += filter_").count(), 25);
+    let (before, after) = shader.split_once("sum += filter_center(pixel,n);").unwrap();
+    assert_eq!(before.matches("sum += filter_tap(").count(), 12);
+    assert_eq!(after.matches("sum += filter_tap(").count(), 12);
+    assert!(!shader.contains("filter_tap(pixel,p,n,vec2<i32>(0,0))"));
     let module = wgpu::naga::front::wgsl::parse_str(&shader).unwrap();
     wgpu::naga::valid::Validator::new(
         wgpu::naga::valid::ValidationFlags::all(),

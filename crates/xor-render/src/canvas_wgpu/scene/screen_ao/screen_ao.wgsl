@@ -85,3 +85,10 @@ fn filter_tap(pixel:vec2<i32>,p:vec3<f32>,n:vec3<f32>,delta:vec2<i32>)->vec2<f32
     let w=select(0.0,depth_weight*normal_weight*spatial,valid);
     return vec2<f32>(textureLoad(raw_ao,at,0).x*w,w);
 }
+
+// 5×5 中心仍占原累加位置。同一个片元已验证覆盖，并持有相同的归一化法线。
+// 中心偏移与平面距离为零，两个指数权重为 1。保留法线内积的实际 f32 舍入。
+fn filter_center(pixel:vec2<i32>, n:vec3<f32>)->vec2<f32> {
+    let w=pow(max(0.0,dot(n,n)),16.0);
+    return vec2<f32>(textureLoad(raw_ao,pixel,0).x*w,w);
+}

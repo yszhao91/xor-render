@@ -60,6 +60,8 @@ impl TerrainPages {
                     .fold(template.len(), |n, p| n + p.triangles.len() + p.edges.len());
                 let mut page = GeometryCpuPage {
                     surface_offset: 0,
+                    depth_offset: 0,
+                    positions: Vec::new(),
                     vertices: allocate(vertices, &mut allowance)?,
                     indices: allocate(indices, &mut allowance)?,
                     source_vertices: (!mesh.skinning.actors.is_empty())

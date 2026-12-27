@@ -16,6 +16,8 @@ fn page(x: f32) -> GeometryCpuPage {
     vertex.position[0] = x;
     GeometryCpuPage {
         surface_offset: 0,
+        depth_offset: 0,
+        positions: Vec::new(),
         source_vertices: None,
         vertices: vec![vertex; 3],
         indices: vec![0, 1, 2],

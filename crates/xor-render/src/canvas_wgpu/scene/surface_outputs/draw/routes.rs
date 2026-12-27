@@ -92,7 +92,20 @@ impl SceneRenderer {
                 runs.chain(single),
                 super::super::super::view_params::columns(view.raster_camera().view_projection()),
             );
-            let mut bindings = crate::canvas_wgpu::scene::draw_routes::RasterBindings::surface();
+            use crate::canvas_wgpu::scene::draw_routes::RasterBindings;
+            let mut bindings = if prepass {
+                RasterBindings::depth(self)
+            } else {
+                RasterBindings::surface()
+            };
+            let packed = prepass && self.pipelines.split.as_ref().is_some_and(|p| p.packed);
+            bindings.positions(packed);
+            let positions = prepass
+                && self
+                    .pipelines
+                    .split
+                    .as_ref()
+                    .is_some_and(|p| p.position_depth);
             use crate::canvas_wgpu::scene::draw_routes::rebind;
             let reuse = self
                 .pipelines
@@ -106,7 +119,13 @@ impl SceneRenderer {
                     && batch.material_key.program_digest().is_none()
                     && !batch.material_key.glass()
                     && batch.material_key.control_key().is_none();
-                if prepass && !eligible_wind {
+                if (prepass && !eligible_wind)
+                    || (positions && !batch.opaque_wind_depth())
+                    || (packed
+                        && self.mesh.geometry_pages[page.0 as usize]
+                            .positions
+                            .is_empty())
+                {
                     continue;
                 }
                 if separate && batch.material_key.glass() != (phase == 2) {

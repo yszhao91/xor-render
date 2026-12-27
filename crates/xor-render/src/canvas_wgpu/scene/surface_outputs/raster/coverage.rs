@@ -24,6 +24,38 @@ mod tests {
     };
 
     #[test]
+    fn position_entry_links_with_real_wind_storage_and_both_visibility_routes() {
+        let outputs = CanvasAuxiliaryOutputs {
+            normal_roughness: true,
+            motion_vectors: true,
+            object_id: true,
+            ..Default::default()
+        };
+        let q = SpecularAaMode::GeometricAndTexture;
+        let raw = shader::source_for_quality_layout(true, true, true, outputs, true, q);
+        let source = split_light::visible_producer(
+            split_light::compose(wind::shader::compose(raw), q, true),
+            true,
+        ) + include_str!("position.wgsl");
+        for probability in [false, true] {
+            let src =
+                split_light::move_lights(alpha_coverage::source::compose(&source, probability));
+            let module = wgpu::naga::front::wgsl::parse_str(&src)
+                .unwrap_or_else(|e| panic!("{}", e.emit_to_string(&src)));
+            wgpu::naga::valid::Validator::new(
+                wgpu::naga::valid::ValidationFlags::all(),
+                wgpu::naga::valid::Capabilities::all(),
+            )
+            .validate(&module)
+            .unwrap();
+            for name in ["vs_position", "vs_position_visible"] {
+                let entry = module.entry_points.iter().find(|p| p.name == name).unwrap();
+                assert_eq!(entry.function.arguments.len(), 2);
+            }
+        }
+    }
+
+    #[test]
     fn depth_uses_the_original_wind_position_and_mask_without_lighting() {
         let outputs = CanvasAuxiliaryOutputs {
             normal_roughness: true,

@@ -173,6 +173,9 @@ pub(in crate::canvas_wgpu::scene) fn pack_with_limit_cancellable(
                 )
             });
         vertex_bytes
+            .and_then(|v| {
+                v.checked_add(page.positions.capacity() as u64 * size_of::<[f32; 3]>() as u64)
+            })
             .zip(index_bytes)
             .and_then(|(vertices, indices)| total.checked_add(vertices)?.checked_add(indices))
             .ok_or_else(|| super::layout::invalid("几何页CPU缓存容量溢出"))
@@ -235,7 +238,13 @@ pub(in crate::canvas_wgpu::scene) fn pack_with_limit_cancellable(
             mesh.indices.len(),
             mesh.indices.capacity(),
             mesh.vertices.capacity() as u64 * vertex_stride + mesh.indices.capacity() as u64 * 4,
-            packed_vertices * vertex_stride + (packed_indices + packed_source_maps) * 4,
+            packed_vertices * vertex_stride
+                + (packed_indices + packed_source_maps) * 4
+                + mesh
+                    .geometry_pages
+                    .iter()
+                    .map(|p| size_of_val(p.positions.as_slice()) as u64)
+                    .sum::<u64>(),
             cpu_capacity,
             mesh.geometry_pages.len(),
             plan.capacity() * std::mem::size_of::<[usize; 2]>(),

@@ -32,6 +32,29 @@ pub(in crate::canvas_wgpu::scene) fn primitive(
 pub(in crate::canvas_wgpu::scene) struct ShadowPipelines([wgpu::RenderPipeline; 3]);
 
 impl ShadowPipelines {
+    pub(in crate::canvas_wgpu::scene) fn packed(
+        device: &wgpu::Device,
+        shader: &wgpu::ShaderModule,
+        layout: &wgpu::PipelineLayout,
+        bias: i32,
+        visible: bool,
+        cascades: bool,
+    ) -> Self {
+        Self(std::array::from_fn(|index| {
+            shadow_pipeline(
+                device,
+                shader,
+                layout,
+                bias,
+                "Xor packed wind caster",
+                primitive(index == 2, index == 1),
+                false,
+                visible,
+                cascades,
+                true,
+            )
+        }))
+    }
     pub(super) fn new(
         device: &wgpu::Device,
         shader: &wgpu::ShaderModule,
@@ -63,6 +86,7 @@ impl ShadowPipelines {
                 masked,
                 visible,
                 cascades,
+                false,
             )
         }))
     }

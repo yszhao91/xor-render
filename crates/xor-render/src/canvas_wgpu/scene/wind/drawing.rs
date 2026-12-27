@@ -1,6 +1,6 @@
 //! 真正逐批路由复用原场景表/灯表：Wind→非Wind也恢复原G0，不污染天空/工具。
 use crate::canvas_wgpu::{
-    scene::{SceneRenderer, instance_binding::SceneBindGroup},
+    scene::{instance_binding::SceneBindGroup, SceneRenderer},
     uploads::FrameUploads,
 };
 impl SceneRenderer {
@@ -34,6 +34,7 @@ impl SceneRenderer {
     pub(in crate::canvas_wgpu::scene) fn wind_shadow_pipeline(
         &self,
         masked: bool,
+        packed: bool,
         visible: bool,
         local: bool,
         double_sided: bool,
@@ -45,14 +46,27 @@ impl SceneRenderer {
             .as_ref()
             .expect("真实Wind程序先联合准入");
         let family = if local {
-            if visible { &p.visible_local } else { &p.local }
+            if visible {
+                &p.visible_local
+            } else {
+                &p.local
+            }
         } else if visible {
             &p.visible_shadow
         } else {
             &p.shadow
         };
-        family.as_ref().expect("本次真实shadow Wind route已准入")[usize::from(masked)]
-            .get(double_sided, mirrored)
+        let family = family.as_ref().expect("本次真实shadow Wind route已准入");
+        let selection = if packed {
+            debug_assert!(!masked);
+            family
+                .packed
+                .as_ref()
+                .expect("紧凑位置投影与原光栅联合准入")
+        } else {
+            &family.regular[usize::from(masked)]
+        };
+        selection.get(double_sided, mirrored)
     }
     pub(in crate::canvas_wgpu::scene) fn wind_edge_pipeline(
         &self,

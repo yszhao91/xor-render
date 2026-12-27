@@ -27,3 +27,16 @@ pub(in crate::canvas_wgpu::scene) fn vertex_buffers(
         vec![vertex_layout(), instance_layout()]
     }
 }
+
+/// 不量化、不改变分量顺序的连续位置（m）。相机预写和投影共用同一位置 ABI。
+pub(in crate::canvas_wgpu::scene) fn position_layout() -> wgpu::VertexBufferLayout<'static> {
+    wgpu::VertexBufferLayout {
+        array_stride: size_of::<[f32; 3]>() as u64,
+        step_mode: wgpu::VertexStepMode::Vertex,
+        attributes: &[wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x3,
+            offset: 0,
+            shader_location: 0,
+        }],
+    }
+}

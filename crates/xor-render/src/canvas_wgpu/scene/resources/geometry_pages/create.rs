@@ -20,7 +20,7 @@ impl GeometryPages {
         usage(wgpu::BufferUsages::VERTEX)
     }
     pub(in crate::canvas_wgpu::scene) fn index_usage() -> wgpu::BufferUsages {
-        usage(wgpu::BufferUsages::INDEX)
+        usage(wgpu::BufferUsages::INDEX | wgpu::BufferUsages::VERTEX)
     }
 
     pub(super) fn from_pages(

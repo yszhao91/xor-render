@@ -12,7 +12,15 @@ impl WindProgramStage {
             .wind_uniform_layout()
             .cloned()
             .unwrap_or_else(|| pipeline::bindings::uniform_layout_with_wind(device, true));
-        let source = super::super::shader::compose(pipeline::shader_source_with_material_quality(
+        let wind_source = |raw| {
+            let mut src = super::super::shader::compose(raw);
+            if self.packed {
+                debug_assert!(p.storage_instances);
+                src.push_str(include_str!("../shadow_position.wgsl"));
+            }
+            src
+        };
+        let source = wind_source(pipeline::shader_source_with_material_quality(
             p.storage_instances,
             p.environment_flavor
                 != crate::canvas_wgpu::scene::environment::EnvironmentPipelineFlavor::LegacyModes,
@@ -52,7 +60,7 @@ impl WindProgramStage {
                     source: wgpu::ShaderSource::Wgsl(
                         crate::canvas_wgpu::scene::pipeline::finalize_surface_source(
                             device,
-                            &(super::super::shader::compose(
+                            &(wind_source(
                                 crate::canvas_wgpu::scene::local_shadows::shader::source(
                                     p.storage_instances,
                                     p.material_quality,
@@ -64,7 +72,8 @@ impl WindProgramStage {
                 })
             });
             let draw = visible.then(|| draw_layout(device));
-            std::array::from_fn(|index| {
+            let mut packed = None;
+            let regular = std::array::from_fn(|index| {
                 let raster = local_raster.as_ref().or_else(|| p.shadow_raster_layout());
                 let mut groups = vec![
                     Some(&layout),
@@ -79,6 +88,16 @@ impl WindProgramStage {
                     bind_group_layouts: &groups,
                     immediate_size: 0,
                 });
+                if self.packed && index == 0 {
+                    packed = Some(ShadowPipelines::packed(
+                        device,
+                        local_shader.as_ref().unwrap_or(&shader),
+                        &pl,
+                        p.shadow_depth_bias,
+                        visible,
+                        !local && p.shadow_cascades,
+                    ));
+                }
                 ShadowPipelines::new_with_visibility(
                     device,
                     local_shader.as_ref().unwrap_or(&shader),
@@ -88,7 +107,8 @@ impl WindProgramStage {
                     visible,
                     !local && p.shadow_cascades,
                 )
-            })
+            });
+            WindShadowFamily { regular, packed }
         };
         let create_edges = |visible: bool| {
             let draw = visible.then(|| draw_layout(device));

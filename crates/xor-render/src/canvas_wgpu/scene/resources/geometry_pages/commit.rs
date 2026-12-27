@@ -40,22 +40,21 @@ impl GeometryPages {
                 } => {
                     let page = create_page(device, capacity, used, leases, dynamic);
                     if let Some(cpu) = next_cpu.get(slot) {
-                        let payloads = [
-                            bytemuck::cast_slice::<_, u8>(&cpu.vertices),
-                            bytemuck::cast_slice::<_, u8>(&cpu.indices),
-                        ];
-                        for (index, bytes) in payloads.into_iter().enumerate() {
-                            assert_eq!(bytes.len() as u64, used[index]);
+                        let full = bytemuck::cast_slice::<_, u8>(&cpu.vertices);
+                        let positions = bytemuck::cast_slice::<_, u8>(&cpu.positions);
+                        let indices = bytemuck::cast_slice::<_, u8>(&cpu.indices);
+                        assert_eq!(full.len() as u64, used[0]);
+                        assert_eq!((indices.len() + positions.len()) as u64, used[1]);
+                        for (index, buffer, offset, bytes) in [
+                            (0, &page.vertices, 0, full),
+                            (1, &page.indices, 0, indices),
+                            (1, &page.indices, indices.len() as u64, positions),
+                        ] {
                             if bytes.is_empty() {
                                 continue;
                             }
-                            let buffer = if index == 0 {
-                                &page.vertices
-                            } else {
-                                &page.indices
-                            };
                             uploads.retain_resource(page.leases[index].clone());
-                            uploads.write(encoder, buffer, 0, bytes);
+                            uploads.write(encoder, buffer, offset, bytes);
                         }
                         result.vertex_bytes += used[0];
                         result.index_bytes += used[1];

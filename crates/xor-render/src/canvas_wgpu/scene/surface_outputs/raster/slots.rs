@@ -51,7 +51,17 @@ impl RasterBuild<'_> {
             immediate_size: 0,
         });
         let mut buffers = pipeline::passes::vertex_buffers(device);
-        if dynamic {
+        // 纯位置入口只在 storage 实例设备上构建。保持旧步幅以兼容未分配专用索引的页。
+        let positions = coverage && pipelines.split.as_ref().is_some_and(|p| p.position_depth);
+        if positions {
+            let mut layout = pipeline::passes::position_layout();
+            if !pipelines.split.as_ref().is_some_and(|p| p.packed) {
+                layout.array_stride = buffers[0].array_stride;
+            }
+            buffers.truncate(1);
+            buffers[0] = layout;
+        }
+        if dynamic && !positions {
             buffers.push(wgpu::VertexBufferLayout {
                 array_stride: 16,
                 step_mode: wgpu::VertexStepMode::Vertex,
@@ -125,6 +135,12 @@ impl RasterBuild<'_> {
                 target.write_mask = wgpu::ColorWrites::empty();
             }
         }
+        let vertex = match (positions, visible) {
+            (true, true) => "vs_position_visible",
+            (true, false) => "vs_position",
+            (false, true) => "vs_surface_visible",
+            (false, false) => "vs_surface",
+        };
         let fragment = if coverage {
             "fs_wind_depth"
         } else if filter {
@@ -139,7 +155,7 @@ impl RasterBuild<'_> {
                     "pipeline",None,||serde_json::json!({"consumer":"AOVFactory",
                         "shader":crate::canvas_wgpu::scene::program_preparation::test_observation::shader(shader),
                         "raster":index,"requested_mask":mask,"visible":visible,"dynamic":dynamic,"taa":temporal_aa,
-                        "vertex_entry":if visible {"vs_surface_visible"}else{"vs_surface"},
+                        "vertex_entry":vertex,
                         "fragment_entry":fragment,"samples":pipelines.surface_sample_count(),
                         "targets":format!("{targets:?}")}));
                 let pipeline=device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -147,11 +163,7 @@ impl RasterBuild<'_> {
                     layout: Some(&layout),
                     vertex: wgpu::VertexState {
                         module: shader,
-                        entry_point: Some(if visible {
-                            "vs_surface_visible"
-                        } else {
-                            "vs_surface"
-                        }),
+                        entry_point: Some(vertex),
                         compilation_options: Default::default(),
                         buffers: &buffers,
                     },

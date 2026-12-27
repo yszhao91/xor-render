@@ -1,8 +1,8 @@
 //! 固定解析风的工具程序按实际需求迟建；原64程序额度不提高。
 mod preparation;
 use crate::canvas_wgpu::{
+    scene::{pipeline::raster::ShadowPipelines, ScenePipelines},
     CanvasRenderError,
-    scene::{ScenePipelines, pipeline::raster::ShadowPipelines},
 };
 #[derive(Clone, Copy, Debug, Default)]
 pub(in crate::canvas_wgpu) struct WindProgramDemand {
@@ -14,34 +14,47 @@ pub(in crate::canvas_wgpu) struct WindProgramDemand {
     pub edges: bool,
 }
 #[cfg_attr(test, derive(Clone))]
+pub(in crate::canvas_wgpu::scene) struct WindShadowFamily {
+    pub regular: [ShadowPipelines; 2],
+    pub packed: Option<ShadowPipelines>,
+}
+#[cfg_attr(test, derive(Clone))]
 pub(in crate::canvas_wgpu::scene) struct WindPrograms {
     pub layout: wgpu::BindGroupLayout,
-    pub shadow: Option<[ShadowPipelines; 2]>,
-    pub visible_shadow: Option<[ShadowPipelines; 2]>,
-    pub local: Option<[ShadowPipelines; 2]>,
-    pub visible_local: Option<[ShadowPipelines; 2]>,
+    pub shadow: Option<WindShadowFamily>,
+    pub visible_shadow: Option<WindShadowFamily>,
+    pub local: Option<WindShadowFamily>,
+    pub visible_local: Option<WindShadowFamily>,
     pub edges: Option<[wgpu::RenderPipeline; 2]>,
     pub visible_edges: Option<[wgpu::RenderPipeline; 2]>,
 }
 pub(in crate::canvas_wgpu::scene) struct WindProgramStage {
     demand: WindProgramDemand,
+    packed: bool,
     visible: bool,
 }
 impl WindProgramStage {
     pub(in crate::canvas_wgpu::scene) fn pipeline_count(&self) -> u32 {
-        6 * (u32::from(self.demand.directional)
-            + u32::from(self.demand.directional_visible)
-            + u32::from(self.demand.local)
-            + u32::from(self.demand.local_visible))
+        (6 + 3 * u32::from(self.packed))
+            * (u32::from(self.demand.directional)
+                + u32::from(self.demand.directional_visible)
+                + u32::from(self.demand.local)
+                + u32::from(self.demand.local_visible))
             + u32::from(self.demand.edges) * (2 + 2 * u32::from(self.visible))
     }
 }
 impl WindPrograms {
     pub(in crate::canvas_wgpu::scene) fn pipeline_count(&self) -> u32 {
-        6 * (u32::from(self.shadow.is_some())
-            + u32::from(self.visible_shadow.is_some())
-            + u32::from(self.local.is_some())
-            + u32::from(self.visible_local.is_some()))
+        [
+            &self.shadow,
+            &self.visible_shadow,
+            &self.local,
+            &self.visible_local,
+        ]
+        .into_iter()
+        .flatten()
+        .map(|f| 6 + 3 * u32::from(f.packed.is_some()))
+        .sum::<u32>()
             + 2 * (u32::from(self.edges.is_some()) + u32::from(self.visible_edges.is_some()))
     }
 }
@@ -73,6 +86,7 @@ impl ScenePipelines {
         };
         let stage = WindProgramStage {
             demand,
+            packed: self.split.as_ref().is_some_and(|p| p.packed),
             visible: self.visible.is_some(),
         };
         Ok((old.is_none() || stage.pipeline_count() > 0).then_some(stage))

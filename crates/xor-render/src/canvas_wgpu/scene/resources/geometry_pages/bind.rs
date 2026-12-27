@@ -14,14 +14,15 @@ impl GeometryPages {
         pass: &mut wgpu::RenderPass<'_>,
         uploads: &mut FrameUploads<'_>,
     ) {
-        self.bind_from(slot, 0, pass, uploads);
+        self.bind_from(slot, 0, 0, pass, uploads);
     }
 
-    /// 只移动索引视图。两套地址范围在同一页、同一次准入、上传和原子发布内。
+    /// 顶点起点为字节，索引起点为 u32 元素。全部地址范围在同一页、同一次准入、上传和原子发布内。
     pub(in crate::canvas_wgpu::scene) fn bind_from(
         &self,
         slot: GeometryPageSlot,
         first: u32,
+        vertex_offset: u64,
         pass: &mut wgpu::RenderPass<'_>,
         uploads: &mut FrameUploads<'_>,
     ) {
@@ -40,11 +41,17 @@ impl GeometryPages {
         } else {
             &page.vertices
         };
-        pass.set_vertex_buffer(0, vertices.slice(..));
-        pass.set_index_buffer(
-            page.indices.slice(u64::from(first) * 4..),
-            wgpu::IndexFormat::Uint32,
-        );
+        let start = u64::from(first) * 4;
+        let indices = if vertex_offset != 0 {
+            // 同一不可变缓冲的两段只读视图。切换回遮罩时恢复原 VB 和索引地址。
+            debug_assert!(skin.is_none() && start < vertex_offset);
+            pass.set_vertex_buffer(0, page.indices.slice(vertex_offset..));
+            page.indices.slice(start..vertex_offset)
+        } else {
+            pass.set_vertex_buffer(0, vertices.slice(..));
+            page.indices.slice(start..)
+        };
+        pass.set_index_buffer(indices, wgpu::IndexFormat::Uint32);
     }
 
     pub(in crate::canvas_wgpu::scene) fn capacities(&self) -> &[GeometryPageCapacity] {

@@ -1,6 +1,6 @@
 //! 描述容量及页内顶点地址预检；整批失败时不能创建GPU资源。
 use super::types::GeometryPageCapacity;
-use crate::canvas_wgpu::{CanvasRenderError, scene::mesh::GeometryCpuPage};
+use crate::canvas_wgpu::{scene::mesh::GeometryCpuPage, CanvasRenderError};
 
 pub(super) fn describe(
     limits: &wgpu::Limits,
@@ -11,9 +11,16 @@ pub(super) fn describe(
     if page.indices.iter().any(|&index| index >= vertices) {
         return Err(invalid());
     }
+    if !page.positions.is_empty()
+        && (page.positions.len() != page.vertices.len()
+            || page.source_vertices.is_some()
+            || page.depth_offset == 0)
+    {
+        return Err(invalid());
+    }
     let used = [
-        std::mem::size_of_val(page.vertices.as_slice()) as u64,
-        std::mem::size_of_val(page.indices.as_slice()) as u64,
+        size_of_val(page.vertices.as_slice()) as u64,
+        size_of_val(page.indices.as_slice()) as u64 + size_of_val(page.positions.as_slice()) as u64,
     ];
     let capacity = GeometryPageCapacity {
         vertices: used[0].max(4),
