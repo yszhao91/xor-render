@@ -1,10 +1,13 @@
 //! 独立previous输入在提交Prelude中写入；BG/命令保持相同资源票据。
-use super::super::{SceneRenderer, temporal::TemporalBindingsSnapshot};
+use super::super::{temporal::TemporalBindingsSnapshot, SceneRenderer};
 use crate::canvas_wgpu::{resource_budget::ResourceLease, uploads::FrameUploads};
 use std::num::NonZeroU64;
 
 pub(super) struct MotionBindings {
     gpu: wgpu::BindGroup,
+    winner: Option<wgpu::BindGroup>,
+    #[cfg(debug_assertions)]
+    pub(super) counts: Option<wgpu::Buffer>,
     temporal: TemporalBindingsSnapshot,
     leases: Vec<ResourceLease>,
 }
@@ -19,7 +22,16 @@ impl MotionBindings {
         for lease in &self.leases {
             uploads.retain_frame_resource(lease.clone());
         }
-        pass.set_bind_group(2, &self.gpu, &[self.temporal.view_offset(slot)]);
+        self.select(pass, slot, false);
+    }
+
+    pub(super) fn select(&self, pass: &mut wgpu::RenderPass<'_>, slot: u32, winner: bool) {
+        let group = if winner {
+            self.winner.as_ref().expect("可见性绑定已准备")
+        } else {
+            &self.gpu
+        };
+        pass.set_bind_group(2, group, &[self.temporal.view_offset(slot)]);
     }
 }
 #[cfg(test)]
@@ -111,7 +123,43 @@ impl SceneRenderer {
                 .expect("motion程序须先获准并发布"),
             entries: &entries,
         });
+        let counts = self
+            .pipelines
+            .split
+            .as_ref()
+            .filter(|p| p.count_wind)
+            .map(|_| super::wind_counts::create(device));
+        let winner = targets
+            .wind_ids()
+            .filter(|_| self.pipelines.split.as_ref().is_some_and(|p| p.filter_wind))
+            .map(|view| {
+                entries.push(wgpu::BindGroupEntry {
+                    binding: 13,
+                    resource: wgpu::BindingResource::TextureView(view),
+                });
+                if let Some(buffer) = &counts {
+                    entries.push(wgpu::BindGroupEntry {
+                        binding: 14,
+                        resource: buffer.as_entire_binding(),
+                    });
+                }
+                device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("Xor visible wind receiver"),
+                    layout: self
+                        .pipelines
+                        .split
+                        .as_ref()
+                        .unwrap()
+                        .wind_inputs
+                        .as_ref()
+                        .unwrap(),
+                    entries: &entries,
+                })
+            });
         self.surface_outputs.motion_bindings = Some(MotionBindings {
+            winner,
+            #[cfg(debug_assertions)]
+            counts,
             gpu,
             temporal,
             leases,

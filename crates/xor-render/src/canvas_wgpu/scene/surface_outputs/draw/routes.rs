@@ -7,6 +7,10 @@ use crate::{
 };
 
 impl SceneRenderer {
+    #[cfg_attr(
+        debug_assertions,
+        expect(clippy::too_many_arguments, reason = "调试附加管线统计查询")
+    )]
     pub(super) fn draw_surface_output_routes<'a>(
         &'a self,
         pass: &mut wgpu::RenderPass<'a>,
@@ -14,6 +18,7 @@ impl SceneRenderer {
         style: CanvasDisplayStyle,
         view: &FrameView,
         program: &'a SurfaceProducerProgram,
+        record_ids: bool,
         #[cfg(debug_assertions)] mut stats: Option<
             &mut super::super::super::gpu_timing::raster::RasterStudy,
         >,
@@ -46,7 +51,13 @@ impl SceneRenderer {
                 .target_bindings
                 .as_ref()
                 .is_some_and(|b| b.split.is_some());
-        for phase in (if depth { 0 } else { 1 })..=if separate { 2 } else { 1 } {
+        let mut reading_ids = false;
+        let phases = if record_ids {
+            0..=0
+        } else {
+            (if depth { 0 } else { 1 })..=if separate { 2 } else { 1 }
+        };
+        for phase in phases {
             let prepass = phase == 0;
             let runs = cached
                 .into_iter()
@@ -82,14 +93,20 @@ impl SceneRenderer {
                 super::super::super::view_params::columns(view.raster_camera().view_projection()),
             );
             let mut bindings = crate::canvas_wgpu::scene::draw_routes::RasterBindings::surface();
+            use crate::canvas_wgpu::scene::draw_routes::rebind;
+            let reuse = self
+                .pipelines
+                .split
+                .as_ref()
+                .is_some_and(|p| p.reuse_groups);
+            let (mut last_wind, mut last_material) = (None, None);
             for (base, bins, page, cached_run) in clipped {
                 let batch = &self.mesh.batches[base];
-                if prepass
-                    && (batch.wind_recipe.is_none()
-                        || batch.material_key.program_digest().is_some()
-                        || batch.material_key.glass()
-                        || batch.material_key.control_key().is_some())
-                {
+                let eligible_wind = batch.wind_recipe.is_some()
+                    && batch.material_key.program_digest().is_none()
+                    && !batch.material_key.glass()
+                    && batch.material_key.control_key().is_none();
+                if prepass && !eligible_wind {
                     continue;
                 }
                 if separate && batch.material_key.glass() != (phase == 2) {
@@ -137,8 +154,6 @@ impl SceneRenderer {
                 } else {
                     program
                 };
-                work.resource_bind_calls +=
-                    self.bind_wind_scene(pass, uploads, batch.wind_recipe, view.output_slot, false);
                 if dynamic {
                     self.bind_skin_previous(page.0 as usize, pass, uploads);
                 }
@@ -153,7 +168,23 @@ impl SceneRenderer {
                     batch.double_sided,
                     self.skin_mirrored(base, batch.mirrored),
                 );
-                let selected = if prepass {
+                // 预写和过滤必须选择完全相同的批次。其他批次沿用原入口和运动绑定。
+                let winner = program
+                    .winner
+                    .as_ref()
+                    .filter(|_| !prepass && eligible_wind && style == CanvasDisplayStyle::Shaded);
+                if reading_ids != winner.is_some() {
+                    reading_ids = winner.is_some();
+                    self.surface_outputs
+                        .motion_bindings
+                        .as_ref()
+                        .unwrap()
+                        .select(pass, view.output_slot, reading_ids);
+                    work.resource_bind_calls += 1;
+                }
+                let selected = if let Some(winner) = winner {
+                    winner.select(routes.indirect(), raster)
+                } else if prepass {
                     let Some(coverage) = &program.coverage else {
                         continue;
                     };
@@ -167,27 +198,40 @@ impl SceneRenderer {
                         &batch.material_key,
                     )
                 };
-                bindings.pipeline(pass, selected, &mut work);
-                pass.set_bind_group(
-                    1,
-                    if program.retains_program(&batch.material_key, raster)
-                        && batch.material_key.control_key().is_none()
-                    {
-                        super::super::import_resources::bind_group(
-                            materials,
-                            &batch.material_key,
-                            uploads,
-                            super::super::import_resources::family(&batch.material_key),
-                        )
-                    } else if program.retains_program(&batch.material_key, raster)
-                        && batch.material_key.control_key().is_some()
-                    {
-                        materials.control_bind_group_with_resources(&batch.material_key, uploads)
-                    } else {
-                        materials.bind_group_with_resources(&batch.material_key, uploads)
-                    },
-                    &[],
-                );
+                let changed = bindings.pipeline(pass, selected, &mut work);
+                if rebind(&mut last_wind, batch.wind_recipe, changed, reuse) {
+                    work.resource_bind_calls += self.bind_wind_scene(
+                        pass,
+                        uploads,
+                        batch.wind_recipe,
+                        view.output_slot,
+                        false,
+                    );
+                }
+                if rebind(&mut last_material, &batch.material_key, changed, reuse) {
+                    pass.set_bind_group(
+                        1,
+                        if program.retains_program(&batch.material_key, raster)
+                            && batch.material_key.control_key().is_none()
+                        {
+                            super::super::import_resources::bind_group(
+                                materials,
+                                &batch.material_key,
+                                uploads,
+                                super::super::import_resources::family(&batch.material_key),
+                            )
+                        } else if program.retains_program(&batch.material_key, raster)
+                            && batch.material_key.control_key().is_some()
+                        {
+                            materials
+                                .control_bind_group_with_resources(&batch.material_key, uploads)
+                        } else {
+                            materials.bind_group_with_resources(&batch.material_key, uploads)
+                        },
+                        &[],
+                    );
+                    work.resource_bind_calls += 1;
+                }
                 bindings.geometry(self, page, pass, uploads, &mut work);
                 #[cfg(debug_assertions)]
                 if let Some(stats) = stats.as_mut() {
@@ -214,8 +258,15 @@ impl SceneRenderer {
                         false,
                     );
                 }
-                work.resource_bind_calls += 1;
             }
+        }
+        if reading_ids {
+            self.surface_outputs
+                .motion_bindings
+                .as_ref()
+                .unwrap()
+                .select(pass, view.output_slot, false);
+            work.resource_bind_calls += 1;
         }
         #[cfg(debug_assertions)]
         if let Some(stats) = stats {

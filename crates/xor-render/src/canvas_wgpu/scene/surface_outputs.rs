@@ -8,6 +8,8 @@ mod identity;
 mod import_resources;
 mod motion_bindings;
 mod motion_layout;
+mod wind_counts;
+pub(super) use motion_layout::create_with_wind;
 mod motion_limits;
 mod native;
 mod retirement;

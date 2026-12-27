@@ -23,6 +23,7 @@ pub(in crate::canvas_wgpu) struct AuxiliaryTargets {
     predicted_source: Option<Arc<AttachmentAllocation>>,
     split: Option<[Arc<AttachmentAllocation>; 2]>,
     deferred: Option<[Arc<AttachmentAllocation>; 2]>,
+    wind_ids: Option<Arc<AttachmentAllocation>>,
     memo: Option<[Arc<AttachmentAllocation>; 3]>,
     depth: Option<Arc<AttachmentAllocation>>,
     normal: Option<Arc<AttachmentAllocation>>,
@@ -81,12 +82,16 @@ impl AuxiliaryTargets {
         let deferred = layout.deferred.then(|| {
             [2, 3].map(|i| get(AttachmentRole::SurfaceMemo(i)).expect("两份可见材质参数"))
         });
+        let wind_ids = layout
+            .wind_ids
+            .then(|| get(AttachmentRole::WindVisibility).expect("风动可见性已准入"));
         let leases = owners
             .into_iter()
             .filter_map(get)
             .chain(memo.iter().flatten().cloned())
             .chain(split.iter().flatten().cloned())
             .chain(deferred.iter().flatten().cloned())
+            .chain(wind_ids.iter().cloned())
             .map(|owner| owner.lease().clone())
             .collect();
         Some(Self {
@@ -104,11 +109,15 @@ impl AuxiliaryTargets {
             memo,
             split,
             deferred,
+            wind_ids,
             extent: [layout.width, layout.height],
             outputs: layout.auxiliary_outputs,
             sample_count: layout.scene_sample_count,
             temporal_aa: layout.temporal_aa,
         })
+    }
+    pub(in crate::canvas_wgpu::scene) fn wind_ids(&self) -> Option<&wgpu::TextureView> {
+        self.wind_ids.as_ref().map(|t| t.view())
     }
     pub(in crate::canvas_wgpu::scene) fn deferred(&self) -> Option<[&wgpu::TextureView; 2]> {
         self.deferred
@@ -203,6 +212,7 @@ impl AuxiliaryTargets {
             AttachmentRole::AuxiliaryId => self.id.as_deref(),
             AttachmentRole::AuxiliaryMotion => self.motion.as_deref(),
             AttachmentRole::AuxiliaryPredictedDepth => self.predicted.as_deref(),
+            AttachmentRole::WindVisibility => self.wind_ids.as_deref(),
             AttachmentRole::SurfaceMemo(i) => self
                 .memo
                 .as_ref()

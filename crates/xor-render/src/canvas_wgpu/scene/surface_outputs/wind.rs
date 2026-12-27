@@ -24,6 +24,7 @@ pub(in crate::canvas_wgpu::scene) struct WindSurfaceStage {
     capacities: [Option<ProgramCapacityLease>; 2],
     visible: bool,
     coverage: bool,
+    winner: bool,
 }
 pub(in crate::canvas_wgpu::scene) struct WindSurfaceCandidate {
     index: usize,
@@ -107,6 +108,8 @@ impl SurfaceOutputState {
             capacities: [None, None],
             visible: p.visible.is_some(),
             coverage: super::raster::coverage_enabled(p, outputs, taa),
+            winner: super::raster::coverage_enabled(p, outputs, taa)
+                && p.split.as_ref().is_some_and(|s| s.filter_wind),
         }))
     }
     pub(in crate::canvas_wgpu::scene) fn publish_wind_surface(
@@ -160,7 +163,7 @@ impl WindSurfaceStage {
                 u32::from(needed)
                     * (u32::from(self.previous[i].is_none())
                         * (4 + 4 * u32::from(self.visible))
-                        * (1 + u32::from(self.coverage))
+                        * (1 + u32::from(self.coverage) + u32::from(self.winner))
                         + authors[i])
             })
             .sum()

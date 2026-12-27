@@ -98,6 +98,9 @@ impl SceneRenderer {
             outputs,
             temporal_aa,
         ))?;
+        let layout = layout.with_wind_ids(
+            layout.deferred && self.pipelines.split.as_ref().is_some_and(|p| p.wind_ids),
+        )?;
         let allocations =
             AdmittedTargetAllocations::plan(&mut self.target_pool, &self.target_budget, layout)?;
         Ok(TargetFramePlan::Replace {

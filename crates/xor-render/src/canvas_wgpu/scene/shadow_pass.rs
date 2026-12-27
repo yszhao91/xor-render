@@ -149,6 +149,12 @@ impl SceneRenderer {
         let grouped = casters.is_some() && self.indirect_index_mode.global_first_instance();
         let mut bindings = super::draw_routes::RasterBindings::surface();
         let mut wind = None;
+        let reuse = self
+            .pipelines
+            .split
+            .as_ref()
+            .is_some_and(|p| p.reuse_groups);
+        let mut last_mask = None;
         let mut routes = ShadowDrawRoutes::for_light(&self.mesh, grouped, projection);
         if let Some(rect) = clip {
             routes.clip_rect(rect.ndc(family.resolution));
@@ -226,7 +232,9 @@ impl SceneRenderer {
             }
             #[cfg(test)]
             eprintln!("实际Shadow bin={physical_bin} PSO设置完成 masked={masked}");
-            if masked {
+            if masked
+                && super::draw_routes::rebind(&mut last_mask, &batch.material_key, changed, reuse)
+            {
                 pass.set_bind_group(
                     1,
                     self.materials

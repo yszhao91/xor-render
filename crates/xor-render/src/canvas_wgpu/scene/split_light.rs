@@ -17,6 +17,12 @@ pub(super) struct Program {
     pub(super) deferred: bool,
     pub(super) covered: bool,
     pub(super) final_receiver: bool,
+    /// 同一设备只固定一种实验路径。对照仅写可见身份，实验组再按身份拒绝被遮片元。
+    pub(super) wind_ids: bool,
+    pub(super) filter_wind: bool,
+    pub(super) count_wind: bool,
+    pub(super) wind_inputs: Option<wgpu::BindGroupLayout>,
+    pub(super) reuse_groups: bool,
     pub(super) lighting: wgpu::BindGroupLayout,
     layout: wgpu::BindGroupLayout,
     pub(super) resolve: wgpu::RenderPipeline,
@@ -39,10 +45,22 @@ impl Program {
         let l = device.limits();
         let mode = std::env::var("XOR_RENDER_SPLIT_LIGHT");
         let covered = mode.as_deref() == Ok("covered");
-        let final_receiver = mode.as_deref() == Ok("final");
+        let reuse_groups = matches!(mode.as_deref(), Ok("vb-cpu" | "final-cpu"));
+        let filter_wind = matches!(mode.as_deref(), Ok("vb" | "vb-cpu"));
+        let count_wind = cfg!(debug_assertions)
+            && filter_wind
+            && std::env::var("XOR_RENDER_RASTER_STATS").as_deref() == Ok("1");
+        let wind_ids = filter_wind || mode.as_deref() == Ok("vb-depth");
+        if wind_ids
+            && (!device.features().contains(wgpu::Features::PRIMITIVE_INDEX)
+                || l.max_sampled_textures_per_shader_stage < 32)
+        {
+            return None;
+        }
+        let final_receiver = wind_ids || matches!(mode.as_deref(), Ok("final" | "final-cpu"));
         let deferred = match mode.as_deref() {
             Ok("1" | "covered") => false,
-            Ok("visible" | "final")
+            Ok("visible" | "final" | "vb-depth" | "vb" | "vb-cpu" | "final-cpu")
                 if l.max_color_attachments >= 8
                     && l.max_color_attachment_bytes_per_sample >= 88 =>
             {
@@ -124,6 +142,12 @@ impl Program {
             deferred,
             covered,
             final_receiver,
+            wind_ids,
+            filter_wind,
+            count_wind,
+            wind_inputs: filter_wind
+                .then(|| super::surface_outputs::create_with_wind(device, count_wind)),
+            reuse_groups,
             lighting,
             layout,
             resolve,

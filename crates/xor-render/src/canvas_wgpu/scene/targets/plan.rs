@@ -1,4 +1,5 @@
 //! D2生产附件的纯CPU布局；不创建GPU对象，也不修改预算或渲染器。
+mod lighting;
 use crate::canvas_wgpu::CanvasRenderError;
 use crate::production::SceneMsaaMode;
 
@@ -20,6 +21,7 @@ pub(in crate::canvas_wgpu) struct FrameTargetLayout {
     pub(super) surface_memo: bool,
     pub(in crate::canvas_wgpu::scene) split: bool,
     pub(in crate::canvas_wgpu::scene) deferred: bool,
+    pub(super) wind_ids: bool,
     logical_bytes: u64,
 }
 
@@ -104,6 +106,7 @@ impl FrameTargetLayout {
             surface_memo: false,
             split: false,
             deferred: false,
+            wind_ids: false,
             logical_bytes,
         })
     }
@@ -190,43 +193,6 @@ impl FrameTargetLayout {
         Ok(self)
     }
 
-    /// 两个 RGBA32F 系数附件，合计 32 B/像素，互斥于三附件试验。
-    pub(in crate::canvas_wgpu) fn with_split(
-        mut self,
-        enabled: bool,
-    ) -> Result<Self, CanvasRenderError> {
-        assert!(!enabled || !self.surface_memo);
-        assert!(enabled || !self.deferred);
-        if self.split != enabled {
-            let bytes = multiply(self.hdr_bytes, 4)?;
-            self.logical_bytes = if enabled {
-                add(self.logical_bytes, bytes)?
-            } else {
-                self.logical_bytes - bytes
-            };
-            self.split = enabled;
-        }
-        Ok(self)
-    }
-
-    /// 可见面着色增加两张全精度材质纹理，不使用半精度近似原输入。
-    pub(in crate::canvas_wgpu) fn with_deferred(
-        mut self,
-        enabled: bool,
-    ) -> Result<Self, CanvasRenderError> {
-        assert!(!enabled || self.split);
-        if self.deferred != enabled {
-            let bytes = multiply(self.hdr_bytes, 4)?;
-            self.logical_bytes = if enabled {
-                add(self.logical_bytes, bytes)?
-            } else {
-                self.logical_bytes - bytes
-            };
-            self.deferred = enabled;
-        }
-        Ok(self)
-    }
-
     /// 每个像素三份 RGBA32F，和帧附件一起核算新旧租约的峰值。
     pub(in crate::canvas_wgpu) fn with_surface_memo(
         mut self,
@@ -258,6 +224,7 @@ impl FrameTargetLayout {
                     + 2 * u32::from(self.auxiliary_outputs.motion_vectors)
             }
             + 3 * u32::from(self.surface_memo)
+            + u32::from(self.wind_ids)
             + 2 * (u32::from(self.split) + u32::from(self.deferred))
             + u32::from(self.screen_ao)
             + if self.temporal_aa {

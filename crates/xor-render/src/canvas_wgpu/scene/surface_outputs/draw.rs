@@ -8,6 +8,7 @@ use crate::{
 };
 
 mod routes;
+mod wind_ids;
 impl SceneRenderer {
     pub(in crate::canvas_wgpu::scene) fn encode_surface_outputs(
         &self,
@@ -27,6 +28,8 @@ impl SceneRenderer {
             .surface_outputs
             .program(outputs, source.predicted_previous_depth_source.is_some())
             .producer;
+        let (mut work, load_depth) =
+            self.wind_id_prepass(encoder, uploads, targets, views, display_style, program);
         let mut attachments = vec![source.normal_source.map(clear_color)];
         if source.id_source.is_some() || source.motion_source.is_some() {
             attachments.push(source.id_source.map(clear_color));
@@ -61,7 +64,11 @@ impl SceneRenderer {
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: source.depth_source,
                 depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(CAMERA_DEPTH_CLEAR),
+                    load: if load_depth {
+                        wgpu::LoadOp::Load
+                    } else {
+                        wgpu::LoadOp::Clear(CAMERA_DEPTH_CLEAR)
+                    },
                     store: wgpu::StoreOp::Store,
                 }),
                 stencil_ops: None,
@@ -70,7 +77,6 @@ impl SceneRenderer {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        let mut work = RenderWorkStats::default();
         for view in views
             .views()
             .iter()
@@ -129,6 +135,7 @@ impl SceneRenderer {
                     style,
                     view,
                     program,
+                    false,
                     #[cfg(debug_assertions)]
                     stats.as_mut(),
                 );
@@ -139,6 +146,19 @@ impl SceneRenderer {
         if let Some(stats) = stats {
             drop(pass);
             stats.finish(encoder);
+            if let Some(buffer) = self
+                .surface_outputs
+                .motion_bindings
+                .as_ref()
+                .and_then(|b| b.counts.as_ref())
+            {
+                super::wind_counts::read(
+                    uploads.statistics_device(),
+                    encoder,
+                    buffer,
+                    self.diagnostics.frame_index + 1,
+                );
+            }
         }
         work
     }

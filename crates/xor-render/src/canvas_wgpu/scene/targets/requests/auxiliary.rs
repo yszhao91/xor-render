@@ -18,6 +18,17 @@ pub(super) fn append(layout: FrameTargetLayout, out: &mut Vec<AttachmentRequest>
             immutable_zero: zero,
         });
     };
+    if layout.wind_ids {
+        add(
+            WindVisibility,
+            extent,
+            wgpu::TextureFormat::Rg32Uint,
+            1,
+            color,
+            "Xor wind instance and primitive",
+            false,
+        );
+    }
     if layout.surface_memo || layout.split {
         for i in 0..if layout.deferred {
             4

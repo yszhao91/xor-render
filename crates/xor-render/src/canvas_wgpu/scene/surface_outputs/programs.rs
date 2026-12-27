@@ -11,6 +11,7 @@ pub(super) struct SurfaceProducerProgram {
     pub(super) outputs: CanvasAuxiliaryOutputs,
     // 与常规光栅共用一个模块，按相同的直接/可见列表、双面与镜像槽选择。
     pub(super) coverage: Option<CoveragePipelines>,
+    pub(super) winner: Option<CoveragePipelines>,
     pub(super) direct: [wgpu::RenderPipeline; 4],
     pub(super) visible: Option<[wgpu::RenderPipeline; 4]>,
     pub(super) identity_layout: Arc<wgpu::BindGroupLayout>,
@@ -42,7 +43,8 @@ pub(super) struct SurfaceVariant {
 }
 impl SurfaceProducerProgram {
     pub(super) fn pipeline_count(&self) -> u32 {
-        (4 + u32::from(self.visible.is_some()) * 4) * (1 + u32::from(self.coverage.is_some()))
+        (4 + u32::from(self.visible.is_some()) * 4)
+            * (1 + u32::from(self.coverage.is_some()) + u32::from(self.winner.is_some()))
             + self
                 .specialized
                 .values()

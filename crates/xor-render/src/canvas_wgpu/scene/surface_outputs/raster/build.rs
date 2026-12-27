@@ -110,7 +110,18 @@ impl<'a> RasterBuild<'a> {
             } else {
                 source
             };
-            split_light::move_lights(pipeline::finalize_surface_source(device, &source))
+            let source =
+                split_light::move_lights(pipeline::finalize_surface_source(device, &source));
+            if wind
+                && author.is_none()
+                && super::coverage_enabled(pipelines, outputs, temporal_aa)
+                && pipelines.split.as_ref().is_some_and(|p| p.wind_ids)
+            {
+                let selected = pipelines.split.as_ref().unwrap();
+                super::visibility::link(source, selected.filter_wind, selected.count_wind)
+            } else {
+                source
+            }
         });
         #[cfg(test)]
         let observation_group =

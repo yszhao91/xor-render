@@ -9,6 +9,8 @@ use crate::canvas::RenderCanvasProfile;
 use crate::production::RenderWorkStats;
 mod bindings;
 pub(super) use bindings::RasterBindings;
+mod consecutive;
+pub(super) use consecutive::rebind;
 mod patch_clip;
 pub(super) use patch_clip::clip_runs;
 

@@ -33,7 +33,7 @@ impl AttachmentKey {
     /// 当前池只接有界未压缩单mip附件；费用是描述字节，不是驱动VRAM。
     pub(in crate::canvas_wgpu) fn logical_bytes(self) -> Result<u64, CanvasRenderError> {
         let texel = match self.format {
-            wgpu::TextureFormat::Rgba16Float => 8,
+            wgpu::TextureFormat::Rgba16Float | wgpu::TextureFormat::Rg32Uint => 8,
             wgpu::TextureFormat::Rgba32Float => 16,
             wgpu::TextureFormat::R8Unorm => 1,
             wgpu::TextureFormat::Depth32Float

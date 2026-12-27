@@ -8,6 +8,7 @@ impl RasterBuild<'_> {
         visible: bool,
         mask: u8,
         coverage: bool,
+        filter: bool,
     ) -> [Option<wgpu::RenderPipeline>; 4] {
         assert_eq!(mask & !0b1111, 0, "AOV光栅掩码只允许原四槽");
         let pipelines = self.pipelines;
@@ -19,7 +20,11 @@ impl RasterBuild<'_> {
         let control_layout = &self.control_layout;
         let specialized_layout = &self.specialized_layout;
         let identity_layout = &self.identity_layout;
-        let motion_layout = &self.motion_layout;
+        let motion_layout = if filter {
+            pipelines.split.as_ref().unwrap().wind_inputs.as_ref()
+        } else {
+            self.motion_layout.as_ref()
+        };
         let draw_layout =
             visible.then(|| crate::canvas_wgpu::scene::visibility::raster::draw_layout(device));
         let mut layouts = vec![
@@ -30,7 +35,7 @@ impl RasterBuild<'_> {
                     .or(specialized_layout.as_ref())
                     .unwrap_or(&pipelines.material_layout),
             ),
-            Some(motion_layout.as_ref().unwrap_or(identity_layout.as_ref())),
+            Some(motion_layout.unwrap_or(identity_layout.as_ref())),
         ];
         if let Some(draw) = &draw_layout {
             layouts.push(Some(draw));
@@ -112,14 +117,18 @@ impl RasterBuild<'_> {
         if !outputs.normal_roughness && !outputs.object_id && !outputs.motion_vectors {
             targets.clear();
         }
-        // 与表面处在同一 render pass。深度预写绝不能污染法线、运动、对象或辐亮度。
-        if coverage {
+        // 身份写入独立通道。原深度预写仍与表面共用通道且禁止写颜色。
+        if coverage && pipelines.split.as_ref().is_some_and(|p| p.wind_ids) {
+            targets = vec![Some(target(wgpu::TextureFormat::Rg32Uint))];
+        } else if coverage {
             for target in targets.iter_mut().flatten() {
                 target.write_mask = wgpu::ColorWrites::empty();
             }
         }
         let fragment = if coverage {
             "fs_wind_depth"
+        } else if filter {
+            "fs_wind_winner"
         } else {
             "fs_surface"
         };
