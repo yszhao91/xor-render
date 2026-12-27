@@ -36,6 +36,7 @@ mod tests {
         let source = split_light::visible_producer(
             split_light::compose(wind::shader::compose(raw), q, true),
             true,
+            false,
         ) + include_str!("position.wgsl");
         for probability in [false, true] {
             let src =

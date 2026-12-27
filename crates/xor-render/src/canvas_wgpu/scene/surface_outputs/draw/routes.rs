@@ -51,6 +51,13 @@ impl SceneRenderer {
                 .target_bindings
                 .as_ref()
                 .is_some_and(|b| b.split.is_some());
+        let taa = self
+            .targets
+            .as_ref()
+            .and_then(|t| t.auxiliary.as_ref())
+            .is_some_and(|t| t.views().predicted_previous_depth_source.is_some());
+        #[cfg(debug_assertions)]
+        let mut compact_calls = 0usize;
         let mut reading_ids = false;
         let phases = if record_ids {
             0..=0
@@ -115,16 +122,14 @@ impl SceneRenderer {
             let (mut last_wind, mut last_material) = (None, None);
             for (base, bins, page, cached_run) in clipped {
                 let batch = &self.mesh.batches[base];
-                let eligible_wind = batch.wind_recipe.is_some()
-                    && batch.material_key.program_digest().is_none()
-                    && !batch.material_key.glass()
-                    && batch.material_key.control_key().is_none();
-                if (prepass && !eligible_wind)
-                    || (positions && !batch.opaque_wind_depth())
-                    || (packed
-                        && self.mesh.geometry_pages[page.0 as usize]
-                            .positions
-                            .is_empty())
+                let eligible_wind = super::compact::builtin(batch);
+                if prepass
+                    && (!eligible_wind
+                        || (positions && !batch.opaque_wind_depth())
+                        || (packed
+                            && self.mesh.geometry_pages[page.0 as usize]
+                                .positions
+                                .is_empty()))
                 {
                     continue;
                 }
@@ -140,36 +145,11 @@ impl SceneRenderer {
                 }
                 let dynamic = program.outputs.motion_vectors
                     && self.geometry_pages.has_skin_page(page.0 as usize);
-                let program = if dynamic {
-                    self.surface_outputs.dynamic_program(
-                        program.outputs,
-                        self.targets
-                            .as_ref()
-                            .unwrap()
-                            .auxiliary
-                            .as_ref()
-                            .unwrap()
-                            .views()
-                            .predicted_previous_depth_source
-                            .is_some(),
-                    )
-                } else {
-                    program
-                };
                 let program = if batch.wind_recipe.is_some() {
-                    self.surface_outputs.wind_program(
-                        program.outputs,
-                        self.targets
-                            .as_ref()
-                            .unwrap()
-                            .auxiliary
-                            .as_ref()
-                            .unwrap()
-                            .views()
-                            .predicted_previous_depth_source
-                            .is_some(),
-                        dynamic,
-                    )
+                    self.surface_outputs
+                        .wind_program(program.outputs, taa, dynamic)
+                } else if dynamic {
+                    self.surface_outputs.dynamic_program(program.outputs, taa)
                 } else {
                     program
                 };
@@ -192,8 +172,26 @@ impl SceneRenderer {
                     .winner
                     .as_ref()
                     .filter(|_| !prepass && eligible_wind && style == CanvasDisplayStyle::Shaded);
-                if reading_ids != winner.is_some() {
-                    reading_ids = winner.is_some();
+                let compact = self
+                    .pipelines
+                    .split
+                    .as_ref()
+                    .is_some_and(|p| p.compact_wind);
+                let winner = winner.filter(|_| {
+                    !compact
+                        || super::compact::eligible(
+                            self,
+                            bins.clone()
+                                .map(|i| routes.base_batch(&self.mesh, i as usize)),
+                        )
+                });
+                #[cfg(debug_assertions)]
+                if compact && winner.is_some() {
+                    compact_calls += 1;
+                }
+                let next_ids = winner.is_some() && !compact;
+                if reading_ids != next_ids {
+                    reading_ids = next_ids;
                     self.surface_outputs
                         .motion_bindings
                         .as_ref()
@@ -289,6 +287,9 @@ impl SceneRenderer {
         }
         #[cfg(debug_assertions)]
         if let Some(stats) = stats {
+            if compact_calls > 0 {
+                eprintln!("[WindMaterial] compact_calls={compact_calls}");
+            }
             stats.close(pass);
         }
         work

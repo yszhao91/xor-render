@@ -7,6 +7,7 @@ use crate::{
     production::{RenderAlphaMode, RenderWorkStats},
 };
 
+mod compact;
 mod routes;
 mod wind_ids;
 impl SceneRenderer {

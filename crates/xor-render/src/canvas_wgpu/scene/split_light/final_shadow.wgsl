@@ -6,3 +6,4 @@
                 result.surface_response=vec4<f32>(incident_normal,tag);
                 return result;
             }
+            // XOR_LATE_WRITE

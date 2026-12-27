@@ -22,6 +22,7 @@ fn signature() -> ShadowCacheSignature {
         lod_active: false,
         hlod_cut: [11; 32],
         layers: vec![ShadowLayerSignature {
+            receiver: [0; 4],
             wind: None,
             matrix: Some([12; 16]),
             caster_mask: 13,
@@ -139,6 +140,9 @@ fn dirty_recipe_summary_preserves_phase_bits_direction_and_large_directories() {
     new.layers[0].wind = make(&rows);
     let plan = new.reuse_plan(&old);
     assert_eq!(plan.wind_only, 1);
+    new.layers[0].receiver[1] = 123;
+    assert_eq!(new.reuse_plan(&old).wind_only, 0);
+    new.layers[0].receiver = [0; 4];
     assert_eq!(plan.changed_recipes, 2 | (1u64 << 63));
     new.layers[0].wind.as_mut().unwrap().direction = Some([1, 0]);
     assert_eq!(new.reuse_plan(&old).changed_recipes, u64::MAX);

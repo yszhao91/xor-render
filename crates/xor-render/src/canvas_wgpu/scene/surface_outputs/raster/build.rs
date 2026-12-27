@@ -95,6 +95,7 @@ impl<'a> RasterBuild<'a> {
                     split_light::visible_producer(
                         src,
                         pipelines.split.as_ref().is_some_and(|p| p.final_receiver),
+                        pipelines.split.as_ref().is_some_and(|p| p.late_material),
                     )
                 } else {
                     src
@@ -116,13 +117,16 @@ impl<'a> RasterBuild<'a> {
             };
             let source =
                 split_light::move_lights(pipeline::finalize_surface_source(device, &source));
-            if wind
-                && author.is_none()
-                && super::coverage_enabled(pipelines, outputs, temporal_aa)
-                && pipelines.split.as_ref().is_some_and(|p| p.wind_ids)
+            if wind && author.is_none() && super::coverage_enabled(pipelines, outputs, temporal_aa)
             {
                 let selected = pipelines.split.as_ref().unwrap();
-                super::visibility::link(source, selected.filter_wind, selected.count_wind)
+                if selected.compact_wind {
+                    super::compact::link(source)
+                } else if selected.wind_ids {
+                    super::visibility::link(source, selected.filter_wind, selected.count_wind)
+                } else {
+                    source
+                }
             } else {
                 source
             }

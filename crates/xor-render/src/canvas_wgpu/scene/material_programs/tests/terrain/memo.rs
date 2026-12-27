@@ -148,8 +148,8 @@ fn opaque_material_and_wind_share_one_lighting_tail() {
 fn verify_split(src: String, q: crate::production::SpecularAaMode, limits: &wgpu::Limits) {
     use crate::canvas_wgpu::scene::{alpha_coverage, cloud_volume, split_light};
     let src = split_light::compose(src, q, true);
-    for final_receiver in [false, true] {
-        let deferred = split_light::visible_producer(src.clone(), final_receiver);
+    for (final_receiver, late) in [(false, false), (true, false), (true, true)] {
+        let deferred = split_light::visible_producer(src.clone(), final_receiver, late);
         let deferred = split_light::move_lights(cloud_volume::solar_receiver(
             alpha_coverage::source::compose(&deferred, true),
             limits,
@@ -167,7 +167,11 @@ fn verify_split(src: String, q: crate::production::SpecularAaMode, limits: &wgpu
             &alpha_coverage::source::compose(&receiver, true),
             limits,
             final_receiver,
+            late,
         );
+        assert_eq!(receiver.contains("sun_prefetch(at);"), late);
+        assert_eq!(receiver.contains("response.w>=10.0"), late);
+        assert_eq!(entry.contains("incident_normal,10.0+"), late);
         let resolved = receiver.split_once("fn fs_resolve(").unwrap().1;
         assert!(resolved.contains("sun_grid_direct("));
         assert!(!resolved.contains("weather_deposition("));

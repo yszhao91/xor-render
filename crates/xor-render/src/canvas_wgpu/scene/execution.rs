@@ -109,7 +109,8 @@ impl SceneRenderer {
         self.shadow_families
             .write_csm_params(target.encoder, uploads, &self.shadow_geometry);
         self.prepare_wind_bindings(target.device);
-        let caster_inputs = self.shadow_caster_inputs(views);
+        let mut caster_inputs = self.shadow_caster_inputs(views);
+        let shadow_work = self.prepare_shadow_work(uploads, views, &mut caster_inputs);
         if self.shadow_casters_active {
             self.shadow_casters
                 .as_ref()
@@ -165,6 +166,7 @@ impl SceneRenderer {
                     display_style,
                     needs_visibility,
                     caster_inputs: &caster_inputs,
+                    shadow_work: &shadow_work,
                     precipitation,
                 },
             );

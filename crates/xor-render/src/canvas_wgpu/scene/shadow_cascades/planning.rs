@@ -1,12 +1,12 @@
 //! 一次纯数学准入；同一矩阵只写一次计划，caster/raster/FS全部借它。
-use super::{ShadowCsmParams, ShadowSliceKey, fit, split, types::PreparedShadowFamily};
+use super::{fit, split, types::PreparedShadowFamily, ShadowCsmParams, ShadowSliceKey};
 use crate::canvas_wgpu::{
-    CanvasRenderError,
     scene::{
         bounds::SceneAabb, lighting::SceneLighting, shadow_casters::ShadowCasterRouteInput,
         shadow_families::ShadowFamiliesPlan,
     },
     views::FrameViewsPlan,
+    CanvasRenderError,
 };
 use crate::production::ShadowCascadeSettings;
 
@@ -140,6 +140,8 @@ impl FrameShadowGeometryPlan {
     ) -> impl Iterator<Item = ShadowCasterRouteInput> + Clone + '_ {
         self.families.iter().flat_map(|family| {
             (0..family.params.counts[0]).map(move |cascade_index| ShadowCasterRouteInput {
+                selection: Default::default(),
+                receiver: [0; 4],
                 key: ShadowSliceKey {
                     family_slot: family.family_slot,
                     cascade_index,

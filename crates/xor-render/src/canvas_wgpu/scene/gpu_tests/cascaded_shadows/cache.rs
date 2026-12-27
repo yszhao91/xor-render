@@ -161,6 +161,20 @@ fn wind_shadow_scissor_matches_fresh_depth_after_direction_reversal() {
     let mut renderer = f::renderer(&context, &scene, &assets, config);
     let _ = render_frame(&mut renderer, &context, &requests);
     let _ = render_frame(&mut renderer, &context, &requests);
+    // 读取每层实际 Args，检查局部重绘确实在顶点执行前减少了实例。
+    let counts = |renderer: &WgpuCanvasRenderer| {
+        let caster = renderer.scene.shadow_casters.as_ref().unwrap();
+        let (args, _, bins, _) = caster.test_outputs();
+        let words = f::words(&context, args, "wind-window-args");
+        (0..caster.graph_layout().route_count)
+            .map(|route| {
+                (0..bins)
+                    .map(|bin| words[((route * bins * 2 + bin) * 5 + 1) as usize])
+                    .sum::<u32>()
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut culled = false;
     for t in [0.25, 0.75] {
         renderer.set_simulation_time_seconds(t).unwrap();
         let local = render_frame(&mut renderer, &context, &requests);
@@ -180,5 +194,19 @@ fn wind_shadow_scissor_matches_fresh_depth_after_direction_reversal() {
         fresh.set_simulation_time_seconds(t).unwrap();
         let full = render_frame(&mut fresh, &context, &requests);
         assert_eq!(local.output, full.output, "局部重绘与冷图不同");
+        for (active, all) in counts(&renderer).into_iter().zip(counts(&fresh)) {
+            assert!(active <= all, "局部更新不能扩大投影实例集");
+            culled |= active < all;
+        }
     }
+    assert!(culled, "局部更新没有缩减任何一层的实例集");
+    let _ = render_frame(&mut renderer, &context, &requests);
+    let work = renderer
+        .diagnostics()
+        .cpu_pass_timings
+        .iter()
+        .find(|v| v.pass == crate::production::ProductionPass::ShadowCasterSelection)
+        .unwrap()
+        .work;
+    assert_eq!(work.visibility_candidates, 0, "已缓存的层仍在派发筛选");
 }

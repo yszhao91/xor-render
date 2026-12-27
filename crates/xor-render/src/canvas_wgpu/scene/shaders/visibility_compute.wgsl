@@ -26,9 +26,30 @@ fn outside(plane: vec4<f32>, bound: Bounds) -> bool {
     let epsilon = 0.00001 * (abs(center) + radius + abs(plane.w) + 1.0);
     return center + plane.w + radius < -epsilon;
 }
+// 每层只有一段实例索引。保留与任一重画窗口相交的实例，最终仍由原 scissor 裁剪。
+fn shadow_window(r: mat4x4<f32>, bound: Bounds, lo: u32, hi: u32) -> bool {
+    let a = unpack2x16unorm(lo) * 2.0 - 1.0;
+    let b = unpack2x16unorm(hi) * 2.0 - 1.0;
+    return !outside(r[0] - r[3] * a.x, bound) && !outside(r[3] * b.x - r[0], bound)
+        && !outside(r[1] - r[3] * a.y, bound) && !outside(r[3] * b.y - r[1], bound);
+}
 fn in_frustum(bound: Bounds) -> bool {
     if !visibility_bound_valid(bound) { return true; }
     let r = transpose(params.view_projection);
+    if SHADOW_CASTERS {
+        let band = bitcast<vec4<f32>>(vec4<u32>(params.levels[0].z, params.levels[1].z,
+            params.levels[2].z, params.levels[3].z));
+        if band.z < band.w {
+            // 投影只依赖灯光 XY。相机外的遮挡物沿同一条光线仍在范围内。
+            let axis = band.x * r[0] + band.y * r[1];
+            if outside(axis - band.z * r[3], bound) || outside(band.w * r[3] - axis, bound) { return false; }
+        }
+    }
+    if SHADOW_CASTERS && params.levels[3].w != 0u {
+        return !outside(r[2], bound) && !outside(r[3] - r[2], bound)
+            && (shadow_window(r, bound, params.levels[2].w, params.levels[3].w)
+                || (params.levels[5].w != 0u && shadow_window(r, bound, params.levels[4].w, params.levels[5].w)));
+    }
     // z∈[0,w]；近平面不可使用 OpenGL 的 z+w。接触边界始终保留。
     return !outside(r[3] + r[0], bound) && !outside(r[3] - r[0], bound)
         && !outside(r[3] + r[1], bound) && !outside(r[3] - r[1], bound)

@@ -1,5 +1,9 @@
 //! 从实际Args/Visible/Meta/176B回读检查作者资格；不用目录JSON代替GPU生产者。
 use super::{fixture as f, *};
+use crate::canvas_wgpu::scene::{gpu_scene::TABLE_STRIDES, materials::MaterialParameters};
+// 当前元数据已增加覆盖种子，材质表也有扩展层。不能按历史前缀长度跨行寻址。
+const REF_WORDS: usize = TABLE_STRIDES[2] as usize / size_of::<u32>();
+const META_WORDS: usize = TABLE_STRIDES[3] as usize / size_of::<u32>();
 pub(super) fn caster(
     r: &WgpuCanvasRenderer,
     ctx: &Arc<GpuContext>,
@@ -18,7 +22,7 @@ pub(super) fn caster(
     let owned = state.test_resources();
     let params = f::words(ctx, &owned[0].0, &format!("{label}-params"));
     let metadata = r.scene.instance_buffers.storage_buffers().unwrap()[3];
-    let metadata = f::words(ctx, metadata, &format!("{label}-meta32"));
+    let metadata = f::words(ctx, metadata, &format!("{label}-metadata"));
     let stride = owned[0].0.size() as usize / 2 / 4;
     assert_eq!(bins as usize, r.scene.mesh.base_bins.len());
     let mut counts = Vec::new();
@@ -86,9 +90,9 @@ pub(super) fn caster(
             .iter()
             .find(|o| Some(&o.id) == id.as_ref())
             .unwrap();
-        let slot = refs[draw * 4] as usize;
+        let slot = refs[draw * REF_WORDS] as usize;
         assert_eq!(
-            &metadata[slot * 8 + 4..slot * 8 + 8],
+            &metadata[slot * META_WORDS + 4..slot * META_WORDS + 8],
             &[
                 author.layers.bits(),
                 author.lighting_layers.bits(),
@@ -161,13 +165,15 @@ pub(super) fn mask_binding(r: &WgpuCanvasRenderer, ctx: &Arc<GpuContext>, label:
         let material = f::words(
             ctx,
             r.scene.instance_buffers.material_buffer().unwrap(),
-            &format!("{label}-material64"),
+            &format!("{label}-material"),
         );
-        let slot = refs[draw * 4 + 3] as usize;
+        let slot = refs[draw * REF_WORDS + 3] as usize;
         assert_eq!(
-            material[slot * 16 + 15],
+            material[slot * MaterialParameters::WORDS
+                + std::mem::offset_of!(MaterialParameters, flags) / size_of::<u32>()
+                + 3],
             0.5f32.to_bits(),
-            "原Material64真实Mask阈值"
+            "当前材质行真实Mask阈值"
         );
     }
 }

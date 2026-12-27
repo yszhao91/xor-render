@@ -95,6 +95,7 @@ mod tests {
         let src = split_light::visible_producer(
             split_light::compose(wind::shader::compose(raw), q, true),
             true,
+            false,
         );
         let raw = super::super::coverage::append(src);
         for probability in [false, true] {
@@ -113,10 +114,8 @@ mod tests {
                     layout.matches("@location(").count(),
                     if probability { 13 } else { 11 }
                 );
-                assert!(
-                    layout
-                        .contains("@location(8) @interpolate(flat) source_motion_draw: vec3<u32>")
-                );
+                assert!(layout
+                    .contains("@location(8) @interpolate(flat) source_motion_draw: vec3<u32>"));
                 assert!(src.contains("vertex.source_motion_draw.x"));
                 assert!(src.contains("vertex.source_motion_draw.y"));
                 assert!(src.contains("vec3<u32>(token, motion.valid, draw+1u)"));

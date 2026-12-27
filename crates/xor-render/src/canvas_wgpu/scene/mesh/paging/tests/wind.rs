@@ -120,7 +120,7 @@ fn actual_wind_corner_stream_roundtrips_every_position() {
         });
         b.material_key = MaterialBindingKey::new(&b.material, true).with_wind(true);
         let mut mesh = fixture(count, (0..count).collect(), vec![b]);
-        for (v, xyz) in mesh.vertices.iter_mut().zip(block.chunks_exact(12)) {
+        for (v, xyz) in mesh.vertices.iter_mut().zip(block.as_chunks::<12>().0) {
             v.position = std::array::from_fn(|k| {
                 f32::from_le_bytes(xyz[4 * k..4 * k + 4].try_into().unwrap())
             });

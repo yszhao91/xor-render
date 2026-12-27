@@ -13,6 +13,13 @@ impl GpuShadowCasters {
         routes: &[ShadowCasterRouteInput],
     ) -> RenderWorkStats {
         self.validate_routes(routes);
+        let mut active = routes
+            .iter()
+            .filter(|r| r.selection != super::super::shadow_pass::Selection::Cached)
+            .peekable();
+        if active.peek().is_none() {
+            return Default::default();
+        }
         let (bindings, input_leases) = self.bindings(instances);
         for l in input_leases.iter() {
             uploads.retain_frame_resource(l.clone());
@@ -22,7 +29,8 @@ impl GpuShadowCasters {
         }
         let limit = self.program.dispatch_limit;
         let mut work = RenderWorkStats::default();
-        for family in routes {
+        for family in active {
+            work.visibility_candidates += u64::from(self.candidates);
             let route = self.route_slot(family.key);
             self.dispatch(
                 encoder,
@@ -67,7 +75,6 @@ impl GpuShadowCasters {
                 &mut work,
             );
         }
-        work.visibility_candidates = u64::from(self.candidates) * u64::from(self.route_count);
         work
     }
 

@@ -5,7 +5,11 @@ const FIELDS: &str = "struct SurfaceValues { @location(6) surface_color:vec4<f32
 const LIGHT: &str = include_str!("../shaders/scene_surface.wgsl");
 
 /// 原始模板的直接光接收规则保留层掩码、正背面及薄片。接收面 PCF 仍取原三角形梯度。
-pub(in crate::canvas_wgpu::scene) fn producer(src: String, final_receiver: bool) -> String {
+pub(in crate::canvas_wgpu::scene) fn producer(
+    src: String,
+    final_receiver: bool,
+    late: bool,
+) -> String {
     let src = src.replace("struct SurfaceValues {", FIELDS);
     if !src.contains("// XOR_SPLIT_LIGHT") {
         return src;
@@ -23,7 +27,14 @@ pub(in crate::canvas_wgpu::scene) fn producer(src: String, final_receiver: bool)
             .unwrap();
         format!(
             "{prefix}{}\n            let receiver_visibility ={sample}",
-            include_str!("final_shadow.wgsl")
+            include_str!("final_shadow.wgsl").replace(
+                "// XOR_LATE_WRITE",
+                if late {
+                    include_str!("late_write.wgsl")
+                } else {
+                    ""
+                }
+            )
         )
     } else {
         gate.to_owned()
@@ -53,6 +64,7 @@ pub(in crate::canvas_wgpu::scene) fn receiver(
     source: &str,
     limits: &wgpu::Limits,
     final_receiver: bool,
+    late: bool,
 ) -> String {
     let indirect = &LIGHT[LIGHT.find("var lit = indirect_environment(").unwrap()
         ..LIGHT.find("    lit += emissive;").unwrap()];
@@ -64,7 +76,15 @@ pub(in crate::canvas_wgpu::scene) fn receiver(
         let lighting = lighting
             .replace("response.x", "visibility")
             .replace("response.w", "thin");
-        format!("{header}{}{lighting}", include_str!("final_read.wgsl"))
+        let decode = include_str!("final_read.wgsl").replace(
+            "// XOR_LATE_READ",
+            if late {
+                include_str!("late_read.wgsl")
+            } else {
+                ""
+            },
+        );
+        format!("{header}{decode}{lighting}")
     } else {
         shader
     };
@@ -72,6 +92,16 @@ pub(in crate::canvas_wgpu::scene) fn receiver(
     if !source.contains("fn sun_grid_direct(") {
         all.push_str("\n// XOR_SUN_GRID\n");
         all = cloud_volume::solar_receiver(all, limits);
+    }
+    if late {
+        // 只在最终着色中让两次查询共用同一地址的四个 RGBA 纹素。其余入口不新增寄存器。
+        all = all
+            .replace("// XOR_SUN_SHARED", include_str!("shared_sun.wgsl"))
+            .replace(
+                "let a=sun_grid_value(at,lane);",
+                "sun_prefetch(at); let a=sun_grid_value(at,lane);",
+            )
+            .replace("let v=textureLoad(sun_grid,p,0);", "let v=sun_cached(p);");
     }
     all
 }

@@ -11,6 +11,7 @@ pub(in crate::canvas_wgpu::scene) struct RasterStudy {
     queries: wgpu::QuerySet,
     frame: u64,
     pass: &'static str,
+    scope: String,
     groups: Vec<usize>,
     open: bool,
     overflow: bool,
@@ -47,10 +48,22 @@ impl RasterStudy {
             queries,
             frame,
             pass,
+            scope: String::new(),
             groups: Vec::new(),
             open: false,
             overflow: false,
         })
+    }
+
+    /// 异步读回可能乱序。把层和裁剪域直接带到读回回调，不按日志顺序拼接。
+    pub(in crate::canvas_wgpu::scene) fn shadow_scope(
+        mut self,
+        family: u32,
+        layer: u32,
+        [x, y, w, h]: [u32; 4],
+    ) -> Self {
+        self.scope = format!(" family={family} layer={layer} rect={x},{y},{w},{h}");
+        self
     }
 
     pub(in crate::canvas_wgpu::scene) fn select(
@@ -92,6 +105,7 @@ impl RasterStudy {
             queries,
             frame,
             pass,
+            scope,
             groups,
             overflow,
             open,
@@ -132,7 +146,7 @@ impl RasterStudy {
             for (kind, [vs, primitives, rasterized, fs]) in
                 ["wind", "terrain", "other"].into_iter().zip(sums)
             {
-                eprintln!("[RasterStats] frame={frame} pass={pass} kind={kind} vs={vs} primitives={primitives} rasterized={rasterized} fs={fs}");
+                eprintln!("[RasterStats] frame={frame} pass={pass} kind={kind} vs={vs} primitives={primitives} rasterized={rasterized} fs={fs}{scope}");
             }
         });
     }

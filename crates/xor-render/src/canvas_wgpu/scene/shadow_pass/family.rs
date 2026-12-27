@@ -13,69 +13,59 @@ impl SceneRenderer {
             .families()
             .position(|f| f.lease.same_allocation(family.lease))
             .unwrap_or(0) as u32;
-        self.draw_shadow_family_at(encoder, uploads, family, slot, None, Default::default())
-    }
-
-    pub(super) fn draw_shadow_family_at(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
-        uploads: &mut FrameUploads<'_>,
-        family: ShadowFamilyRef<'_>,
-        slot: u32,
-        projection: Option<[[f32; 4]; 4]>,
-        reuse: super::super::shadow_cache::LayerReuse,
-    ) -> RenderWorkStats {
         let family = ShadowFamilyRef {
             family_slot: slot,
             ..family
         };
         let mut total = RenderWorkStats::default();
-        for (index, layer) in family.layers().enumerate() {
-            if index < 32 && reuse.unchanged & (1 << index) != 0 {
-                continue;
-            }
-            let matrix = if self.config.uses_shadow_cascades() {
-                self.shadow_geometry
-                    .caster_routes()
-                    .find(|r| r.key == layer.key())
-                    .map(|r| r.light_view_projection)
-            } else {
-                projection
-            };
-            // 只有已提交的同一层且仅风姿态变化时才能跳过未覆盖区域。否则仍执行完整清除。
-            if index < 32
-                && reuse.wind_only & (1 << index) != 0
-                && self
-                    .pipelines
-                    .split
-                    .as_ref()
-                    .is_some_and(|p| p.covered || p.final_receiver)
-            {
-                if let Some(clips) = matrix.and_then(|m| {
-                    region::wind_regions(&self.mesh, m, family.resolution, reuse.changed_recipes)
-                }) {
-                    for rect in clips.into_iter().flatten() {
-                        total += self.draw_shadow_slice(
-                            encoder,
-                            uploads,
-                            family,
-                            &layer,
-                            matrix,
-                            Some(rect),
-                        );
-                    }
-                    continue;
-                }
-                total += self.draw_shadow_slice(encoder, uploads, family, &layer, matrix, None);
-                continue;
-            }
-            let clip = matrix.and_then(|m| {
-                (index < 32 && reuse.wind_only & (1 << index) != 0)
-                    .then(|| region::wind_rect(&self.mesh, m, family.resolution))
-                    .flatten()
-            });
-            total += self.draw_shadow_slice(encoder, uploads, family, &layer, matrix, clip);
+        for layer in family.layers() {
+            let matrix = self
+                .shadow_geometry
+                .caster_routes()
+                .find(|r| r.key == layer.key())
+                .map(|r| r.light_view_projection);
+            total += self.draw_shadow_slice(encoder, uploads, family, &layer, matrix, None);
         }
+        total
+    }
+
+    pub(in crate::canvas_wgpu::scene) fn draw_shadow(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        uploads: &mut FrameUploads<'_>,
+        plan: &[LayerWork],
+    ) -> RenderWorkStats {
+        let mut total = RenderWorkStats::default();
+        let mut work = plan.iter();
+        for (slot, family) in self.shadow_families.families().enumerate() {
+            let family = ShadowFamilyRef {
+                family_slot: slot as u32,
+                ..family
+            };
+            for layer in family.layers() {
+                let job = work.next().expect("每层都有同帧更新计划");
+                assert_eq!(job.key, layer.key());
+                match job.clips {
+                    None => {
+                        total += self
+                            .draw_shadow_slice(encoder, uploads, family, &layer, job.matrix, None)
+                    }
+                    Some(clips) => {
+                        for rect in clips.into_iter().flatten() {
+                            total += self.draw_shadow_slice(
+                                encoder,
+                                uploads,
+                                family,
+                                &layer,
+                                job.matrix,
+                                Some(rect),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        assert!(work.next().is_none());
         total
     }
 }
@@ -107,5 +97,9 @@ pub(super) fn study(
         "[ShadowSlice] frame={frame} family={} layer={} size={size} rect={},{},{},{}",
         key.family_slot, key.cascade_index, r.x, r.y, r.width, r.height
     );
-    Some(stats)
+    Some(stats.shadow_scope(
+        key.family_slot,
+        key.cascade_index,
+        [r.x, r.y, r.width, r.height],
+    ))
 }

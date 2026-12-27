@@ -11,6 +11,7 @@ pub(super) struct GraphPassInputs<'a> {
     pub views: &'a FrameViewsPlan,
     pub display_style: CanvasDisplayStyle,
     pub needs_visibility: bool,
+    pub shadow_work: &'a [super::super::shadow_pass::LayerWork],
     pub caster_inputs: &'a [ShadowCasterRouteInput],
     pub precipitation: super::super::pipeline::precipitation::PrecipitationDraw,
 }
@@ -28,6 +29,7 @@ impl SceneRenderer {
             display_style,
             needs_visibility,
             caster_inputs,
+            shadow_work,
             precipitation,
         } = inputs;
         match pass {
@@ -157,7 +159,7 @@ impl SceneRenderer {
                 &self.instance_buffers,
             ),
             ProductionPass::LocalShadowMap => self.draw_local_shadows(target.encoder, uploads),
-            ProductionPass::ShadowMap => self.draw_shadow(target.encoder, uploads, views),
+            ProductionPass::ShadowMap => self.draw_shadow(target.encoder, uploads, shadow_work),
             ProductionPass::ScreenSurface => self.encode_surface_outputs(
                 target.encoder,
                 uploads,

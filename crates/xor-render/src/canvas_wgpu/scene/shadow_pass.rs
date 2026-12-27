@@ -10,80 +10,13 @@ use crate::{
 };
 
 mod family;
+mod plan;
+mod receiver;
+pub(super) use plan::{LayerWork, Selection};
 mod region;
 pub(super) use region::reset_pipeline;
 
 impl SceneRenderer {
-    pub(super) fn draw_shadow(
-        &mut self,
-        encoder: &mut wgpu::CommandEncoder,
-        uploads: &mut FrameUploads<'_>,
-        views: &crate::canvas_wgpu::views::FrameViewsPlan,
-    ) -> RenderWorkStats {
-        let mut total = RenderWorkStats::default();
-        let frame = self.shadow_cache_frame;
-        let owner = std::sync::Arc::clone(&self.shadow_cache_owner);
-        let mut candidate = self.pending_shadow_cache.take();
-        for (slot, family) in self.shadow_families.families().enumerate() {
-            let projection = views
-                .views()
-                .iter()
-                .find(|v| v.output_slot == family.representative_view)
-                .map(|v| {
-                    super::view_params::columns(self.lighting.resolved_view_directional(v.camera).1)
-                });
-            let signature = frame.and_then(|frame| {
-                self.shadow_cache_signature(family, slot as u32, projection, views, frame)
-            });
-            let mut reuse = super::shadow_cache::LayerReuse::default();
-            let deforming =
-                !self.mesh.skinning.actors.is_empty()
-                    || (!self.mesh.wind_recipes.is_empty()
-                        && self.wind.pending.as_ref().is_none_or(|v| {
-                            v.snapshot.entries.len() != self.mesh.wind_recipes.len()
-                        }))
-                    || !self.mesh.dynamic_draw_bounds.is_empty();
-            if let (Some(signature), Some(candidate)) = (signature.as_ref(), candidate.as_mut()) {
-                match super::shadow_cache::bypass_reason(
-                    deforming,
-                    frame.is_some_and(|frame| frame.textures_stable),
-                ) {
-                    Some(super::shadow_cache::ShadowCacheBypass::Dynamic) => {
-                        candidate.stats.dynamic_bypasses += 1;
-                    }
-                    Some(super::shadow_cache::ShadowCacheBypass::UnstableTexture) => {
-                        candidate.stats.unstable_texture_bypasses += 1;
-                    }
-                    None => {
-                        candidate.signatures.push(signature.clone());
-                        reuse = owner.reusable_layers(signature);
-                        if reuse.unchanged | reuse.wind_only != 0 {
-                            family.retain(uploads);
-                        }
-                        if reuse.unchanged != 0
-                            && reuse.unchanged.count_ones() as usize == signature.layers.len()
-                        {
-                            candidate.stats.hits += 1;
-                            continue;
-                        }
-                        candidate.stats.misses += 1;
-                    }
-                }
-            }
-            let work = self.draw_shadow_family_at(
-                encoder,
-                uploads,
-                family,
-                slot as u32,
-                projection,
-                reuse,
-            );
-            total += work;
-        }
-        self.pending_shadow_cache = candidate;
-        total
-    }
-
     fn draw_shadow_slice(
         &self,
         encoder: &mut wgpu::CommandEncoder,

@@ -5,6 +5,7 @@ use crate::canvas::CanvasAuxiliaryOutputs;
 use std::sync::Arc;
 mod authored;
 mod build;
+mod compact;
 mod coverage;
 mod slots;
 mod visibility;
@@ -53,8 +54,12 @@ pub(super) fn create_bare(
             .map(|_| create(true, !filter, filter)),
     };
     let coverage = depth.then(|| variants(false));
-    let winner =
-        (depth && pipelines.split.as_ref().is_some_and(|p| p.filter_wind)).then(|| variants(true));
+    let winner = (depth
+        && pipelines
+            .split
+            .as_ref()
+            .is_some_and(|p| p.filter_wind || p.compact_wind))
+    .then(|| variants(true));
     Ok(SurfaceProducerProgram {
         coverage,
         winner,

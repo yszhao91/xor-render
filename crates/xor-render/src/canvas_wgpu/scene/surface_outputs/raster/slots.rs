@@ -20,7 +20,8 @@ impl RasterBuild<'_> {
         let control_layout = &self.control_layout;
         let specialized_layout = &self.specialized_layout;
         let identity_layout = &self.identity_layout;
-        let motion_layout = if filter {
+        let compact = filter && pipelines.split.as_ref().is_some_and(|p| p.compact_wind);
+        let motion_layout = if filter && !compact {
             pipelines.split.as_ref().unwrap().wind_inputs.as_ref()
         } else {
             self.motion_layout.as_ref()
@@ -143,6 +144,8 @@ impl RasterBuild<'_> {
         };
         let fragment = if coverage {
             "fs_wind_depth"
+        } else if compact {
+            "fs_wind_material"
         } else if filter {
             "fs_wind_winner"
         } else {

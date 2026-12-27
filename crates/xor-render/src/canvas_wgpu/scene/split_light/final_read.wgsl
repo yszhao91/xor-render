@@ -4,6 +4,7 @@
     var occlusion=response.y*ao;
     var visibility=response.x;
     var thin=response.w;
+    // XOR_LATE_READ
     if response.w>=2.0 {
         // 标记只包含二元常量。AO 仍乘本像素精确的屏幕遮蔽，湿度保留 f32。
         let code=u32(response.w)-2u;

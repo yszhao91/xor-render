@@ -12,6 +12,7 @@ impl SceneRenderer {
         projection: Option<[[f32; 4]; 4]>,
         views: &FrameViewsPlan,
         frame: ShadowCacheFrame,
+        routes: &[super::super::shadow_casters::ShadowCasterRouteInput],
     ) -> Option<ShadowCacheSignature> {
         let view = views
             .views()
@@ -57,6 +58,10 @@ impl SceneRenderer {
                     })
                     .cloned();
                 ShadowLayerSignature {
+                    receiver: routes
+                        .iter()
+                        .find(|r| r.key == layer.key())
+                        .map_or([0; 4], |r| r.receiver),
                     wind,
                     matrix: matrix.map(matrix_bits),
                     caster_mask: route

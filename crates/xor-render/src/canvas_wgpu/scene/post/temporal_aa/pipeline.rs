@@ -1,6 +1,7 @@
 //! 十张时序纹理及可选的法线粗糙度加256B动态lateUniform；不借含对象表的Scene BG做全屏Resolve。
 use crate::canvas_wgpu::CanvasRenderError;
 mod footprint;
+mod paired;
 use std::num::NonZeroU64;
 
 pub(super) struct TemporalAaProgram {
@@ -107,12 +108,20 @@ pub(super) fn create(
         immediate_size: 0,
     });
     let mut code = source(ssil);
-    if pipelines
-        .split
-        .as_ref()
-        .is_some_and(|p| p.covered || p.final_receiver)
+    // 小型 HDR 回读夹具没有四附件。测试进程可独立验证采样调度，不改变产品准入。
+    let paired = ssil
+        && (pipelines.split.as_ref().is_some_and(|p| p.paired_indirect)
+            || (cfg!(test) && std::env::var_os("XOR_TEST_PAIRED_SSIL").is_some()));
+    if paired
+        || pipelines
+            .split
+            .as_ref()
+            .is_some_and(|p| p.covered || p.final_receiver)
     {
         code = footprint::specialize(&code);
+        if paired {
+            code = paired::specialize(&code);
+        }
     }
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("Xor HDR temporal AA shader"),

@@ -79,6 +79,7 @@ impl ShadowCacheSignature {
                     plan.unchanged |= 1 << i;
                 } else if a.matrix.is_some()
                     && a.matrix == b.matrix
+                    && a.receiver == b.receiver
                     && a.caster_mask == b.caster_mask
                     && a.camera_mask == b.camera_mask
                     && a.wind

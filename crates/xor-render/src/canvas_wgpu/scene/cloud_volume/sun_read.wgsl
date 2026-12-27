@@ -1,5 +1,6 @@
 // 复用 CloudTrace 左上方天空旁边的独立子矩形。候选在本次主图完成后才被时域输出覆盖。
 @group(2) @binding(15) var sun_grid: texture_2d<f32>;
+// XOR_SUN_SHARED
 fn sun_grid_value(p:vec2<i32>,lane:u32)->f32 {
     let v=textureLoad(sun_grid,p,0);
     return v[lane]+v[lane+2u]*(1.0/2048.0);

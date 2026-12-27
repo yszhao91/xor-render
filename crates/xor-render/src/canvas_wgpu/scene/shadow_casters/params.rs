@@ -1,9 +1,12 @@
 //! 同帧实际ShadowFamily输入；176B参数不复用相机VP、LOD或M1结果。
+use super::super::shadow_pass::Selection;
 use super::*;
 use crate::canvas_wgpu::uploads::FrameUploads;
 
 #[derive(Clone, Copy, Debug)]
 pub(in crate::canvas_wgpu::scene) struct ShadowCasterRouteInput {
+    pub(in crate::canvas_wgpu::scene) receiver: [u32; 4],
+    pub(in crate::canvas_wgpu::scene) selection: Selection,
     pub(in crate::canvas_wgpu::scene) key: super::super::shadow_cascades::ShadowSliceKey,
     pub(in crate::canvas_wgpu::scene) light_view_projection: [[f32; 4]; 4],
     pub(in crate::canvas_wgpu::scene) camera_mask: u32,
@@ -35,9 +38,18 @@ impl GpuShadowCasters {
             let mut levels = self.scan.levels;
             levels[0][3] = family.camera_mask;
             levels[1][3] = family.caster_mask;
-            // 独立光源域没有主图距离政策，四个保留lane显式清零。
-            for level in &mut levels[2..] {
-                level[3] = 0;
+            // 保留原 176 B 布局。全层和局部灯仍将四个字清零。
+            let windows = match family.selection {
+                Selection::Cached => continue,
+                Selection::Full => [0; 4],
+                Selection::Windows(w) => w,
+            };
+            for (level, word) in levels[2..].iter_mut().zip(windows) {
+                level[3] = word;
+            }
+            // 分层扫描只读 xy，w 存掩码和重画窗口，z 存灯光投影方向与范围。
+            for (level, word) in levels.iter_mut().zip(family.receiver) {
+                level[2] = word;
             }
             let params = CasterParams {
                 light_view_projection: family.light_view_projection,

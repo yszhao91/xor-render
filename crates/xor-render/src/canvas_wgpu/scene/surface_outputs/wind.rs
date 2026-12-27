@@ -109,7 +109,9 @@ impl SurfaceOutputState {
             visible: p.visible.is_some(),
             coverage: super::raster::coverage_enabled(p, outputs, taa),
             winner: super::raster::coverage_enabled(p, outputs, taa)
-                && p.split.as_ref().is_some_and(|s| s.filter_wind),
+                && p.split
+                    .as_ref()
+                    .is_some_and(|s| s.filter_wind || s.compact_wind),
         }))
     }
     pub(in crate::canvas_wgpu::scene) fn publish_wind_surface(

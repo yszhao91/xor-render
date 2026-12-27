@@ -1,11 +1,11 @@
 //! caster域在Scene/Scope/Copy提交前准入；Render/Direct与NoRender分开。
 use super::{
-    SceneRenderer,
     shadow_cascades::ShadowSliceKey,
     shadow_casters::{ShadowCasterPlan, ShadowCasterRouteInput},
+    SceneRenderer,
 };
 use crate::{
-    canvas_wgpu::{CanvasRenderError, uploads::FrameUploads, views::FrameViewsPlan},
+    canvas_wgpu::{uploads::FrameUploads, views::FrameViewsPlan, CanvasRenderError},
     production::ShadowCasterGraphLayout,
 };
 use std::sync::Arc;
@@ -125,6 +125,8 @@ impl SceneRenderer {
                     .expect("已获准ShadowFamily必须有当前代表view");
                 let (_, matrix) = self.lighting.resolved_view_directional(view.camera);
                 ShadowCasterRouteInput {
+                    selection: Default::default(),
+                    receiver: [0; 4],
                     key: ShadowSliceKey {
                         family_slot: slot as u32,
                         cascade_index: 0,

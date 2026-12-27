@@ -67,6 +67,8 @@ impl LocalShadowGeometry {
             .enumerate()
             .map(
                 |(i, f)| super::super::shadow_casters::ShadowCasterRouteInput {
+                    selection: Default::default(),
+                    receiver: [0; 4],
                     key: super::super::shadow_cascades::ShadowSliceKey {
                         family_slot: i as u32,
                         cascade_index: 0,

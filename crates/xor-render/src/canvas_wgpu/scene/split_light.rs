@@ -21,6 +21,11 @@ pub(super) struct Program {
     pub(super) depth_stream: bool,
     pub(super) packed: bool,
     pub(super) final_receiver: bool,
+    /// 同一 lean 流上独立切换，避免把不同版本的耗时归给单项。
+    pub(super) late_material: bool,
+    pub(super) compact_wind: bool,
+    pub(super) paired_indirect: bool,
+    pub(super) layer_windows: bool,
     /// 同一设备只固定一种实验路径。对照仅写可见身份，实验组再按身份拒绝被遮片元。
     pub(super) wind_ids: bool,
     pub(super) filter_wind: bool,
@@ -48,6 +53,15 @@ impl Program {
     ) -> Option<Self> {
         let l = device.limits();
         let mode = std::env::var("XOR_RENDER_SPLIT_LIGHT");
+        let compact_wind = matches!(mode.as_deref(), Ok("lean-wind" | "lean-all"));
+        let late_material = matches!(mode.as_deref(), Ok("lean-light" | "lean-all"));
+        let paired_indirect = matches!(mode.as_deref(), Ok("lean-rays" | "lean-all"));
+        let layer_windows = matches!(mode.as_deref(), Ok("lean-shadow" | "lean-all"));
+        let mode = if compact_wind || late_material || paired_indirect || layer_windows {
+            Ok(String::from("lean"))
+        } else {
+            mode
+        };
         let packed = mode.as_deref() == Ok("packed");
         let position_depth = packed || matches!(mode.as_deref(), Ok("lean-base" | "lean"));
         let depth_stream = packed || matches!(mode.as_deref(), Ok("lean" | "vb-stream"));
@@ -112,7 +126,7 @@ impl Program {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Xor opaque radiance resolve"),
             source: wgpu::ShaderSource::Wgsl(if deferred {
-                visible::receiver(source, &l, final_receiver).into()
+                visible::receiver(source, &l, final_receiver, late_material).into()
             } else {
                 concat!(
                     include_str!("shaders/hdr_units.wgsl"),
@@ -153,6 +167,10 @@ impl Program {
             packed,
             depth_stream,
             final_receiver,
+            late_material,
+            compact_wind,
+            paired_indirect,
+            layer_windows,
             wind_ids,
             filter_wind,
             count_wind,
@@ -217,7 +235,7 @@ impl Program {
             .map(|p| size_of_val(p.positions.as_slice()) as u64)
             .sum::<u64>();
         eprintln!(
-            "[OpaqueLight] active={} deferred={} covered={} final_receiver={} wind_ids={} filter_wind={} reuse_groups={} profile={profile:?} prefilled={prefilled} style={style:?} glass={} local={} probes={} depth_stream={} position_depth={} packed={} depth_pages={pages} packed_bytes={bytes}",
+            "[OpaqueLight] active={} deferred={} covered={} final_receiver={} wind_ids={} filter_wind={} reuse_groups={} profile={profile:?} prefilled={prefilled} style={style:?} glass={} local={} probes={} depth_stream={} position_depth={} packed={} depth_pages={pages} packed_bytes={bytes} layer_windows={} late_material={} paired_indirect={} compact_wind={}",
             active,
             self.deferred,
             self.covered,
@@ -231,6 +249,10 @@ impl Program {
             self.depth_stream,
             self.position_depth,
             self.packed,
+            self.layer_windows,
+            self.late_material,
+            self.paired_indirect,
+            self.compact_wind,
         );
     }
 }
