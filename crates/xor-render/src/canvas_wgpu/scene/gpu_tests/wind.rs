@@ -12,6 +12,7 @@ mod dynamic;
 mod fixture;
 mod lifecycle;
 mod oracle;
+mod replay;
 const EXTENT: [u32; 2] = [64, 32];
 #[test]
 #[ignore = "真实GPU：固定解析风、Mask真实LOD、完整位置/帧/TBN与last submitted取消/退款"]

@@ -18,6 +18,9 @@ impl Pass {
         type PassLayout<'a> = (Option<bool>, &'a [TextureFormat], &'a [u32]);
         let (depth, formats, bindings): PassLayout = match name {
             "depth" => (Some(true), &[], &[0]),
+            "write_inputs" => (Some(true), &[HDR; 3], &[0]),
+            "shade_pixels" => (None, &[RESULT], &[2, 3, 5, 6, 7]),
+            "inline_once" => (Some(true), &[RESULT], &[0, 2, 3]),
             "identity" => (Some(true), &[IDS], &[0]),
             "write_four" => (Some(false), &[HDR; 4], &[0, 2, 3]),
             "read_four" => (None, &[RESULT], &[5, 6, 7, 8]),
@@ -81,6 +84,7 @@ impl Pass {
             "depth" => &[],
             "identity" => std::slice::from_ref(&r.ids),
             "write_four" => &r.four,
+            "write_inputs" => &r.four[..3],
             _ => std::slice::from_ref(&r.output),
         };
         let colors: Vec<_> = views

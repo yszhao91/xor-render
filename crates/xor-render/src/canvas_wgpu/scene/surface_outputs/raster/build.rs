@@ -124,8 +124,8 @@ impl<'a> RasterBuild<'a> {
             if wind && author.is_none() && super::coverage_enabled(pipelines, outputs, temporal_aa)
             {
                 let selected = pipelines.split.as_ref().unwrap();
-                if selected.replay.is_some() {
-                    super::replay::link(source, selected.count_wind)
+                if let Some(kernel) = &selected.replay {
+                    super::replay::link(source, selected.count_wind, kernel.emit.is_some())
                 } else if selected.compact_wind {
                     super::compact::link(source)
                 } else if selected.wind_ids {

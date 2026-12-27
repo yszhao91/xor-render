@@ -1,5 +1,5 @@
 //! 可见组只改变提交粒度，沿用生产顶点、覆盖、深度与运动求值。
-pub(super) fn link(source: String, count: bool) -> String {
+pub(super) fn link(source: String, count: bool, spans: bool) -> String {
     let mut src = super::visibility::link(source, true, count);
     src.push_str(
         include_str!("position.wgsl")
@@ -8,6 +8,15 @@ pub(super) fn link(source: String, count: bool) -> String {
             .0,
     );
     src.push_str(include_str!("replay.wgsl"));
+    if spans {
+        // primitive_index 每条间接命令归零。平坦插值的全局首图元还原到预写的组号和局部号。
+        let key = "vec2<u32>(vertex.source_motion_draw.z, triangle)";
+        assert!(src.contains(key));
+        src=src.replace(key,"vec2u((vertex.source_motion_draw.z>>6u)+1u, (vertex.source_motion_draw.z&63u)+triangle)")
+            .replace("@location(6) draw: u32) -> ScreenSurfaceOutput {","@location(6) run: vec2u) -> ScreenSurfaceOutput {\n    let draw=run.x;")
+            .replace("v.source_motion_draw.z = input.instance_slot + 1u;", "v.source_motion_draw.z = run.y;");
+        assert!(src.contains("v.source_motion_draw.z = run.y;"));
+    }
     src
 }
 
@@ -45,10 +54,11 @@ fn replay_keeps_actual_draw_for_motion_and_original_fragment_gradients() {
         true,
     );
     let raw = super::coverage::append(src);
-    for count in [false, true] {
+    for (count, spans) in [(false, false), (true, false), (false, true), (true, true)] {
         let src = link(
             split_light::move_lights(alpha_coverage::source::compose(&raw, count)),
             count,
+            spans,
         );
         validate(&src);
         assert!(src.contains("surface_vertex(input, draw, source_token(input, draw))"));

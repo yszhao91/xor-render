@@ -2,8 +2,44 @@
 use super::super::super::{mesh::SceneMesh, SceneRenderer};
 use crate::canvas_wgpu::{resource_budget::ResourceLease, CanvasRenderError};
 
-/// 每组最多 64 个相邻三角形。无论三角面积如何，每组最多占用一个 20 B 间接命令。
+/// 每组最多 64 个相邻三角形。无论三角面积如何，整组时一条，分段时最多八条 20 B 间接命令。
 pub(super) const WIDTH: u32 = 64;
+
+/// 一个槽位对应一条命令。位集模式在计数区后追加每条命令的两字实例输入。
+#[derive(Clone, Copy)]
+pub(in crate::canvas_wgpu::scene::surface_outputs) struct Allocation {
+    pub(super) slots: u32,
+    pub(super) counter_stride: u64,
+    pub(super) header: u64,
+    pub(super) scratch: u64,
+    pub(super) commands: u64,
+}
+
+impl Allocation {
+    fn plan(n: u64, spans: bool, l: &wgpu::Limits) -> Option<Self> {
+        let slots = if spans { 8 } else { 1 };
+        let counter_stride = if spans { 12 } else { 8 };
+        if spans
+            && (n > u64::from(u32::MAX) / 64 + 1
+                || n.div_ceil(64) > u64::from(l.max_compute_workgroups_per_dimension))
+        {
+            return None;
+        }
+        let header = counter_stride * n;
+        let capacity = n * u64::from(slots);
+        let scratch = header + if spans { capacity * 8 } else { 0 };
+        let commands = capacity * 20;
+        let limit = l.max_buffer_size.min(l.max_storage_buffer_binding_size);
+        (capacity <= u64::from(u32::MAX) && scratch.max(commands) <= limit).then_some(Self {
+            slots,
+            counter_stride,
+            header,
+            scratch,
+            commands,
+        })
+    }
+}
+
 #[derive(Clone, Copy, Default)]
 pub(super) struct Span {
     pub(super) offset: u32,
@@ -68,9 +104,7 @@ impl Directory {
 
     fn describe(mesh: &SceneMesh, l: &wgpu::Limits, lod: bool) -> Option<Self> {
         let mut table = Self::new();
-        let limit = l
-            .max_buffer_size
-            .min(u64::from(l.max_storage_buffer_binding_size));
+        let limit = l.max_buffer_size.min(l.max_storage_buffer_binding_size);
         let alignment = (l.min_uniform_buffer_offset_alignment as usize).max(16);
         let base = mesh
             .base_bins
@@ -116,7 +150,7 @@ impl Directory {
 pub(in crate::canvas_wgpu::scene::surface_outputs) enum Update {
     Drop,
     Keep,
-    Install(Box<Directory>, ResourceLease),
+    Install(Box<Directory>, Allocation, ResourceLease),
 }
 impl Update {
     pub(in crate::canvas_wgpu::scene::surface_outputs) fn plan(
@@ -144,7 +178,19 @@ impl Update {
             // 合法但无法以一个 u32 目录表示的输入继续走原有完整材质管线。
             return Ok(Self::Drop);
         };
-        let bytes = directory.uniforms.len() as u64 * 4 + directory.groups.len() as u64 * 44;
+        let kernel = renderer
+            .pipelines
+            .split
+            .as_ref()
+            .unwrap()
+            .replay
+            .as_ref()
+            .unwrap();
+        let n = directory.groups.len() as u64;
+        let Some(a) = Allocation::plan(n, kernel.emit.is_some(), &device.limits()) else {
+            return Ok(Self::Drop);
+        };
+        let bytes = directory.uniforms.len() as u64 * 4 + n * 16 + a.scratch + a.commands;
         let lease = renderer
             .visibility_budget
             .reserve(bytes)
@@ -152,13 +198,25 @@ impl Update {
             .map_err(|e| {
                 super::super::planning::budget_error(e, bytes, "风动可见组目录与间接命令")
             })?;
-        Ok(Self::Install(Box::new(directory), lease))
+        Ok(Self::Install(Box::new(directory), a, lease))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn allocation_checks_worst_case_spans_and_dispatch_limits() {
+        let mut limits = wgpu::Limits::default();
+        let a = Allocation::plan(167895, true, &limits).unwrap();
+        assert_eq!(a.scratch + a.commands + 167895 * 16, 167895 * 252);
+        limits.max_compute_workgroups_per_dimension = 1;
+        assert!(Allocation::plan(65, true, &limits).is_none());
+        assert!(Allocation::plan(65, false, &limits).is_some());
+        limits.max_storage_buffer_binding_size = 159;
+        assert!(Allocation::plan(1, true, &limits).is_none());
+    }
+
     #[test]
     fn material_pages_and_lods_never_alias_local_primitive_zero() {
         let mut d = Directory::new();

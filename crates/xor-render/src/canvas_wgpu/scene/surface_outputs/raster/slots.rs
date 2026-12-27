@@ -91,14 +91,23 @@ impl RasterBuild<'_> {
             });
         }
         if clustered {
+            let spans = replay.is_some_and(|k| k.emit.is_some());
             buffers.push(wgpu::VertexBufferLayout {
-                array_stride: 16,
+                array_stride: if spans { 8 } else { 16 },
                 step_mode: wgpu::VertexStepMode::Instance,
-                attributes: &[wgpu::VertexAttribute {
-                    format: wgpu::VertexFormat::Uint32,
-                    offset: 8,
-                    shader_location: 6,
-                }],
+                attributes: if spans {
+                    &[wgpu::VertexAttribute {
+                        format: wgpu::VertexFormat::Uint32x2,
+                        offset: 0,
+                        shader_location: 6,
+                    }]
+                } else {
+                    &[wgpu::VertexAttribute {
+                        format: wgpu::VertexFormat::Uint32,
+                        offset: 8,
+                        shader_location: 6,
+                    }]
+                },
             });
         }
         let mut targets = vec![outputs

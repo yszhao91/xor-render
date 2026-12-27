@@ -47,7 +47,7 @@ impl SceneRenderer {
         // 双附件与四附件的预写留在表面通道。可见性模式只在独立的身份通道预写。
         let depth = style == CanvasDisplayStyle::Shaded
             && bound
-            && split.is_some_and(|p| p.covered)
+            && split.is_some_and(|p| p.covered && !p.once)
             && !self.mesh.wind_recipes.is_empty();
         let requested = split.is_some_and(|p| p.replay.is_some());
         let reuse = split.is_some_and(|p| p.reuse_groups);

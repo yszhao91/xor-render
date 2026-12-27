@@ -5,6 +5,8 @@ use crate::{
     canvas::CanvasAuxiliaryOutputs,
     production::{ProductionRendererConfig, ScreenAoMode},
 };
+#[cfg(debug_assertions)]
+mod diagnostics;
 mod reuse;
 mod source;
 pub(super) use reuse::surface;
@@ -18,6 +20,8 @@ pub(super) use visible::receiver as visible_receiver;
 pub(super) struct Program {
     pub(super) replay: Option<super::surface_outputs::replay::Kernel>,
     pub(super) deferred: bool,
+    /// 单次光栅对照只省去不透明风动的位置预写。
+    pub(super) once: bool,
     pub(super) covered: bool,
     /// 位置预写与索引复用分别开关，以便同一程序单变量对照。
     pub(super) position_depth: bool,
@@ -58,7 +62,14 @@ impl Program {
         let l = device.limits();
         let mode = std::env::var("XOR_RENDER_SPLIT_LIGHT");
         // 两种实验沿用同一深度、分层投影和时域流。双附件直接写光照系数，不进入延后解码。
-        let replay = mode.as_deref() == Ok("vb-dynamic");
+        let spans = mode.as_deref() == Ok("vb-spans");
+        let once = mode.as_deref() == Ok("lean-once");
+        let mode = if once {
+            Ok(String::from("lean-all"))
+        } else {
+            mode
+        };
+        let replay = spans || mode.as_deref() == Ok("vb-dynamic");
         if replay
             && !device.features().contains(
                 wgpu::Features::INDIRECT_FIRST_INSTANCE | wgpu::Features::MULTI_DRAW_INDIRECT_COUNT,
@@ -194,7 +205,8 @@ impl Program {
             1,
         );
         Some(Self {
-            replay: replay.then(|| super::surface_outputs::replay::Kernel::new(device)),
+            replay: replay.then(|| super::surface_outputs::replay::Kernel::new(device, spans)),
+            once,
             deferred,
             covered,
             position_depth,
@@ -244,51 +256,5 @@ impl Program {
                     .collect::<Vec<_>>(),
             }),
         )
-    }
-}
-
-#[cfg(debug_assertions)]
-impl Program {
-    pub(super) fn log(
-        &self,
-        scene: &super::SceneRenderer,
-        active: bool,
-        profile: crate::canvas::RenderCanvasProfile,
-        prefilled: bool,
-        style: crate::canvas_scene::CanvasDisplayStyle,
-    ) {
-        let pages = scene
-            .mesh
-            .geometry_pages
-            .iter()
-            .filter(|p| p.depth_offset != 0)
-            .count();
-        let bytes = scene
-            .mesh
-            .geometry_pages
-            .iter()
-            .map(|p| size_of_val(p.positions.as_slice()) as u64)
-            .sum::<u64>();
-        eprintln!(
-            "[OpaqueLight] active={} deferred={} covered={} final_receiver={} wind_ids={} filter_wind={} reuse_groups={} profile={profile:?} prefilled={prefilled} style={style:?} glass={} local={} probes={} depth_stream={} position_depth={} packed={} depth_pages={pages} packed_bytes={bytes} layer_windows={} late_material={} paired_indirect={} compact_wind={} reuse_exposure={} replay={}",
-            active,
-            self.deferred,
-            self.covered,
-            self.final_receiver,
-            self.wind_ids,
-            self.filter_wind,
-            self.reuse_groups,
-            scene.glass.active,
-            scene.local_shadow_lighting_snapshot().is_some(),
-            scene.environment.reflection_probes_enabled(),
-            self.depth_stream,
-            self.position_depth,
-            self.packed,
-            self.layer_windows,
-            self.late_material,
-            self.paired_indirect,
-            self.compact_wind,
-            self.reuse_exposure,self.replay.is_some(),
-        );
     }
 }

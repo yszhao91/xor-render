@@ -39,7 +39,15 @@ impl Replay {
         let mut work = RenderWorkStats::default();
         if !record {
             // first_instance 指向组记录，位置/UV/法线仍从原页原索引读取。
-            pass.set_vertex_buffer(1, self.groups.slice(..));
+            let a = self.alloc;
+            pass.set_vertex_buffer(
+                1,
+                if a.slots == 1 {
+                    self.groups.slice(..)
+                } else {
+                    self.scratch.slice(a.header..)
+                },
+            );
             // 全屏计时不插入统计查询。每份新目录只记录首次进入间接重建。
             #[cfg(debug_assertions)]
             if !self.traced.load(std::sync::atomic::Ordering::Relaxed)
@@ -70,12 +78,12 @@ impl Replay {
                 let first = u64::from(span.first);
                 pass.multi_draw_indexed_indirect_count(
                     &self.commands,
-                    first * 20,
+                    first * u64::from(self.alloc.slots) * 20,
                     &self.scratch,
-                    first * 8 + 4,
-                    span.capacity,
+                    (first + 1) * self.alloc.counter_stride - 4,
+                    span.capacity * self.alloc.slots,
                 );
-                work.indirect_indexed_count(span.capacity);
+                work.indirect_indexed_count(span.capacity * self.alloc.slots);
             }
         }
         work
@@ -92,7 +100,7 @@ impl Replay {
     ) {
         uploads.retain_frame_resource(self.lease.clone());
         // 未使用的间接命令不被计数引用，只有 claim 和 count 需要逐帧清零。
-        encoder.clear_buffer(&self.scratch, 0, None);
+        encoder.clear_buffer(&self.scratch, 0, Some(self.alloc.header));
         let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("Xor wind visibility gather"),
             timestamp_writes: None,
@@ -104,5 +112,11 @@ impl Replay {
         work.pipeline_bind_calls += 1;
         work.resource_bind_calls += 1;
         work.compute_dispatches += 1;
+        if let Some(emit) = &kernel.emit {
+            pass.set_pipeline(emit);
+            pass.dispatch_workgroups((self.groups.size() / 16).div_ceil(64) as u32, 1, 1);
+            work.pipeline_bind_calls += 1;
+            work.compute_dispatches += 1;
+        }
     }
 }

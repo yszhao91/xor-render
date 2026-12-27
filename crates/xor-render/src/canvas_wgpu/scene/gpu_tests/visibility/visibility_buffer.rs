@@ -1,6 +1,7 @@
 //! 静态不透明网格的完整可见性缓冲对照。仅在外部明确指定输入和真实 GPU 时运行。
 mod passes;
 mod resources;
+mod spans;
 use passes::Pass;
 use resources::Resources;
 use wgpu::*;
@@ -8,21 +9,27 @@ use wgpu::*;
 const SOURCE: &str = concat!(
     include_str!("visibility_buffer/compare.wgsl"),
     "\n",
-    include_str!("visibility_buffer/reconstruct.wgsl")
+    include_str!("visibility_buffer/reconstruct.wgsl"),
+    include_str!("visibility_buffer/pixels.wgsl")
 );
-const COUNT: u32 = 7;
-const PATHS: [(&str, &[u32]); 3] = [
+const COUNT: u32 = 10;
+const PATHS: [(&str, &[u32]); 5] = [
     ("four", &[0, 1, 2]),
     ("direct", &[0, 3]),
     ("visibility", &[4, 5]),
+    ("pixels", &[6, 7]),
+    ("once", &[8]),
 ];
-const STAGES: [&str; 6] = [
+const STAGES: [&str; 9] = [
     "depth",
     "write_four",
     "read_four",
     "direct",
     "identity",
     "reconstruct",
+    "write_inputs",
+    "shade_pixels",
+    "inline_once",
 ];
 
 #[test]
@@ -35,7 +42,7 @@ fn visibility_contract() {
     )
     .validate(&module)
     .unwrap();
-    assert_eq!(module.entry_points.len(), 7);
+    assert_eq!(module.entry_points.len(), 10);
 }
 
 fn device() -> (Device, Queue) {
@@ -71,7 +78,7 @@ struct Trial {
     device: Device,
     queue: Queue,
     mesh: Resources,
-    passes: [Pass; 6],
+    passes: [Pass; 9],
     clocks: QuerySet,
     counters: QuerySet,
     result: Buffer,
@@ -103,7 +110,7 @@ impl Trial {
         ));
         let result = device.create_buffer(&BufferDescriptor {
             label: None,
-            size: 256,
+            size: u64::from(COUNT) * 32,
             usage: BufferUsages::COPY_SRC | BufferUsages::QUERY_RESOLVE,
             mapped_at_creation: false,
         });
@@ -170,7 +177,7 @@ impl Trial {
                     "[VisibilityStats] {instances} {name} {pass} {:?}",
                     &values[i * 4..i * 4 + 4]
                 );
-            } else if round >= 6 {
+            } else if round >= 5 {
                 let ns = (values[i + 1] - values[i]) as f64
                     * f64::from(self.queue.get_timestamp_period());
                 eprintln!("[VisibilityTime] {instances} {round} {name} {pass} {ns}");
@@ -220,7 +227,7 @@ fn visibility_device_comparison() {
         }
         trial.run(instances, 0, true);
         if std::env::var("XOR_VISIBILITY_TIMING").as_deref() == Ok("1") {
-            for round in 0..54 {
+            for round in 0..55 {
                 trial.run(instances, round, false);
             }
         }

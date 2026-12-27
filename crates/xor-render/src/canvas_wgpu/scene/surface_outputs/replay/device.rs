@@ -1,12 +1,13 @@
 //! 表面目录随同版物理页一起替换。只在冷提交映射初值，命令和计数不回读 CPU。
 use super::{
-    catalog::{Directory, Span},
+    catalog::{Allocation, Directory, Span},
     Kernel, Update,
 };
 use crate::canvas_wgpu::resource_budget::ResourceLease;
 use wgpu::{util::DeviceExt, BufferUsages as Usage};
 
 pub(in crate::canvas_wgpu::scene::surface_outputs) struct Replay {
+    pub(super) alloc: Allocation,
     pub(super) spans: Vec<Span>,
     pub(super) lod_start: usize,
     pub(super) span_group: wgpu::BindGroup,
@@ -28,15 +29,22 @@ impl Update {
         match self {
             Self::Keep => {}
             Self::Drop => *slot = None,
-            Self::Install(directory, lease) => {
-                *slot = Some(Replay::new(device, kernel.unwrap(), *directory, lease));
+            Self::Install(directory, a, lease) => {
+                *slot = Some(Replay::new(device, kernel.unwrap(), *directory, a, lease));
             }
         }
     }
 }
 
 impl Replay {
-    fn new(device: &wgpu::Device, k: &Kernel, d: Directory, lease: ResourceLease) -> Self {
+    fn new(
+        device: &wgpu::Device,
+        k: &Kernel,
+        d: Directory,
+        a: Allocation,
+        lease: ResourceLease,
+    ) -> Self {
+        #[cfg(debug_assertions)]
         let n = d.groups.len() as u64;
         let init = |name, usage, contents: &[u8]| {
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -66,10 +74,10 @@ impl Replay {
         let common = Usage::STORAGE | Usage::INDIRECT;
         let scratch = buffer(
             "Xor wind group claim and bin count",
-            n * 8,
-            common | Usage::COPY_DST,
+            a.scratch,
+            common | Usage::COPY_DST | Usage::VERTEX,
         );
-        let commands = buffer("Xor compact wind draws", n * 20, common);
+        let commands = buffer("Xor compact wind draws", a.commands, common);
         assert_eq!(
             uniforms.size() + groups.size() + scratch.size() + commands.size(),
             lease.bytes()
@@ -93,6 +101,7 @@ impl Replay {
             lease.bytes()
         );
         Self {
+            alloc: a,
             spans: d.spans,
             lod_start: d.lod_start,
             span_group,
