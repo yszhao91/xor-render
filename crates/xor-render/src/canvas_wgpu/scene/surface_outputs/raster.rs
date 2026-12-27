@@ -7,6 +7,7 @@ mod authored;
 mod build;
 mod compact;
 mod coverage;
+mod replay;
 mod slots;
 mod visibility;
 pub(super) use authored::{create_author, create_author_with_wind};

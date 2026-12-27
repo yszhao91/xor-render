@@ -21,7 +21,12 @@ impl RasterBuild<'_> {
         let specialized_layout = &self.specialized_layout;
         let identity_layout = &self.identity_layout;
         let compact = filter && pipelines.split.as_ref().is_some_and(|p| p.compact_wind);
-        let motion_layout = if filter && !compact {
+        let replay = pipelines.split.as_ref().and_then(|p| p.replay.as_ref());
+        let key = coverage && replay.is_some();
+        let clustered = filter && replay.is_some();
+        let motion_layout = if key {
+            replay.map(|k| &k.span)
+        } else if filter && !compact {
             pipelines.split.as_ref().unwrap().wind_inputs.as_ref()
         } else {
             self.motion_layout.as_ref()
@@ -85,6 +90,17 @@ impl RasterBuild<'_> {
                 attributes: &identity_attributes,
             });
         }
+        if clustered {
+            buffers.push(wgpu::VertexBufferLayout {
+                array_stride: 16,
+                step_mode: wgpu::VertexStepMode::Instance,
+                attributes: &[wgpu::VertexAttribute {
+                    format: wgpu::VertexFormat::Uint32,
+                    offset: 8,
+                    shader_location: 6,
+                }],
+            });
+        }
         let mut targets = vec![outputs
             .normal_roughness
             .then(|| target(wgpu::TextureFormat::Rgba16Float))];
@@ -136,13 +152,25 @@ impl RasterBuild<'_> {
                 target.write_mask = wgpu::ColorWrites::empty();
             }
         }
-        let vertex = match (positions, visible) {
-            (true, true) => "vs_position_visible",
-            (true, false) => "vs_position",
-            (false, true) => "vs_surface_visible",
-            (false, false) => "vs_surface",
+        let vertex = if clustered {
+            "vs_replay"
+        } else if key {
+            if visible {
+                "vs_key_visible"
+            } else {
+                "vs_key"
+            }
+        } else {
+            match (positions, visible) {
+                (true, true) => "vs_position_visible",
+                (true, false) => "vs_position",
+                (false, true) => "vs_surface_visible",
+                (false, false) => "vs_surface",
+            }
         };
-        let fragment = if coverage {
+        let fragment = if key {
+            "fs_key"
+        } else if coverage {
             "fs_wind_depth"
         } else if compact {
             "fs_wind_material"

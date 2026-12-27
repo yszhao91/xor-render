@@ -16,6 +16,7 @@ pub(super) use visible::receiver as visible_receiver;
 
 #[cfg_attr(test, derive(Clone))]
 pub(super) struct Program {
+    pub(super) replay: Option<super::surface_outputs::replay::Kernel>,
     pub(super) deferred: bool,
     pub(super) covered: bool,
     /// 位置预写与索引复用分别开关，以便同一程序单变量对照。
@@ -57,16 +58,28 @@ impl Program {
         let l = device.limits();
         let mode = std::env::var("XOR_RENDER_SPLIT_LIGHT");
         // 两种实验沿用同一深度、分层投影和时域流。双附件直接写光照系数，不进入延后解码。
+        let replay = mode.as_deref() == Ok("vb-dynamic");
+        if replay
+            && !device.features().contains(
+                wgpu::Features::INDIRECT_FIRST_INSTANCE | wgpu::Features::MULTI_DRAW_INDIRECT_COUNT,
+            )
+        {
+            return None;
+        }
         let fused = mode.as_deref() == Ok("lean-fused");
         let reuse_exposure = mode.as_deref() == Ok("lean-share");
         let compact_wind =
             reuse_exposure || matches!(mode.as_deref(), Ok("lean-wind" | "lean-all"));
         let late_material =
-            reuse_exposure || matches!(mode.as_deref(), Ok("lean-light" | "lean-all"));
-        let paired_indirect =
-            fused || reuse_exposure || matches!(mode.as_deref(), Ok("lean-rays" | "lean-all"));
-        let layer_windows =
-            fused || reuse_exposure || matches!(mode.as_deref(), Ok("lean-shadow" | "lean-all"));
+            replay || reuse_exposure || matches!(mode.as_deref(), Ok("lean-light" | "lean-all"));
+        let paired_indirect = replay
+            || fused
+            || reuse_exposure
+            || matches!(mode.as_deref(), Ok("lean-rays" | "lean-all"));
+        let layer_windows = replay
+            || fused
+            || reuse_exposure
+            || matches!(mode.as_deref(), Ok("lean-shadow" | "lean-all"));
         let mode = if compact_wind || late_material || paired_indirect || layer_windows {
             Ok(String::from("lean"))
         } else {
@@ -75,9 +88,9 @@ impl Program {
         let packed = mode.as_deref() == Ok("packed");
         let position_depth = packed || matches!(mode.as_deref(), Ok("lean-base" | "lean"));
         let depth_stream = packed || matches!(mode.as_deref(), Ok("lean" | "vb-stream"));
-        let covered = position_depth || mode.as_deref() == Ok("covered");
+        let covered = !replay && (position_depth || mode.as_deref() == Ok("covered"));
         let reuse_groups = position_depth || matches!(mode.as_deref(), Ok("vb-cpu" | "final-cpu"));
-        let filter_wind = matches!(mode.as_deref(), Ok("vb" | "vb-cpu"));
+        let filter_wind = replay || matches!(mode.as_deref(), Ok("vb" | "vb-cpu"));
         let count_wind = cfg!(debug_assertions)
             && filter_wind
             && std::env::var("XOR_RENDER_RASTER_STATS").as_deref() == Ok("1");
@@ -181,6 +194,7 @@ impl Program {
             1,
         );
         Some(Self {
+            replay: replay.then(|| super::surface_outputs::replay::Kernel::new(device)),
             deferred,
             covered,
             position_depth,
@@ -256,7 +270,7 @@ impl Program {
             .map(|p| size_of_val(p.positions.as_slice()) as u64)
             .sum::<u64>();
         eprintln!(
-            "[OpaqueLight] active={} deferred={} covered={} final_receiver={} wind_ids={} filter_wind={} reuse_groups={} profile={profile:?} prefilled={prefilled} style={style:?} glass={} local={} probes={} depth_stream={} position_depth={} packed={} depth_pages={pages} packed_bytes={bytes} layer_windows={} late_material={} paired_indirect={} compact_wind={} reuse_exposure={}",
+            "[OpaqueLight] active={} deferred={} covered={} final_receiver={} wind_ids={} filter_wind={} reuse_groups={} profile={profile:?} prefilled={prefilled} style={style:?} glass={} local={} probes={} depth_stream={} position_depth={} packed={} depth_pages={pages} packed_bytes={bytes} layer_windows={} late_material={} paired_indirect={} compact_wind={} reuse_exposure={} replay={}",
             active,
             self.deferred,
             self.covered,
@@ -274,7 +288,7 @@ impl Program {
             self.late_material,
             self.paired_indirect,
             self.compact_wind,
-            self.reuse_exposure,
+            self.reuse_exposure,self.replay.is_some(),
         );
     }
 }

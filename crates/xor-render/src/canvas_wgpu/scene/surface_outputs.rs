@@ -18,6 +18,7 @@ mod ordered;
 mod planning;
 mod programs;
 mod raster;
+pub(in crate::canvas_wgpu::scene) mod replay;
 mod resolve;
 mod resolve_execution;
 mod shader;
@@ -52,6 +53,7 @@ pub(in crate::canvas_wgpu) struct SurfaceOutputState {
     resolves: [Option<Arc<ResolveProgram>>; 32],
     programs: [Option<SurfaceOutputProgram>; 32],
     resolve_bindings: Option<bindings::ResolveBindings>,
+    replay: Option<replay::Replay>,
     motion_bindings: Option<motion_bindings::MotionBindings>,
 }
 
@@ -68,6 +70,7 @@ impl SurfaceOutputState {
             resolves: std::array::from_fn(|_| None),
             programs: std::array::from_fn(|_| None),
             resolve_bindings: None,
+            replay: None,
             motion_bindings: None,
         }
     }

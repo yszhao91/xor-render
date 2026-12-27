@@ -16,7 +16,14 @@ impl SceneRenderer {
         let Some(ids) = auxiliary.wind_ids() else {
             return Default::default();
         };
-        if self.mesh.wind_recipes.is_empty() {
+        let kernel = self
+            .pipelines
+            .split
+            .as_ref()
+            .and_then(|p| p.replay.as_ref());
+        if self.mesh.wind_recipes.is_empty()
+            || (kernel.is_some() && self.surface_outputs.replay.is_none())
+        {
             return Default::default();
         }
         let mut work = RenderWorkStats::default();
@@ -74,6 +81,17 @@ impl SceneRenderer {
         #[cfg(debug_assertions)]
         if let Some(stats) = stats {
             stats.finish(encoder);
+        }
+        if let (Some(k), Some(r)) = (kernel, &self.surface_outputs.replay) {
+            let group = self
+                .surface_outputs
+                .motion_bindings
+                .as_ref()
+                .unwrap()
+                .gather
+                .as_ref()
+                .unwrap();
+            r.gather(k, encoder, uploads, group, ids, &mut work);
         }
         (work, true)
     }

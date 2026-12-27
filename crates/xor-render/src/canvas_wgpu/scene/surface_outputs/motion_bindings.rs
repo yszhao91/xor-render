@@ -5,6 +5,7 @@ use std::num::NonZeroU64;
 
 pub(super) struct MotionBindings {
     gpu: wgpu::BindGroup,
+    pub(super) gather: Option<wgpu::BindGroup>,
     winner: Option<wgpu::BindGroup>,
     #[cfg(debug_assertions)]
     pub(super) counts: Option<wgpu::Buffer>,
@@ -156,7 +157,15 @@ impl SceneRenderer {
                     entries: &entries,
                 })
             });
+        let gather = self.surface_outputs.replay.as_ref().and_then(|r| {
+            Some(r.bind(
+                device,
+                self.pipelines.split.as_ref()?.replay.as_ref()?,
+                targets.wind_ids()?,
+            ))
+        });
         self.surface_outputs.motion_bindings = Some(MotionBindings {
+            gather,
             winner,
             #[cfg(debug_assertions)]
             counts,

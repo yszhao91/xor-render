@@ -37,20 +37,21 @@ impl SceneRenderer {
         } else {
             DrawCountRoute::Surface
         };
-        let separate = self.glass.active
-            && self
-                .target_bindings
-                .as_ref()
-                .is_some_and(|b| b.split.is_some());
+        let split = self.pipelines.split.as_ref();
+        let bound = self
+            .target_bindings
+            .as_ref()
+            .is_some_and(|b| b.split.is_some());
+        let separate = self.glass.active && bound;
         let mut work = RenderWorkStats::default();
-        // 预写只覆盖可证明与主表面同源的内建风动物体。主绘制保留原相等深度的获胜顺序。
+        // 双附件与四附件的预写留在表面通道。可见性模式只在独立的身份通道预写。
         let depth = style == CanvasDisplayStyle::Shaded
-            && self.pipelines.split.as_ref().is_some_and(|p| p.covered)
-            && !self.mesh.wind_recipes.is_empty()
-            && self
-                .target_bindings
-                .as_ref()
-                .is_some_and(|b| b.split.is_some());
+            && bound
+            && split.is_some_and(|p| p.covered)
+            && !self.mesh.wind_recipes.is_empty();
+        let requested = split.is_some_and(|p| p.replay.is_some());
+        let reuse = split.is_some_and(|p| p.reuse_groups);
+        let compact = split.is_some_and(|p| p.compact_wind);
         let taa = self
             .targets
             .as_ref()
@@ -59,6 +60,8 @@ impl SceneRenderer {
         #[cfg(debug_assertions)]
         let mut compact_calls = 0usize;
         let mut reading_ids = false;
+        #[cfg(debug_assertions)]
+        let mut replay_bins = 0;
         let phases = if record_ids {
             0..=0
         } else {
@@ -92,7 +95,6 @@ impl SceneRenderer {
                     )
                 });
 
-            let materials = self.materials.as_ref().expect("同版实际材质库");
             let clipped = super::super::super::draw_routes::clip_runs(
                 routes,
                 &self.mesh,
@@ -105,26 +107,23 @@ impl SceneRenderer {
             } else {
                 RasterBindings::surface()
             };
-            let packed = prepass && self.pipelines.split.as_ref().is_some_and(|p| p.packed);
+            let packed = prepass && split.is_some_and(|p| p.packed);
             bindings.positions(packed);
-            let positions = prepass
-                && self
-                    .pipelines
-                    .split
-                    .as_ref()
-                    .is_some_and(|p| p.position_depth);
+            let positions = prepass && split.is_some_and(|p| p.position_depth);
             use crate::canvas_wgpu::scene::draw_routes::rebind;
-            let reuse = self
-                .pipelines
-                .split
-                .as_ref()
-                .is_some_and(|p| p.reuse_groups);
             let (mut last_wind, mut last_material) = (None, None);
             for (base, bins, page, cached_run) in clipped {
                 let batch = &self.mesh.batches[base];
                 let eligible_wind = super::compact::builtin(batch);
+                let replay = self.surface_outputs.replay.as_ref().filter(|r| {
+                    requested
+                        && eligible_wind
+                        && !self.geometry_pages.has_skin_page(page.0 as usize)
+                        && r.supports(routes, bins.clone())
+                });
                 if prepass
-                    && (!eligible_wind
+                    && ((requested && replay.is_none())
+                        || !eligible_wind
                         || (positions && !batch.opaque_wind_depth())
                         || (packed
                             && self.mesh.geometry_pages[page.0 as usize]
@@ -168,15 +167,12 @@ impl SceneRenderer {
                     self.skin_mirrored(base, batch.mirrored),
                 );
                 // 预写和过滤必须选择完全相同的批次。其他批次沿用原入口和运动绑定。
-                let winner = program
-                    .winner
-                    .as_ref()
-                    .filter(|_| !prepass && eligible_wind && style == CanvasDisplayStyle::Shaded);
-                let compact = self
-                    .pipelines
-                    .split
-                    .as_ref()
-                    .is_some_and(|p| p.compact_wind);
+                let winner = program.winner.as_ref().filter(|_| {
+                    !prepass
+                        && eligible_wind
+                        && (!requested || replay.is_some())
+                        && style == CanvasDisplayStyle::Shaded
+                });
                 let winner = winner.filter(|_| {
                     !compact
                         || super::compact::eligible(
@@ -200,7 +196,7 @@ impl SceneRenderer {
                     work.resource_bind_calls += 1;
                 }
                 let selected = if let Some(winner) = winner {
-                    winner.select(routes.indirect(), raster)
+                    winner.select(routes.indirect() && replay.is_none(), raster)
                 } else if prepass {
                     let Some(coverage) = &program.coverage else {
                         continue;
@@ -226,27 +222,7 @@ impl SceneRenderer {
                     );
                 }
                 if rebind(&mut last_material, &batch.material_key, changed, reuse) {
-                    pass.set_bind_group(
-                        1,
-                        if program.retains_program(&batch.material_key, raster)
-                            && batch.material_key.control_key().is_none()
-                        {
-                            super::super::import_resources::bind_group(
-                                materials,
-                                &batch.material_key,
-                                uploads,
-                                super::super::import_resources::family(&batch.material_key),
-                            )
-                        } else if program.retains_program(&batch.material_key, raster)
-                            && batch.material_key.control_key().is_some()
-                        {
-                            materials
-                                .control_bind_group_with_resources(&batch.material_key, uploads)
-                        } else {
-                            materials.bind_group_with_resources(&batch.material_key, uploads)
-                        },
-                        &[],
-                    );
+                    self.bind_surface_material(pass, uploads, program, batch, raster);
                     work.resource_bind_calls += 1;
                 }
                 bindings.geometry(self, page, pass, uploads, &mut work);
@@ -258,7 +234,21 @@ impl SceneRenderer {
                         batch.material_key.normal_key().is_some(),
                     );
                 }
-                if routes.indirect() {
+                if let Some(r) = replay.filter(|_| prepass || winner.is_some()) {
+                    #[cfg(debug_assertions)]
+                    {
+                        replay_bins += bins.end - bins.start;
+                    }
+                    work += r.draw(
+                        self,
+                        pass,
+                        uploads,
+                        routes,
+                        bins,
+                        view.output_slot as usize,
+                        prepass,
+                    );
+                } else if routes.indirect() {
                     work += routes.draw_run(
                         pass,
                         view.output_slot as usize,
@@ -289,6 +279,9 @@ impl SceneRenderer {
         if let Some(stats) = stats {
             if compact_calls > 0 {
                 eprintln!("[WindMaterial] compact_calls={compact_calls}");
+            }
+            if replay_bins > 0 {
+                eprintln!("[WindReplayDraw] record={record_ids} bins={replay_bins}");
             }
             stats.close(pass);
         }

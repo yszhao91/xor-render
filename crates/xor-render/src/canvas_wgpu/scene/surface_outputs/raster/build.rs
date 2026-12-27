@@ -107,7 +107,11 @@ impl<'a> RasterBuild<'a> {
                 && author.is_none()
                 && super::coverage_enabled(pipelines, outputs, temporal_aa)
             {
-                if pipelines.split.as_ref().is_some_and(|p| p.position_depth) {
+                if pipelines
+                    .split
+                    .as_ref()
+                    .is_some_and(|p| p.position_depth && p.replay.is_none())
+                {
                     source + include_str!("position.wgsl")
                 } else {
                     super::coverage::append(source)
@@ -120,7 +124,9 @@ impl<'a> RasterBuild<'a> {
             if wind && author.is_none() && super::coverage_enabled(pipelines, outputs, temporal_aa)
             {
                 let selected = pipelines.split.as_ref().unwrap();
-                if selected.compact_wind {
+                if selected.replay.is_some() {
+                    super::replay::link(source, selected.count_wind)
+                } else if selected.compact_wind {
                     super::compact::link(source)
                 } else if selected.wind_ids {
                     super::visibility::link(source, selected.filter_wind, selected.count_wind)

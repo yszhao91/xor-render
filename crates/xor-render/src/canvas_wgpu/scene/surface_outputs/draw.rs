@@ -8,6 +8,7 @@ use crate::{
 };
 
 mod compact;
+mod material;
 mod routes;
 mod wind_ids;
 impl SceneRenderer {
