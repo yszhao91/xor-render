@@ -16,6 +16,7 @@ pub(super) use visible::receiver as visible_receiver;
 pub(super) struct Program {
     pub(super) deferred: bool,
     pub(super) covered: bool,
+    pub(super) final_receiver: bool,
     pub(super) lighting: wgpu::BindGroupLayout,
     layout: wgpu::BindGroupLayout,
     pub(super) resolve: wgpu::RenderPipeline,
@@ -38,9 +39,10 @@ impl Program {
         let l = device.limits();
         let mode = std::env::var("XOR_RENDER_SPLIT_LIGHT");
         let covered = mode.as_deref() == Ok("covered");
+        let final_receiver = mode.as_deref() == Ok("final");
         let deferred = match mode.as_deref() {
             Ok("1" | "covered") => false,
-            Ok("visible")
+            Ok("visible" | "final")
                 if l.max_color_attachments >= 8
                     && l.max_color_attachment_bytes_per_sample >= 88 =>
             {
@@ -84,7 +86,7 @@ impl Program {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Xor opaque radiance resolve"),
             source: wgpu::ShaderSource::Wgsl(if deferred {
-                visible::receiver(source, &l).into()
+                visible::receiver(source, &l, final_receiver).into()
             } else {
                 concat!(
                     include_str!("shaders/hdr_units.wgsl"),
@@ -121,6 +123,7 @@ impl Program {
         Some(Self {
             deferred,
             covered,
+            final_receiver,
             lighting,
             layout,
             resolve,

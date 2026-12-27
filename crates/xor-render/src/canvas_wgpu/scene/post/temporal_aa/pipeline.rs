@@ -107,7 +107,11 @@ pub(super) fn create(
         immediate_size: 0,
     });
     let mut code = source(ssil);
-    if pipelines.split.as_ref().is_some_and(|p| p.covered) {
+    if pipelines
+        .split
+        .as_ref()
+        .is_some_and(|p| p.covered || p.final_receiver)
+    {
         code = footprint::specialize(&code);
     }
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {

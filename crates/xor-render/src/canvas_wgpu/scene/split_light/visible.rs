@@ -5,7 +5,7 @@ const FIELDS: &str = "struct SurfaceValues { @location(6) surface_color:vec4<f32
 const LIGHT: &str = include_str!("../shaders/scene_surface.wgsl");
 
 /// 原始模板的直接光接收规则保留层掩码、正背面及薄片。接收面 PCF 仍取原三角形梯度。
-pub(in crate::canvas_wgpu::scene) fn producer(src: String) -> String {
+pub(in crate::canvas_wgpu::scene) fn producer(src: String, final_receiver: bool) -> String {
     let src = src.replace("struct SurfaceValues {", FIELDS);
     if !src.contains("// XOR_SPLIT_LIGHT") {
         return src;
@@ -16,10 +16,27 @@ pub(in crate::canvas_wgpu::scene) fn producer(src: String) -> String {
         ..LIGHT
             .find("            if receiver_visibility!=0.0")
             .unwrap()];
+    // 只在原光照层、正背面和薄片判定全部通过时搬运接收法线，保留三角形导数。
+    let gate = if final_receiver {
+        let (prefix, sample) = gate
+            .split_once("            let receiver_visibility =")
+            .unwrap();
+        format!(
+            "{prefix}{}\n            let receiver_visibility ={sample}",
+            include_str!("final_shadow.wgsl")
+        )
+    } else {
+        gate.to_owned()
+    };
     let direct =
         format!("{gate}            shadow_weight = receiver_visibility;\n        }}\n    }}");
     let entry = "var lit = indirect_environment(";
-    let emit = include_str!("visible_write.wgsl").replace("// XOR_DIRECT_WEIGHT", &direct);
+    let emit = if final_receiver {
+        include_str!("final_write.wgsl")
+    } else {
+        include_str!("visible_write.wgsl")
+    }
+    .replace("// XOR_DIRECT_WEIGHT", &direct);
     // 同一模块还包含前向入口。只在表面函数的深度标记之后插入，不能匹配前向的同名局部变量。
     let (head, body) = src
         .split_once("let hit_depth=")
@@ -32,10 +49,25 @@ pub(in crate::canvas_wgpu::scene) fn producer(src: String) -> String {
 }
 
 /// 从同一生产光照库构造全屏入口，保留天空传递、光照层、雨幕及 HDR 单位。
-pub(in crate::canvas_wgpu::scene) fn receiver(source: &str, limits: &wgpu::Limits) -> String {
+pub(in crate::canvas_wgpu::scene) fn receiver(
+    source: &str,
+    limits: &wgpu::Limits,
+    final_receiver: bool,
+) -> String {
     let indirect = &LIGHT[LIGHT.find("var lit = indirect_environment(").unwrap()
         ..LIGHT.find("    lit += emissive;").unwrap()];
     let shader = include_str!("visible_read.wgsl").replace("// XOR_INDIRECT", indirect);
+    let shader = if final_receiver {
+        // 复用同一间接光、太阳、云层和输出核。只有响应解码和阴影的求值位置不同。
+        let (header, body) = shader.split_once("    let metallic=color.w;").unwrap();
+        let (_, lighting) = body.split_once("    ground_exposure=shelter.x;").unwrap();
+        let lighting = lighting
+            .replace("response.x", "visibility")
+            .replace("response.w", "thin");
+        format!("{header}{}{lighting}", include_str!("final_read.wgsl"))
+    } else {
+        shader
+    };
     let mut all = format!("{source}\n{shader}");
     if !source.contains("fn sun_grid_direct(") {
         all.push_str("\n// XOR_SUN_GRID\n");

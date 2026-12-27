@@ -45,7 +45,11 @@ impl SceneRenderer {
             // 只有已提交的同一层且仅风姿态变化时才能跳过未覆盖区域。否则仍执行完整清除。
             if index < 32
                 && reuse.wind_only & (1 << index) != 0
-                && self.pipelines.split.as_ref().is_some_and(|p| p.covered)
+                && self
+                    .pipelines
+                    .split
+                    .as_ref()
+                    .is_some_and(|p| p.covered || p.final_receiver)
             {
                 if let Some(clips) =
                     matrix.and_then(|m| region::wind_regions(&self.mesh, m, family.resolution))

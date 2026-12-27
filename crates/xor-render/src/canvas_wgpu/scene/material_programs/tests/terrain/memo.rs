@@ -148,27 +148,44 @@ fn opaque_material_and_wind_share_one_lighting_tail() {
 fn verify_split(src: String, q: crate::production::SpecularAaMode, limits: &wgpu::Limits) {
     use crate::canvas_wgpu::scene::{alpha_coverage, cloud_volume, split_light};
     let src = split_light::compose(src, q, true);
-    let deferred = split_light::visible_producer(src.clone());
-    let deferred = split_light::move_lights(cloud_volume::solar_receiver(
-        alpha_coverage::source::compose(&deferred, true),
-        limits,
-    ));
-    let entry = deferred.split_once("fn fs_surface(").unwrap().1;
-    assert!(
-        entry.find("result.surface_color=").unwrap()
-            < entry.find("var lit = indirect_environment(").unwrap()
-    );
-    assert_eq!(entry.matches("weather_deposition(").count(), 1);
-    super::super::shaders::validate(&deferred);
-    let receiver = pipeline::shader_source_with_material_quality(true, true, true, q);
-    let receiver = crate::canvas_wgpu::scene::fog::source::finalize(&receiver);
-    let receiver =
-        split_light::visible_receiver(&alpha_coverage::source::compose(&receiver, true), limits);
-    let resolved = receiver.split_once("fn fs_resolve(").unwrap().1;
-    assert!(resolved.contains("sun_grid_direct("));
-    assert!(!resolved.contains("weather_deposition("));
-    assert_eq!(resolved.matches("indirect_environment(").count(), 1);
-    super::super::shaders::validate(&receiver);
+    for final_receiver in [false, true] {
+        let deferred = split_light::visible_producer(src.clone(), final_receiver);
+        let deferred = split_light::move_lights(cloud_volume::solar_receiver(
+            alpha_coverage::source::compose(&deferred, true),
+            limits,
+        ));
+        let entry = deferred.split_once("fn fs_surface(").unwrap().1;
+        assert!(
+            entry.find("result.surface_color=").unwrap()
+                < entry.find("var lit = indirect_environment(").unwrap()
+        );
+        assert_eq!(entry.matches("weather_deposition(").count(), 1);
+        super::super::shaders::validate(&deferred);
+        let receiver = pipeline::shader_source_with_material_quality(true, true, true, q);
+        let receiver = crate::canvas_wgpu::scene::fog::source::finalize(&receiver);
+        let receiver = split_light::visible_receiver(
+            &alpha_coverage::source::compose(&receiver, true),
+            limits,
+            final_receiver,
+        );
+        let resolved = receiver.split_once("fn fs_resolve(").unwrap().1;
+        assert!(resolved.contains("sun_grid_direct("));
+        assert!(!resolved.contains("weather_deposition("));
+        assert_eq!(resolved.matches("indirect_environment(").count(), 1);
+        super::super::shaders::validate(&receiver);
+        assert_eq!(
+            resolved.contains("shadow_visibility(hit.xyz,response.xyz"),
+            final_receiver
+        );
+        if final_receiver {
+            assert!(entry.contains("vec4<f32>(incident_normal,tag)"));
+            assert!(entry
+                .contains("vec4<f32>(shadow_weight,ground_exposure,weather_sky_visibility,tag)"));
+            assert!(entry
+                .contains("vec4<f32>(shadow_weight,occlusion,weather_wetness,thin_direct_share)"));
+            assert!(resolved.contains("if response.w<0.0"));
+        }
+    }
     let src = split_light::move_lights(cloud_volume::solar_receiver(
         alpha_coverage::source::compose(&src, true),
         limits,

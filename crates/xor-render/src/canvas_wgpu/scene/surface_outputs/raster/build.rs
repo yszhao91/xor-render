@@ -92,7 +92,10 @@ impl<'a> RasterBuild<'a> {
                 let complete = author.is_none() || source.contains("// XOR_COMPLETE_TERRAIN");
                 let src = split_light::compose(source, pipelines.material_quality, complete);
                 if split_light::deferred(pipelines, outputs, temporal_aa) {
-                    split_light::visible_producer(src)
+                    split_light::visible_producer(
+                        src,
+                        pipelines.split.as_ref().is_some_and(|p| p.final_receiver),
+                    )
                 } else {
                     src
                 }
