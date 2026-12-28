@@ -237,7 +237,7 @@ fn durations(groups: &[usize], bytes: &[u8], ns: f32) -> Option<[f64; 5]> {
         return None;
     }
     let mut out = [0.; 5];
-    for (&group, row) in groups.iter().zip(bytes.chunks_exact(16)) {
+    for (&group, row) in groups.iter().zip(bytes.as_chunks::<16>().0) {
         let a = u64::from_le_bytes(row[..8].try_into().ok()?);
         let b = u64::from_le_bytes(row[8..].try_into().ok()?);
         *out.get_mut(group)? += b.checked_sub(a)? as f64 * f64::from(ns);
