@@ -8,7 +8,9 @@ pub(in crate::canvas_wgpu::scene) fn surface(p: &ScenePipelines, source: String)
     if !source.contains("// XOR_SPLIT_LIGHT") {
         return source;
     }
-    if program.reuse_exposure {
+    if program.wet_receiver && source.contains("let binary_material=") {
+        super::wet::producer(source)
+    } else if program.reuse_exposure {
         producer(source)
     } else if !program.deferred && program.position_depth {
         visible::share_sun(source)
@@ -77,18 +79,26 @@ mod tests {
         assert_eq!(fs.matches("weather_deposition(").count(), 1);
         assert!(!fs.contains("surface_response"));
         validate(&dual);
-        let material = producer(link(&visible::producer(full, true, true)));
+        let linked = link(&visible::producer(full, true, true));
+        let wet = super::super::wet::producer(linked.clone());
+        assert!(wet.contains("result.ambient_light.w=-roughness;"));
+        validate(&wet);
+        let material = producer(linked);
         assert!(material.contains("18.0+thin_direct_share"));
         assert!(material.contains("let tag=20.0+select("));
         validate(&material);
         let base = pipeline::shader_source_with_material_quality(true, true, true, quality);
         let fog = fog::source::finalize(&base);
-        let resolve = receiver(visible::receiver(
+        let resolve = visible::receiver(
             &alpha_coverage::source::compose(&fog, true),
             &limits,
             true,
             true,
-        ));
+        );
+        let wet = super::super::wet::receiver(resolve.clone());
+        assert!(wet.contains("let roughness=abs(n.w);"));
+        validate(&wet);
+        let resolve = receiver(resolve);
         assert!(resolve.contains("if response.w>=18.0"));
         assert_eq!(
             resolve.matches("weather_shelter_exposure(hit.xyz,").count(),

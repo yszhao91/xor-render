@@ -1,6 +1,13 @@
 //! 只替换同帧间接光的取样调度。两个深度请求均先发出，再依原顺序累加贡献。
 //! 网格边界外不访问纹理。复用既有辐射、遮挡、权重和历史核，避免两份公式漂移。
 pub(super) fn specialize(src: &str) -> String {
+    schedule(src, 2)
+}
+
+/// 四条射线先同时请求各自的深度，再依次使用原来的可见性与累加核。
+/// 仅加载夹到本视图的深度，越界射线仍然不参与任何光照。
+pub(super) fn schedule(src: &str, width: usize) -> String {
+    assert!(matches!(width, 2 | 4));
     let (head, body) = src
         .split_once("    for (var i = 0; i < 16; i++) {")
         .unwrap();
@@ -26,8 +33,8 @@ pub(super) fn specialize(src: &str) -> String {
         .replacen("textureLoad(reactive_mask, tap, 0).r", "0.0", 1)
         .replacen("textureLoad(current_depth, tap, 0).r", "center_z", 1);
     shader = format!("{before}let raw = center_rgb;{center}");
-    shader.push_str("    for (var i = 0; i < 16; i += 2) {\n");
-    for lane in 0..2 {
+    shader.push_str(&format!("    for (var i = 0; i < 16; i += {width}) {{\n"));
+    for lane in 0..width {
         shader.push_str(
             &advance
                 .replace("let q =", &format!("let q{lane} ="))
@@ -35,6 +42,16 @@ pub(super) fn specialize(src: &str) -> String {
                 .replace("ray * step_px", &format!("ray * step_px{lane}"))
                 .replace("f32(i)", &format!("f32(i + {lane})")),
         );
+        if width == 4 {
+            shader.push_str(&format!(
+                "
+        let pixel{lane}=current_pixel(q{lane});
+        let valid{lane}=all(pixel{lane}==q{lane});
+        let z{lane}=textureLoad(current_depth,pixel{lane},0).x;
+"
+            ));
+            continue;
+        }
         shader.push_str(&format!(
             "
         let valid{lane} = all(current_pixel(q{lane}) == q{lane});
@@ -45,7 +62,7 @@ pub(super) fn specialize(src: &str) -> String {
     }
     // 每条射线在自己的单次循环中提前结束，不得连带跳掉另一条。
     let sample = sample.replace("continue;", "break;");
-    for lane in 0..2 {
+    for lane in 0..width {
         shader.push_str(&format!(
             "
         if valid{lane} {{
@@ -116,4 +133,31 @@ mod tests {
         .validate(&module)
         .unwrap();
     }
+}
+
+#[test]
+fn four_rays_keep_all_sixteen_and_clip_each_request() {
+    let src = super::footprint::specialize(&super::source(true));
+    let code = schedule(&src, 4);
+    assert!(code.contains("i < 16; i += 4"));
+    assert_eq!(
+        code.matches("let visibility = bounce_visibility(").count(),
+        4
+    );
+    for lane in 0..4 {
+        assert!(code.contains(&format!("let pixel{lane}=current_pixel(q{lane});")));
+        assert!(code.contains(&format!("if valid{lane} {{")));
+    }
+    assert!(
+        code.find("textureLoad(current_depth,pixel3").unwrap()
+            < code.find("let delta = bounce_world(q").unwrap()
+    );
+    let module = wgpu::naga::front::wgsl::parse_str(&code)
+        .unwrap_or_else(|e| panic!("{}", e.emit_to_string(&code)));
+    wgpu::naga::valid::Validator::new(
+        wgpu::naga::valid::ValidationFlags::all(),
+        wgpu::naga::valid::Capabilities::all(),
+    )
+    .validate(&module)
+    .unwrap();
 }

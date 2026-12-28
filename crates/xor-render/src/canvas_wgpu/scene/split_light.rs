@@ -9,6 +9,7 @@ use crate::{
 mod diagnostics;
 mod reuse;
 mod source;
+mod wet;
 pub(super) use reuse::surface;
 mod visible;
 pub(super) use source::{compose, move_lights};
@@ -31,6 +32,7 @@ pub(super) struct Program {
     /// 同一 lean 流上独立切换，避免把不同版本的耗时归给单项。
     pub(super) late_material: bool,
     pub(super) reuse_exposure: bool,
+    pub(super) wet_receiver: bool,
     pub(super) compact_wind: bool,
     pub(super) paired_indirect: bool,
     pub(super) layer_windows: bool,
@@ -64,7 +66,8 @@ impl Program {
         // 两种实验沿用同一深度、分层投影和时域流。双附件直接写光照系数，不进入延后解码。
         let spans = mode.as_deref() == Ok("vb-spans");
         let once = mode.as_deref() == Ok("lean-once");
-        let mode = if once {
+        let wet_receiver = mode.as_deref() == Ok("lean-frame");
+        let mode = if once || wet_receiver {
             Ok(String::from("lean-all"))
         } else {
             mode
@@ -164,7 +167,9 @@ impl Program {
             source: wgpu::ShaderSource::Wgsl(if deferred {
                 {
                     let shader = visible::receiver(source, &l, final_receiver, late_material);
-                    if reuse_exposure {
+                    if wet_receiver {
+                        wet::receiver(shader)
+                    } else if reuse_exposure {
                         reuse::receiver(shader)
                     } else {
                         shader
@@ -215,6 +220,7 @@ impl Program {
             final_receiver,
             late_material,
             reuse_exposure,
+            wet_receiver,
             compact_wind,
             paired_indirect,
             layer_windows,

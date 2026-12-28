@@ -10,7 +10,13 @@ impl ScreenAoProgram {
     pub(super) fn new(device: &wgpu::Device) -> Self {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Xor finite SSAO and bilateral filter"),
-            source: wgpu::ShaderSource::Wgsl(shader().into()),
+            source: wgpu::ShaderSource::Wgsl(
+                if std::env::var("XOR_RENDER_SPLIT_LIGHT").as_deref() == Ok("lean-frame") {
+                    depth_first().into()
+                } else {
+                    shader().into()
+                },
+            ),
         });
         let gather_layout = layout(device, false);
         let filter_layout = layout(device, true);
@@ -120,4 +126,62 @@ pub(super) fn shader() -> String {
     include_str!("screen_ao.wgsl")
         .replace("    // XOR_GATHER_TAPS", &gather)
         .replace("    // XOR_FILTER_TAPS", &filter)
+}
+
+/// 同次反向 Z 解析只有有效获胜面会写正深度。零仍可能是实际远截面，必须读法线。
+/// 滤波的五个行列共用裁剪、越界判定和 UV，投影乘法与权重顺序保持不变。
+fn depth_first() -> String {
+    use std::fmt::Write;
+    let src = shader().replace("\r\n", "\n");
+    let (head, tail) = src
+        .split_once("    let valid = all(at==qpixel) & covered(normal_at(at));")
+        .unwrap();
+    let (_, tail) = tail.split_once("    let q = world(").unwrap();
+    let mut src = format!(
+        "{head}    let depth = textureLoad(surface_depth,at,0).x;
+    let valid = all(at==qpixel) & (depth>0.0 || covered(normal_at(at)));
+    let q = world({tail}"
+    );
+    let mut axes = String::new();
+    for i in 0..5 {
+        writeln!(
+            axes,
+            "    let axis{i}=filter_axis(pixel+vec2<i32>({}));",
+            i - 2
+        )
+        .unwrap();
+    }
+    for y in 0..5 {
+        for x in 0..5 {
+            let delta = format!("vec2<i32>({},{})", x - 2, y - 2);
+            src = src.replace(
+                &format!("filter_tap(pixel,p,n,{delta})"),
+                &format!("filter_tap(axis{x},axis{y},p,n,{delta})"),
+            );
+        }
+    }
+    let src = src.replace(
+        "    var sum = vec2<f32>(0.0);",
+        &format!("{axes}    var sum = vec2<f32>(0.0);"),
+    );
+    let (head, tail) = src.split_once("fn filter_tap(").unwrap();
+    let (_, tail) = tail.split_once("    let planar=").unwrap();
+    format!("{head}{}\n    let planar={tail}", include_str!("axis.wgsl"))
+}
+
+#[test]
+fn depth_first_keeps_reverse_far_and_all_filter_weights() {
+    let src = depth_first();
+    assert_eq!(src.matches("filter_tap(axis").count(), 24);
+    assert_eq!(src.matches("obscurance += gather_tap(").count(), 32);
+    assert!(src.contains("depth>0.0 || covered(normal_at(at))"));
+    assert!(src.contains("filter_tap(axis4,axis0,p,n,vec2<i32>(2,-2))"));
+    let module = wgpu::naga::front::wgsl::parse_str(&src)
+        .unwrap_or_else(|e| panic!("{}", e.emit_to_string(&src)));
+    wgpu::naga::valid::Validator::new(
+        wgpu::naga::valid::ValidationFlags::all(),
+        wgpu::naga::valid::Capabilities::all(),
+    )
+    .validate(&module)
+    .unwrap();
 }

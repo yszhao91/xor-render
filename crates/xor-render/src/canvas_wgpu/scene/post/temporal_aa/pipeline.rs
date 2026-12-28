@@ -120,7 +120,11 @@ pub(super) fn create(
     {
         code = footprint::specialize(&code);
         if paired {
-            code = paired::specialize(&code);
+            code = if pipelines.split.as_ref().is_some_and(|p| p.wet_receiver) {
+                paired::schedule(&code, 4)
+            } else {
+                paired::specialize(&code)
+            };
         }
     }
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {

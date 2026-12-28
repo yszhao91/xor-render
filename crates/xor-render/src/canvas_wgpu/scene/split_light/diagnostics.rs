@@ -23,7 +23,7 @@ impl Program {
             .map(|p| size_of_val(p.positions.as_slice()) as u64)
             .sum::<u64>();
         eprintln!(
-            "[OpaqueLight] active={} deferred={} covered={} final_receiver={} wind_ids={} filter_wind={} reuse_groups={} profile={profile:?} prefilled={prefilled} style={style:?} glass={} local={} probes={} depth_stream={} position_depth={} packed={} depth_pages={pages} packed_bytes={bytes} layer_windows={} late_material={} paired_indirect={} compact_wind={} reuse_exposure={} replay={} spans={} once={}",
+            "[OpaqueLight] active={} deferred={} covered={} final_receiver={} wind_ids={} filter_wind={} reuse_groups={} profile={profile:?} prefilled={prefilled} style={style:?} glass={} local={} probes={} depth_stream={} position_depth={} packed={} depth_pages={pages} packed_bytes={bytes} layer_windows={} late_material={} paired_indirect={} compact_wind={} reuse_exposure={} replay={} spans={} once={} wet_receiver={}",
             active,
             self.deferred,
             self.covered,
@@ -41,7 +41,7 @@ impl Program {
             self.late_material,
             self.paired_indirect,
             self.compact_wind,
-            self.reuse_exposure,self.replay.is_some(),self.replay.as_ref().is_some_and(|k|k.emit.is_some()),self.once,
+            self.reuse_exposure,self.replay.is_some(),self.replay.as_ref().is_some_and(|k|k.emit.is_some()),self.once,self.wet_receiver,
         );
     }
 }
