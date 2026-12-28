@@ -1,4 +1,6 @@
 // 每片元只查一次遮蔽树。导出表面仅需降水，主图在晴天也要查询受光点的天空可见度。
+// 只由完整地形表面专用管线在编译时打开，保留共享天空暴露与遮雨计算。
+const TERRAIN_WEATHER_FAST=false;
 var<private> weather_receiver:vec3<f32>;
 var<private> weather_sky_visibility:f32=1.0;
 var<private> weather_wetness:f32;
@@ -25,7 +27,10 @@ fn weather_deposition(world:vec3<f32>,normal:vec3<f32>,slope_normal:vec3<f32>,un
             let basin=ground_noise(p*0.42)*0.68+ground_noise(p*1.7)*0.24+ground_noise(p*6.0)*0.08;
             let moisture=smoothstep(0.19,0.81,basin);
             let thickness=amounts.y*(0.75+0.45*moisture);
-            snow=smoothstep(0.0,1.0,thickness)*smoothstep(0.26,0.86,0.75*up+0.25*normal.y);
+            // 雪深为零时混合系数严格为零，湿润和积水仍按原顺序求值。
+            if !TERRAIN_WEATHER_FAST || amounts.y>0.0 {
+                snow=smoothstep(0.0,1.0,thickness)*smoothstep(0.26,0.86,0.75*up+0.25*normal.y);
+            }
             let waterline=basin+0.48*wet-1.113;
             pool=smoothstep(-0.045,0.045,waterline)*retention*(1.0-snow);
             wet*=mix(0.44,1.0,moisture);
@@ -40,6 +45,7 @@ fn weather_deposition(world:vec3<f32>,normal:vec3<f32>,slope_normal:vec3<f32>,un
     return result;
 }
 fn weather_albedo(base:vec3<f32>,deposition:vec4<f32>)->vec3<f32> {
+    if TERRAIN_WEATHER_FAST && all(deposition==vec4<f32>(0.0)) {return base;}
     let damp = base * (1.0-0.50*deposition.x);
     // 保留表面纹理差异，尘土在湿润及覆雪时让位给水膜与雪层。
     let dusty = mix(damp,vec3<f32>(0.43,0.28,0.14),deposition.z*0.78);
@@ -47,6 +53,7 @@ fn weather_albedo(base:vec3<f32>,deposition:vec4<f32>)->vec3<f32> {
     return mix(dusty,vec3<f32>(0.82,0.86,0.91)*(0.85+0.15*grain),deposition.y);
 }
 fn weather_roughness(dry:f32,deposition:vec4<f32>)->f32 {
+    if TERRAIN_WEATHER_FAST && all(deposition==vec4<f32>(0.0)) {return dry;}
     let film = min(dry,0.09+0.23*dry);
     // 水膜只覆盖部分微表面。以 GGX 的 α=r² 混合，粗糙基底的凸部在潮湿时仍有散射。
     // 用干态粗糙度作覆盖率代理，不推断材质类别。真正的洼地积水仍由 w 独立接管。

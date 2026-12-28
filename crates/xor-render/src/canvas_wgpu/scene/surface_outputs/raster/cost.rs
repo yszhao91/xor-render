@@ -14,6 +14,9 @@ pub(super) fn masked(device: &wgpu::Device) -> bool {
 }
 pub(super) fn link(device: &wgpu::Device, mut source: String) -> String {
     let study = mode(device);
+    if let Some(mode) = study.as_deref() {
+        super::terrain::observe(&mut source, mode);
+    }
     if study.as_deref() == Some("specialized")
         && !crate::canvas_wgpu::scene::split_light::specialized_wind()
     {

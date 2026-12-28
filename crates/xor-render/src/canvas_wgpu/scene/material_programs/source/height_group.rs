@@ -83,6 +83,11 @@ pub(super) fn plan(
 }
 
 impl HeightGroup {
+    /// 第一条 ARM 指令之前，权重和共用尺度节点已由 gates 与图的拓扑序证明可读。
+    pub fn first(&self, node: usize) -> bool {
+        self.samples.iter().min().copied() == Some(node as u32)
+    }
+
     pub fn layer(&self, node: usize) -> Option<usize> {
         self.samples.iter().position(|n| *n as usize == node)
     }
@@ -113,6 +118,14 @@ pub(super) fn compose(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
     writeln!(code,"let signs=select(vec3<f32>(-1.0),vec3<f32>(1.0),g>=vec3<f32>(0.0));let aw={STOCHASTIC_AXES};let axes=aw/max(dot(aw,vec3<f32>(1.0)),0.000001);var r:{ty};var pending={}u;",mask&7).unwrap();
     code.push_str("let origin=vec2<f32>(select(0.0,0.5,layer==1u),select(0.0,0.5,layer==2u));\n");
     super::terrain_group_shader::single_y(code, slots, mask);
+    if super::terrain_schedule::projection() {
+        // 同尺寸、同 mip 数的斜面直接用编译期槽掩码。异尺寸仍逐组读取。
+        code.push_str("if true");
+        for slot in slots.iter().filter(|&&s| s != 2) {
+            write!(code, " && all(info{slot}==info2)").unwrap();
+        }
+        writeln!(code, " {{let dim=vec2<f32>(info2.xy);let maximum=min(f32(info2.z-1u),log2(min(dim.x,dim.y))-1.0);return ag_group_layer_{mask}(p,g,dx,dy,1.0/meters[layer],border,origin,dim,maximum,axes,signs,{}u);}}",mask&7).unwrap();
+    }
     code.push_str(
         "loop {if pending==0u {break;}let first=firstTrailingBit(pending);var info=info2;\n",
     );

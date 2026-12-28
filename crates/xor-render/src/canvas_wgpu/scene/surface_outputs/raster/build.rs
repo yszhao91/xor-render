@@ -144,7 +144,7 @@ impl<'a> RasterBuild<'a> {
             };
             #[cfg(debug_assertions)]
             let source = super::cost::link(device, source);
-            source
+            super::terrain::weather(source)
         });
         #[cfg(test)]
         let observation_group =

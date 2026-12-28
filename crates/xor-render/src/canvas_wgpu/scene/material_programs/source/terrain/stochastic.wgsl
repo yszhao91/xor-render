@@ -85,7 +85,11 @@ struct AgTerrainTap {
 fn ag_terrain_tap(uv: vec2<f32>, id: vec2<i32>, origin: vec2<f32>, border: f32,
     margin: vec2<f32>) -> AgTerrainTap {
     let cell = bitcast<vec2<u32>>(id);
-    let seed = ag_terrain_hash(cell.x + ag_terrain_hash(cell.y));
+    return ag_terrain_seeded_tap(uv, ag_terrain_hash(cell.x + ag_terrain_hash(cell.y)), origin, border, margin);
+}
+
+fn ag_terrain_seeded_tap(uv: vec2<f32>, seed: u32, origin: vec2<f32>, border: f32,
+    margin: vec2<f32>) -> AgTerrainTap {
     let shift = vec2<f32>(f32(ag_terrain_hash(seed) >> 8u),
         f32(ag_terrain_hash(seed ^ 0xd1b54a35u) >> 8u)) * (1.0 / 16777216.0);
     let local = fract(ag_terrain_rotate(uv, seed) + shift);

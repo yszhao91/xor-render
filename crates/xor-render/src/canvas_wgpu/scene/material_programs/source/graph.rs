@@ -23,6 +23,7 @@ pub(super) fn emit(
     let groups = super::terrain_groups::plan(graph, &reachable);
     let gates = super::terrain_usage::gates(graph, &reachable, consumer);
     let height = super::height_group::plan(graph, &reachable, &gates);
+    let scheduled = height.is_some() && super::terrain_schedule::layers();
     let prefix = "ag1";
     let mut result = Emitted {
         body: String::new(),
@@ -102,6 +103,14 @@ pub(super) fn emit(
                     result.terrain_groups |= 1 << mask;
                     let args =
                         expression::arm_arguments(&instruction.operation, &format!("{prefix}_n"));
+                    if scheduled {
+                        if h.first(node) {
+                            super::terrain_schedule::append(&mut result.body, mask, weight, &args);
+                        }
+                        // 原始 ARM 探针仍逐层覆写，避免改变探针的层号与观察顺序。
+                        result.body.push_str(&format!("if ag_observe_layers {{ag_layer{channel}.s2={value};}}let {prefix}_n{node}=ag_layer{channel}.s2;\n"));
+                        continue;
+                    }
                     // GPU 探针仍从独立取样入口观察各轴 LOD，零权重全零回退也保留原值。
                     result.body.push_str(&format!("var ag_layer{channel}:AgTerrainGroup{mask};{guard} {{ag_layer{channel}=ag_height_{mask}({args},{channel}u);if ag_observe_layers {{ag_layer{channel}.s2={value};}}}}let {prefix}_n{node}=ag_layer{channel}.s2;\n"));
                 } else {

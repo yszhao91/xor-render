@@ -161,6 +161,20 @@ fn verify_split(src: String, q: crate::production::SpecularAaMode, limits: &wgpu
         );
         assert_eq!(entry.matches("weather_deposition(").count(), 1);
         super::super::shaders::validate(&deferred);
+        #[cfg(debug_assertions)]
+        if late && deferred.contains("fn ag_height_15(") && !deferred.contains("var ag_pending") {
+            for mode in [
+                "terrain-single",
+                "terrain-normal",
+                "terrain-point",
+                "terrain-dry",
+            ] {
+                let mut probe = deferred.clone();
+                surface_outputs::observe_terrain(&mut probe, mode);
+                assert_ne!(probe, deferred);
+                super::super::shaders::validate(&probe);
+            }
+        }
         let receiver = pipeline::shader_source_with_material_quality(true, true, true, q);
         let receiver = crate::canvas_wgpu::scene::fog::source::finalize(&receiver);
         let receiver = split_light::visible_receiver(

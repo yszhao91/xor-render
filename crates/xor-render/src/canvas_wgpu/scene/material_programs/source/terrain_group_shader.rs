@@ -50,14 +50,21 @@ fn taps(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
     }
     // 与单槽路径一致，显式给出三个地址，避免动态索引和逐顶点重复分支。
     code.push_str("return r; }\nlet tri=ag_terrain_triangle(uv);\n");
-    for i in 0..3 {
-        writeln!(
-            code,
-            "let tap{i}=ag_terrain_tap(uv,tri.ids[{i}],origin,border,margin);"
-        )
-        .unwrap();
+    let project = super::terrain_schedule::projection();
+    if project {
+        // 三角格只含两行。先生成法线请求，等待纹理期间可发射颜色和 ARM。
+        super::terrain_schedule::taps(code);
+    } else {
+        for i in 0..3 {
+            writeln!(
+                code,
+                "let tap{i}=ag_terrain_tap(uv,tri.ids[{i}],origin,border,margin);"
+            )
+            .unwrap();
+        }
     }
-    for &slot in slots {
+    let order = if project { [1, 0, 2] } else { [0, 1, 2] };
+    for slot in order.into_iter().filter(|s| slots.contains(s)) {
         let (_, tex, smp, _) = sampling::slot_info(slot);
         writeln!(code, "if (enabled & (1u<<{slot}u))!=0u {{").unwrap();
         for i in 0..3 {
