@@ -144,6 +144,10 @@ impl RasterBuild<'_> {
             };
             targets.extend((0..count).map(|_| {
                 let mut t = target(wgpu::TextureFormat::Rgba32Float);
+                #[cfg(debug_assertions)]
+                if count == 4 && super::cost::masked(device) {
+                    t.write_mask = wgpu::ColorWrites::empty();
+                }
                 if self.preserve_background {
                     t.write_mask = wgpu::ColorWrites::empty();
                 }

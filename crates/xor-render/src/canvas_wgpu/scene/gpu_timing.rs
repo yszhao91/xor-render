@@ -25,6 +25,10 @@ const MAP_FAILED: u8 = 2;
 const MAP_CANCELLED: u8 = 3;
 
 impl GpuFrameTimer {
+    #[cfg(debug_assertions)]
+    pub(super) fn period_ns(&self) -> f32 {
+        self.timestamp_period_ns
+    }
     pub(super) fn timeline_domain(&self) -> u64 {
         self.timeline_domain
     }

@@ -6,6 +6,8 @@ use std::sync::Arc;
 mod authored;
 mod build;
 mod compact;
+#[cfg(debug_assertions)]
+mod cost;
 mod coverage;
 mod replay;
 mod slots;

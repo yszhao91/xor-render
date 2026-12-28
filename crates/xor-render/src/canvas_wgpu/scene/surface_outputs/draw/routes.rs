@@ -228,8 +228,9 @@ impl SceneRenderer {
                 bindings.geometry(self, page, pass, uploads, &mut work);
                 #[cfg(debug_assertions)]
                 if let Some(stats) = stats.as_mut() {
-                    stats.select(
+                    stats.surface_segment(
                         pass,
+                        phase,
                         batch.wind_recipe.is_some(),
                         batch.material_key.normal_key().is_some(),
                     );

@@ -55,10 +55,10 @@ impl SceneRenderer {
             attachments.clear();
         }
         #[cfg(debug_assertions)]
-        let mut stats = super::super::gpu_timing::raster::RasterStudy::new(
+        let mut stats = super::super::gpu_timing::raster::RasterStudy::surface(
             uploads,
             self.diagnostics.frame_index,
-            "ScreenSurface",
+            self.gpu_timer.period_ns(),
         );
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Xor shared screen surface producer"),

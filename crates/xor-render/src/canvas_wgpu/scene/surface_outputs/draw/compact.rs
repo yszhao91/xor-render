@@ -36,7 +36,9 @@ pub(super) fn eligible(scene: &SceneRenderer, mut batches: impl Iterator<Item = 
                     .instance_buffers
                     .material_parameters_for_draw(draw)
                     .as_ref()
-                    .is_some_and(standard)
+                    .is_some_and(|row| {
+                        standard(row) && row.flags[3] == -1.0 && row.coverage[0] != 1
+                    })
             })
     })
 }

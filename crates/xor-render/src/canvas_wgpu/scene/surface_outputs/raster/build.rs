@@ -121,13 +121,19 @@ impl<'a> RasterBuild<'a> {
             };
             let source = pipeline::finalize_surface_source(device, &source);
             let source = split_light::move_lights(split_light::surface(pipelines, source));
-            if wind && author.is_none() && super::coverage_enabled(pipelines, outputs, temporal_aa)
+            let source = if wind
+                && author.is_none()
+                && super::coverage_enabled(pipelines, outputs, temporal_aa)
             {
                 let selected = pipelines.split.as_ref().unwrap();
                 if let Some(kernel) = &selected.replay {
                     super::replay::link(source, selected.count_wind, kernel.emit.is_some())
                 } else if selected.compact_wind {
-                    super::compact::link(source)
+                    let mut source = super::compact::link(source);
+                    if split_light::specialized_wind() {
+                        super::compact::specialize(&mut source);
+                    }
+                    source
                 } else if selected.wind_ids {
                     super::visibility::link(source, selected.filter_wind, selected.count_wind)
                 } else {
@@ -135,7 +141,10 @@ impl<'a> RasterBuild<'a> {
                 }
             } else {
                 source
-            }
+            };
+            #[cfg(debug_assertions)]
+            let source = super::cost::link(device, source);
+            source
         });
         #[cfg(test)]
         let observation_group =

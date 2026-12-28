@@ -16,6 +16,32 @@ pub(super) fn link(mut source: String) -> String {
     source
 }
 
+// 仅用于已由 compact::eligible 证明为不透明、受光且无自发光的整段。
+// 保留槽位检查和采样 alpha，后者仍供薄片透光使用。未通过的批次沿用 fs_surface。
+pub(super) fn specialize(source: &mut String) {
+    let Some(start) = source.find("@fragment fn fs_wind_material(") else {
+        return;
+    };
+    let mut body = source.split_off(start);
+    for (first, last) in [
+        // 面积覆盖链接器会改写透明度函数名，以两种入口共享的局部量为边界。
+        ("let coverage = ", "let reads = material_reads();"),
+        ("var sampled_emissive =", "let view = view_direction("),
+        ("let emissive = material.emissive.", "if debug_view_mode()"),
+        ("if material.flags.x>0.5 {", "let authored_base ="),
+    ] {
+        let begin = body
+            .find(first)
+            .unwrap_or_else(|| panic!("缺少内建材质起点 {first}"));
+        let end = begin
+            + body[begin..]
+                .find(last)
+                .unwrap_or_else(|| panic!("缺少内建材质终点 {last}"));
+        body.replace_range(begin..end, "");
+    }
+    source.push_str(&body);
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

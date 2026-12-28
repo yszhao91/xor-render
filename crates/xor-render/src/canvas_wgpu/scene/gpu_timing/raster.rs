@@ -15,6 +15,7 @@ pub(in crate::canvas_wgpu::scene) struct RasterStudy {
     groups: Vec<usize>,
     open: bool,
     overflow: bool,
+    period: Option<f32>,
 }
 impl RasterStudy {
     pub(in crate::canvas_wgpu::scene) fn new(
@@ -52,7 +53,55 @@ impl RasterStudy {
             groups: Vec::new(),
             open: false,
             overflow: false,
+            period: None,
         })
+    }
+
+    /// 开发设备显式启用时以段内时间戳替代管线计数器，不改变调用顺序。
+    pub(in crate::canvas_wgpu::scene) fn surface(
+        uploads: &FrameUploads<'_>,
+        completed: u64,
+        period: f32,
+    ) -> Option<Self> {
+        let device = uploads.statistics_device();
+        let pass = "ScreenSurface";
+        if !device
+            .features()
+            .contains(wgpu::Features::TIMESTAMP_QUERY_INSIDE_PASSES)
+            || std::env::var_os("XOR_RENDER_SURFACE_COST").is_none()
+        {
+            return Self::new(uploads, completed, pass);
+        }
+        let queries = device.create_query_set(&wgpu::QuerySetDescriptor {
+            label: Some("Xor surface clock"),
+            ty: wgpu::QueryType::Timestamp,
+            count: ROWS,
+        });
+        Some(Self {
+            device: device.clone(),
+            queries,
+            frame: completed + 1,
+            pass,
+            scope: String::new(),
+            groups: Vec::new(),
+            open: false,
+            overflow: false,
+            period: Some(period),
+        })
+    }
+
+    pub(in crate::canvas_wgpu::scene) fn surface_segment(
+        &mut self,
+        p: &mut wgpu::RenderPass<'_>,
+        phase: i32,
+        wind: bool,
+        terrain: bool,
+    ) {
+        if self.period.is_some() && phase != 1 {
+            self.begin(p, if phase == 0 { 3 } else { 4 })
+        } else {
+            self.select(p, wind, terrain)
+        }
     }
 
     /// 异步读回可能乱序。把层和裁剪域直接带到读回回调，不按日志顺序拼接。
@@ -79,22 +128,35 @@ impl RasterStudy {
         } else {
             2
         };
+        self.begin(p, family);
+    }
+
+    fn begin(&mut self, p: &mut wgpu::RenderPass<'_>, family: usize) {
         if self.open && self.groups.last() == Some(&family) {
             return;
         }
         self.close(p);
-        if self.groups.len() >= ROWS as usize {
+        if self.groups.len() >= ROWS as usize / if self.period.is_some() { 2 } else { 1 } {
             self.overflow = true;
             return;
         }
-        p.begin_pipeline_statistics_query(&self.queries, self.groups.len() as u32);
+        let index = self.groups.len() as u32;
+        if self.period.is_some() {
+            p.write_timestamp(&self.queries, index * 2);
+        } else {
+            p.begin_pipeline_statistics_query(&self.queries, index);
+        }
         self.groups.push(family);
         self.open = true;
     }
 
     pub(in crate::canvas_wgpu::scene) fn close(&mut self, p: &mut wgpu::RenderPass<'_>) {
         if self.open {
-            p.end_pipeline_statistics_query();
+            if self.period.is_some() {
+                p.write_timestamp(&self.queries, self.groups.len() as u32 * 2 - 1);
+            } else {
+                p.end_pipeline_statistics_query();
+            }
             self.open = false;
         }
     }
@@ -109,13 +171,14 @@ impl RasterStudy {
             groups,
             overflow,
             open,
+            period,
         } = self;
         assert!(!open);
         if overflow || groups.is_empty() {
             eprintln!("[RasterStats] frame={frame} pass={pass} unavailable overflow={overflow}");
             return;
         }
-        let size = groups.len() as u64 * STRIDE;
+        let size = groups.len() as u64 * if period.is_some() { 16 } else { STRIDE };
         let buffer = |usage| {
             device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("Xor raster statistics transfer"),
@@ -126,7 +189,12 @@ impl RasterStudy {
         };
         let resolve = buffer(wgpu::BufferUsages::QUERY_RESOLVE | wgpu::BufferUsages::COPY_SRC);
         let read = buffer(wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ);
-        encoder.resolve_query_set(&queries, 0..groups.len() as u32, &resolve, 0);
+        encoder.resolve_query_set(
+            &queries,
+            0..groups.len() as u32 * if period.is_some() { 2 } else { 1 },
+            &resolve,
+            0,
+        );
         encoder.copy_buffer_to_buffer(&resolve, 0, &read, 0, size);
         let mapped = read.clone();
         encoder.map_buffer_on_submit(&read, wgpu::MapMode::Read, .., move |result| {
@@ -135,6 +203,17 @@ impl RasterStudy {
                 return;
             }
             let bytes = mapped.slice(..).get_mapped_range();
+            if let Some(ns) = period {
+                let sample = durations(&groups, &bytes, ns);
+                drop(bytes);
+                mapped.unmap();
+                if let Some([wind, terrain, other, depth, glass]) = sample {
+                    eprintln!("[SurfaceClock] frame={frame} segments={} wind_ns={wind:.1} terrain_ns={terrain:.1} other_ns={other:.1} depth_ns={depth:.1} glass_ns={glass:.1}", groups.len());
+                } else {
+                    eprintln!("[SurfaceClock] frame={frame} unavailable");
+                }
+                return;
+            }
             let mut sums = [[0u64; 4]; 3];
             for (&group, row) in groups.iter().zip(bytes.as_chunks::<{ STRIDE as usize }>().0) {
                 for (total, cell) in sums[group].iter_mut().zip(row.as_chunks::<8>().0) {
@@ -150,4 +229,32 @@ impl RasterStudy {
             }
         });
     }
+}
+
+// 通道内不同段允许流水交叠，按原顺序分别取差，不使用相邻段的边界推算。
+fn durations(groups: &[usize], bytes: &[u8], ns: f32) -> Option<[f64; 5]> {
+    if !ns.is_finite() || ns <= 0.0 || groups.is_empty() || bytes.len() != groups.len() * 16 {
+        return None;
+    }
+    let mut out = [0.; 5];
+    for (&group, row) in groups.iter().zip(bytes.chunks_exact(16)) {
+        let a = u64::from_le_bytes(row[..8].try_into().ok()?);
+        let b = u64::from_le_bytes(row[8..].try_into().ok()?);
+        *out.get_mut(group)? += b.checked_sub(a)? as f64 * f64::from(ns);
+    }
+    (out != [0.; 5]).then_some(out)
+}
+#[test]
+fn clock_preserves_interleaved_groups_and_rejects_invalid_samples() {
+    let b: Vec<_> = [2u64, 8, 6, 12, 10, 12, 15, 25]
+        .into_iter()
+        .flat_map(u64::to_le_bytes)
+        .collect();
+    assert_eq!(
+        durations(&[0, 1, 0, 3], &b, 0.5),
+        Some([4., 3., 0., 5., 0.])
+    );
+    assert!(durations(&[1], &b[8..24], 1.).is_none());
+    assert!(durations(&[1], &b, 1.).is_none());
+    assert!(durations(&[1], &b[..16], 0.).is_none());
 }
