@@ -81,8 +81,10 @@ if (enabled&4u)!=0u {r.s2=textureSampleLevel(metallic_roughness_texture,metallic
         assert_ne!(source.len(), before, "未生效的诊断分支");
     }
     eprintln!(
-        "[TerrainSurface] mode={mode} plan={plan} active_loop={} shared_rows={}",
+        "[TerrainSurface] mode={mode} plan={plan} active_loop={} shared_rows={} static_group={} cached_phase={}",
         source.contains("let ag_index=firstTrailingBit"),
-        source.contains("let ag_row=select")
+        source.contains("let ag_row=select"),
+        source.contains("let ag_static=ag_static_15("),
+        source.contains("var ag_phases:AgPhase15;")
     );
 }

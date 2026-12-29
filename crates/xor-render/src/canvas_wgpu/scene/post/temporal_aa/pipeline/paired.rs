@@ -7,6 +7,11 @@ pub(super) fn specialize(src: &str) -> String {
 /// 四条射线先同时请求各自的深度，再依次使用原来的可见性与累加核。
 /// 仅加载夹到本视图的深度，越界射线仍然不参与任何光照。
 pub(super) fn schedule(src: &str, width: usize) -> String {
+    let overlap = crate::canvas_wgpu::scene::split_light::scheduled_frame();
+    scheduled(src, width, overlap)
+}
+
+fn scheduled(src: &str, width: usize, overlap: bool) -> String {
     assert!(matches!(width, 2 | 4));
     let (head, body) = src
         .split_once("    for (var i = 0; i < 16; i++) {")
@@ -61,7 +66,14 @@ pub(super) fn schedule(src: &str, width: usize) -> String {
         ));
     }
     // 每条射线在自己的单次循环中提前结束，不得连带跳掉另一条。
-    let sample = sample.replace("continue;", "break;");
+    let mut sample = sample.replace("continue;", "break;");
+    if overlap {
+        // 端点通过距离与方向门后，法线和遮罩不互相依赖，避免短路产生串行访存。
+        sample = sample.replace(
+            "if dot(m, m) < 0.25 || textureLoad(reactive_mask, q, 0).x > 0.0",
+            "let covered=textureLoad(reactive_mask, q, 0).x; if dot(m, m) < 0.25 || covered > 0.0",
+        );
+    }
     for lane in 0..width {
         shader.push_str(&format!(
             "
@@ -154,6 +166,20 @@ fn four_rays_keep_all_sixteen_and_clip_each_request() {
     );
     let module = wgpu::naga::front::wgsl::parse_str(&code)
         .unwrap_or_else(|e| panic!("{}", e.emit_to_string(&code)));
+    wgpu::naga::valid::Validator::new(
+        wgpu::naga::valid::ValidationFlags::all(),
+        wgpu::naga::valid::Capabilities::all(),
+    )
+    .validate(&module)
+    .unwrap();
+}
+
+#[test]
+fn independent_mask_requests_keep_geometry_gates() {
+    let src = super::footprint::specialize(&super::source(true));
+    let scheduled = scheduled(&src, 2, true);
+    assert_eq!(scheduled.matches("let covered=textureLoad").count(), 2);
+    let module = wgpu::naga::front::wgsl::parse_str(&scheduled).unwrap();
     wgpu::naga::valid::Validator::new(
         wgpu::naga::valid::ValidationFlags::all(),
         wgpu::naga::valid::Capabilities::all(),

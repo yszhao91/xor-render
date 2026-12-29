@@ -44,13 +44,29 @@ loop {{
 
 pub(super) fn projection() -> bool {
     match std::env::var("XOR_RENDER_TERRAIN_PLAN").as_deref() {
-        Ok("projection") => true,
+        Ok("projection" | "pages" | "static") => true,
         Ok("combined") => replay(),
         _ => false,
     }
 }
 
-pub(super) fn taps(code: &mut String) {
+/// 一次各向异性足迹内部的相位缓存。不跨轴、层或片元保留，不能复用上次的插值权重。
+pub(super) fn phase_cache(code: &mut String, mask: u8) -> bool {
+    if !crate::canvas_wgpu::scene::split_light::scheduled_frame() {
+        return false;
+    }
+    writeln!(
+        code,
+        "struct AgPhase{mask} {{valid:bool,ids:array<vec2i,3>,seed:vec3u,shift:array<vec2f,3>}}"
+    )
+    .unwrap();
+    true
+}
+
+pub(super) fn taps(code: &mut String, cached: bool) {
+    if cached {
+        code.push_str("if !(*cache).valid || any((*cache).ids[0]!=tri.ids[0]) || any((*cache).ids[1]!=tri.ids[1]) || any((*cache).ids[2]!=tri.ids[2]) { (*cache).valid=true; (*cache).ids=tri.ids;\n");
+    }
     // ids[1] 和 ids[2] 分别属于下行和上行。ids[0] 随三角翻转选择，
     // 从有符号格号按位得到 u32，负格与跨零格沿用同一个哈希和随机方向。
     code.push_str(
@@ -61,7 +77,22 @@ let ag_row=select(ag_lo,ag_hi,tri.ids[0].y==tri.ids[2].y);
 "#,
     );
     for (i, row) in ["ag_row", "ag_lo", "ag_hi"].iter().enumerate() {
-        writeln!(code,"let tap{i}=ag_terrain_seeded_tap(uv,ag_terrain_hash(bitcast<u32>(tri.ids[{i}].x)+{row}),origin,border,margin);").unwrap();
+        let seed = format!("ag_terrain_hash(bitcast<u32>(tri.ids[{i}].x)+{row})");
+        if cached {
+            writeln!(code,"(*cache).seed[{i}]={seed}; (*cache).shift[{i}]=ag_terrain_shift((*cache).seed[{i}]);").unwrap();
+        } else {
+            writeln!(
+                code,
+                "let tap{i}=ag_terrain_seeded_tap(uv,{seed},origin,border,margin);"
+            )
+            .unwrap();
+        }
+    }
+    if cached {
+        code.push_str("}\n");
+        for i in 0..3 {
+            writeln!(code,"let tap{i}=ag_terrain_shifted_tap(uv,(*cache).seed[{i}],(*cache).shift[{i}],origin,border,margin);").unwrap();
+        }
     }
 }
 

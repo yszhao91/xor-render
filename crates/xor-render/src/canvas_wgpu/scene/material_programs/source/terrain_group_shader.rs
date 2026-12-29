@@ -14,8 +14,9 @@ pub(super) fn function(mask: u8) -> String {
         writeln!(code, "s{slot}: vec{width}<f32>,").unwrap();
     }
     code.push_str("}\n");
-    taps(&mut code, &slots, &ty, mask);
-    filter(&mut code, &slots, &ty, mask);
+    let cached = super::terrain_schedule::phase_cache(&mut code, mask);
+    taps(&mut code, &slots, &ty, mask, cached);
+    filter(&mut code, &slots, &ty, mask, cached);
     layer(&mut code, &slots, &ty, mask);
     if mask & 8 == 0 {
         compose(&mut code, &slots, &ty, mask);
@@ -26,8 +27,13 @@ pub(super) fn function(mask: u8) -> String {
 }
 
 /// 三角格、随机种子和最终 atlas 坐标只求一次；颜色、法线和 ARM 各自读取原纹理/采样器。
-fn taps(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
-    writeln!(code, "fn ag_group_sample_{mask}(uv:vec2<f32>,origin:vec2<f32>,border:f32,margin:vec2<f32>,lod:f32,width:f32,enabled:u32)->{ty} {{ var r:{ty};").unwrap();
+fn taps(code: &mut String, slots: &[u32], ty: &str, mask: u8, cached: bool) {
+    let state = if cached {
+        format!(",cache:ptr<function,AgPhase{mask}>")
+    } else {
+        String::new()
+    };
+    writeln!(code, "fn ag_group_sample_{mask}(uv:vec2<f32>,origin:vec2<f32>,border:f32,margin:vec2<f32>,lod:f32,width:f32,enabled:u32{state})->{ty} {{ var r:{ty};").unwrap();
     let suffix = |slot| {
         if slot == 2 && mask & 8 != 0 {
             ""
@@ -53,7 +59,7 @@ fn taps(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
     let project = super::terrain_schedule::projection();
     if project {
         // 三角格只含两行。先生成法线请求，等待纹理期间可发射颜色和 ARM。
-        super::terrain_schedule::taps(code);
+        super::terrain_schedule::taps(code, cached);
     } else {
         for i in 0..3 {
             writeln!(
@@ -91,14 +97,20 @@ fn taps(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
     code.push_str("return r; }\n");
 }
 
-fn filter(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
+fn filter(code: &mut String, slots: &[u32], ty: &str, mask: u8, cached: bool) {
     writeln!(code, "fn ag_group_filter_{mask}(uv:vec2<f32>,gx:vec2<f32>,gy:vec2<f32>,origin:vec2<f32>,border:f32,dim:vec2<f32>,maximum:f32,enabled:u32)->{ty} {{").unwrap();
     code.push_str("let span=0.5-2.0*border;let shape=ag_terrain_filter(gx*dim,gy*dim,dim.x*span);let lod=ag_terrain_phase_lod(shape.footprint,dim.x*span,maximum);let margin=vec2<f32>(0.5*exp2(min(lod+1.0,maximum)))/dim;\n");
     writeln!(code, "var total:{ty};").unwrap();
+    let state = if cached {
+        writeln!(code, "var ag_phases:AgPhase{mask};").unwrap();
+        ",&ag_phases"
+    } else {
+        ""
+    };
     code.push_str("let count=ag_terrain_sample_count(shape,margin);");
     writeln!(
         code,
-        "if count==1u {{return ag_group_sample_{mask}(uv,origin,border,margin,lod,dim.x,enabled);}}"
+        "if count==1u {{return ag_group_sample_{mask}(uv,origin,border,margin,lod,dim.x,enabled{state});}}"
     )
     .unwrap();
     code.push_str(
@@ -106,7 +118,7 @@ fn filter(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
     );
     writeln!(
         code,
-        "let v=ag_group_sample_{mask}(point,origin,border,margin,lod,dim.x,enabled);"
+        "let v=ag_group_sample_{mask}(point,origin,border,margin,lod,dim.x,enabled{state});"
     )
     .unwrap();
     for slot in slots {

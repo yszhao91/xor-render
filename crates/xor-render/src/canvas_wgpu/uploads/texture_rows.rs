@@ -62,7 +62,7 @@ impl FrameUploads<'_> {
                 }
             }
             let copy = TextureCopy {
-                source: chunk.buffer.clone(),
+                source: super::texture_copy::TextureSource::Staging(chunk.buffer.clone()),
                 target: target.clone(),
                 offset: aligned,
                 mip,

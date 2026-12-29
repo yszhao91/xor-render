@@ -17,6 +17,18 @@ pub(super) use visible::producer as visible_producer;
 #[cfg(test)]
 pub(super) use visible::receiver as visible_receiver;
 
+/// 同版对照只改变计算调度，控制页的写时复制与渲染模式无关。
+pub(super) fn shared_terrain() -> bool {
+    matches!(
+        std::env::var("XOR_RENDER_TERRAIN_PLAN").as_deref(),
+        Ok("pages" | "static")
+    )
+}
+
+pub(super) fn scheduled_frame() -> bool {
+    std::env::var("XOR_RENDER_TERRAIN_PLAN").as_deref() == Ok("pages")
+}
+
 /// 仅在冷启动选择同精度着色器调度。窗口和离屏使用同一生成器，独立于查询特性。
 pub(super) fn specialized_wind() -> bool {
     std::env::var_os("XOR_RENDER_OPAQUE_WIND").is_some_and(|v| v == "1")

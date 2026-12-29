@@ -2,7 +2,6 @@
 use super::{MaterialBindingKey, MaterialGpuCache};
 use crate::{
     canvas_wgpu::{
-        CanvasRenderError,
         resource_budget::ResourceBudget,
         scene::{
             mesh::SceneBatch,
@@ -10,6 +9,7 @@ use crate::{
             terrain::control::{self, ControlPlan, ControlRequest},
         },
         uploads::FrameUploads,
+        CanvasRenderError,
     },
     production::RenderTerrainControlAsset,
 };
@@ -45,7 +45,24 @@ impl MaterialGpuCache {
                     .values()
                     .find_map(|m| m.control.as_ref().filter(|o| o.key == *key).cloned())
             });
+            let previous = if ready.is_none() {
+                cache.and_then(|c| {
+                    c.materials
+                        .values()
+                        .filter_map(|m| m.control.as_ref())
+                        .filter(|o| {
+                            o.key.asset_key == key.asset_key
+                                && o.key.dimensions == key.dimensions
+                                && o.key.version == key.version
+                        })
+                        .max_by_key(|o| o.key.revision)
+                        .cloned()
+                })
+            } else {
+                None
+            };
             requests.push(ControlRequest {
+                previous,
                 key: key.clone(),
                 source: source.source().clone(),
                 ready,

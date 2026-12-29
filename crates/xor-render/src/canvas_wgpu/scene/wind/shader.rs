@@ -31,7 +31,12 @@ pub(in crate::canvas_wgpu::scene) fn compose(mut source: String) -> String {
         source = source.replace(&old, &new);
     }
     source=source.replace("    let previous = previous_motion_sources[draw];","    if wind.state.y != 1u { return result; }\n    let previous = previous_motion_sources[draw];");
-    source.push_str(include_str!("vertex.wgsl"));
+    let wind = include_str!("vertex.wgsl");
+    if super::super::split_light::scheduled_frame() {
+        source.push_str(&wind.replace("const WIND_LATE_AXIS=false;", "const WIND_LATE_AXIS=true;"));
+    } else {
+        source.push_str(wind);
+    }
     source
 }
 

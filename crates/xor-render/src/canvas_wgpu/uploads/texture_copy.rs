@@ -1,8 +1,13 @@
 //! 实际Copy参数随日志封存；physical texel行和buffer块行明确分开。
 use super::*;
 
+pub(super) enum TextureSource {
+    Staging(wgpu::Buffer),
+    Resident(wgpu::Texture),
+}
+
 pub(super) struct TextureCopy {
-    pub(super) source: wgpu::Buffer,
+    pub(super) source: TextureSource,
     pub(super) target: wgpu::Texture,
     pub(super) offset: u64,
     pub(super) mip: u32,
@@ -19,9 +24,35 @@ pub(super) struct TextureCopy {
 }
 impl TextureCopy {
     pub(super) fn encode(&self, encoder: &mut wgpu::CommandEncoder) {
+        let source = match &self.source {
+            TextureSource::Staging(buffer) => buffer,
+            TextureSource::Resident(old) => {
+                let origin = wgpu::Origin3d {
+                    x: 0,
+                    y: self.first_row,
+                    z: 0,
+                };
+                encoder.copy_texture_to_texture(
+                    wgpu::TexelCopyTextureInfo {
+                        origin,
+                        ..old.as_image_copy()
+                    },
+                    wgpu::TexelCopyTextureInfo {
+                        origin,
+                        ..self.target.as_image_copy()
+                    },
+                    wgpu::Extent3d {
+                        width: self.width,
+                        height: self.rows,
+                        depth_or_array_layers: 1,
+                    },
+                );
+                return;
+            }
+        };
         encoder.copy_buffer_to_texture(
             wgpu::TexelCopyBufferInfo {
-                buffer: &self.source,
+                buffer: source,
                 layout: wgpu::TexelCopyBufferLayout {
                     offset: self.offset,
                     bytes_per_row: Some(self.stride),

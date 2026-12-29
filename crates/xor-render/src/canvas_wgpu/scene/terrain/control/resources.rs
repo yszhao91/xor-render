@@ -4,15 +4,31 @@ use crate::canvas_wgpu::{resource_budget::ResourceLease, uploads::FrameUploads};
 use std::sync::Arc;
 pub(in crate::canvas_wgpu::scene) struct ControlTextureOwner {
     pub key: ControlSourceKey,
+    pub(super) source: Arc<xor_asset::TerrainControlPayload>,
     pub texture: wgpu::Texture,
     pub view: wgpu::TextureView,
     pub lease: ResourceLease,
 }
 impl ControlTextureOwner {
+    /// 仅修订号变化且逐字节相同，沿用同一物理分配。旧读者的逻辑版本不受影响。
+    pub(super) fn rebind(
+        &self,
+        key: ControlSourceKey,
+        source: Arc<xor_asset::TerrainControlPayload>,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            key,
+            source,
+            texture: self.texture.clone(),
+            view: self.view.clone(),
+            lease: self.lease.clone(),
+        })
+    }
     pub(super) fn create(
         device: &wgpu::Device,
         key: ControlSourceKey,
-        source: &xor_asset::TerrainControlPayload,
+        source: Arc<xor_asset::TerrainControlPayload>,
+        pages: super::pages::Pages,
         lease: ResourceLease,
         encoder: &mut wgpu::CommandEncoder,
         uploads: &mut FrameUploads<'_>,
@@ -28,22 +44,39 @@ impl ControlTextureOwner {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_DST
+                | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
-        let _receipt = uploads.write_streaming_texture_rows(
-            encoder,
-            (&texture, &lease),
-            0,
-            source.rgba(),
-            key.dimensions,
-            0,
-        );
+        let stride = key.dimensions[0] as usize * 4;
+        for (rows, dirty) in pages.spans {
+            if dirty {
+                let data = &source.rgba()[rows.start as usize * stride..rows.end as usize * stride];
+                let _receipt = uploads.write_streaming_texture_rows(
+                    encoder,
+                    (&texture, &lease),
+                    0,
+                    data,
+                    [key.dimensions[0], rows.end - rows.start],
+                    rows.start,
+                );
+            } else {
+                let old = pages.previous.as_ref().expect("未变页须持有上版");
+                uploads.copy_control_rows(
+                    encoder,
+                    (&old.texture, &old.lease),
+                    (&texture, &lease),
+                    rows,
+                );
+            }
+        }
         // 原MaterialTexture journal带实际target_lease，取消后重放仍守收费与Copy→read身份。
         uploads.retain_resource(lease.clone());
         let view = texture.create_view(&Default::default());
         Arc::new(Self {
             key,
+            source,
             texture,
             view,
             lease,

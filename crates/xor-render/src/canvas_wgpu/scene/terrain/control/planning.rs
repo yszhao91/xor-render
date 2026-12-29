@@ -1,21 +1,23 @@
 //! 同帧纯计划只借不可变Data；失败整批退款、旧owner不变，不重新生成高度/细法线。
-use super::{ControlSourceKey, ControlTextureOwner, source::invalid};
+use super::{source::invalid, ControlSourceKey, ControlTextureOwner};
 use crate::canvas_wgpu::{
-    CanvasRenderError,
     resource_budget::{ResourceBudget, ResourceLease},
     scene::{materials::budget_error, textures::MipUploadPlan},
     uploads::FrameUploads,
+    CanvasRenderError,
 };
 use std::{collections::HashMap, sync::Arc};
 pub(in crate::canvas_wgpu::scene) struct ControlRequest {
     pub key: ControlSourceKey,
     pub source: Arc<xor_asset::TerrainControlPayload>,
+    pub previous: Option<Arc<ControlTextureOwner>>,
     pub ready: Option<Arc<ControlTextureOwner>>,
 }
 enum Admission {
     Ready(Arc<ControlTextureOwner>),
     Reserved {
         source: Arc<xor_asset::TerrainControlPayload>,
+        pages: super::pages::Pages,
         lease: ResourceLease,
     },
 }
@@ -81,9 +83,26 @@ impl ControlPlan {
                 limits.max_buffer_size.min(16 << 20) / 4 * 4,
                 wgpu::TextureFormat::Rgba8Unorm,
             )?;
+            let old = request.previous.filter(|owner| {
+                owner.key.asset_key == request.key.asset_key
+                    && owner.key.version == request.key.version
+                    && owner.key.dimensions == request.key.dimensions
+            });
+            let pages =
+                super::pages::Pages::plan(old, request.source.rgba(), request.key.dimensions);
+            // 全宽行的 stride 恒定。GPU 内复制不占用 CPU 暂存，所有脏区共享原行对齐。
+            let dirty = pages.dirty_rows();
+            if dirty == 0 {
+                let owner = pages.previous.expect("全命中必须有同布局来源");
+                let alias = owner.rebind(request.key.clone(), request.source);
+                result.sources.insert(request.key, Admission::Ready(alias));
+                continue;
+            }
+            let clean = request.key.dimensions[1] - dirty;
+            let staging = mip.staging_bytes - u64::from(clean) * u64::from(mip.stride);
             result.staging = result
                 .staging
-                .checked_add(mip.staging_bytes)
+                .checked_add(staging)
                 .ok_or_else(|| invalid("Control暂存合计溢出"))?;
             let mut reservation = budget.reserve(bytes).map_err(|e| budget_error(e, bytes))?;
             let lease = reservation
@@ -93,6 +112,7 @@ impl ControlPlan {
                 request.key,
                 Admission::Reserved {
                     source: request.source,
+                    pages,
                     lease,
                 },
             );
@@ -126,10 +146,15 @@ impl ControlPlan {
             .map(|(key, admission)| {
                 let owner = match admission {
                     Admission::Ready(owner) => owner,
-                    Admission::Reserved { source, lease } => ControlTextureOwner::create(
+                    Admission::Reserved {
+                        source,
+                        pages,
+                        lease,
+                    } => ControlTextureOwner::create(
                         device,
                         key.clone(),
-                        &source,
+                        source,
+                        pages,
                         lease,
                         encoder,
                         uploads,

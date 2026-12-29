@@ -90,8 +90,13 @@ fn ag_terrain_tap(uv: vec2<f32>, id: vec2<i32>, origin: vec2<f32>, border: f32,
 
 fn ag_terrain_seeded_tap(uv: vec2<f32>, seed: u32, origin: vec2<f32>, border: f32,
     margin: vec2<f32>) -> AgTerrainTap {
-    let shift = vec2<f32>(f32(ag_terrain_hash(seed) >> 8u),
+    return ag_terrain_shifted_tap(uv,seed,ag_terrain_shift(seed),origin,border,margin);
+}
+fn ag_terrain_shift(seed:u32)->vec2<f32> {
+    return vec2<f32>(f32(ag_terrain_hash(seed) >> 8u),
         f32(ag_terrain_hash(seed ^ 0xd1b54a35u) >> 8u)) * (1.0 / 16777216.0);
+}
+fn ag_terrain_shifted_tap(uv:vec2f,seed:u32,shift:vec2f,origin:vec2f,border:f32,margin:vec2f)->AgTerrainTap {
     let local = fract(ag_terrain_rotate(uv, seed) + shift);
     let coordinate = origin + clamp(vec2<f32>(border) + local * (0.5 - 2.0 * border),
         margin, vec2<f32>(0.5) - margin);

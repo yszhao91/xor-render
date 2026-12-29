@@ -13,6 +13,7 @@ fn request() -> ControlRequest {
     ControlRequest {
         key: ControlSourceKey::from_asset(&asset),
         source: payload,
+        previous: None,
         ready: None,
     }
 }
@@ -27,6 +28,7 @@ fn terrain_control_plan_counts_one_actual_source_and_refunds_joint_rejection() {
     let b = ControlRequest {
         key: a.key.clone(),
         source: a.source.clone(),
+        previous: None,
         ready: None,
     };
     let plan = ControlPlan::plan(vec![a, b], &budget, &limits).unwrap();
@@ -93,4 +95,121 @@ fn terrain_control_graph_preserves_ordinary_physical_alias_and_copy_dependencies
     assert_eq!(removed.textures.len(), 2);
     assert_eq!(&*removed.texture_root_slots, &[0, 0]);
     assert_eq!(&*removed.texture_upload_roots, &[0]);
+}
+
+/// 同一编码器先构造旧图再局部编辑，取消原提交，只提交 journal 的重放并读回两个物理版本。
+#[test]
+#[ignore = "实际 GPU 控制页写时复制和重放"]
+fn control_pages_replay_preserves_both_versions() {
+    use crate::canvas_wgpu::{scene::gpu_tests::runtime_support::device, uploads::FrameUploadPool};
+    let (device, queue) = device(false);
+    assert_ne!(device.adapter_info().device_type, wgpu::DeviceType::Cpu);
+    let (budget, _) = ResourceBudget::with_initial(65536, 0);
+    let mut pool = FrameUploadPool::new(&device, 65536, 8);
+    let mut encoder = device.create_command_encoder(&Default::default());
+    let mut uploads = pool.begin(&device).unwrap();
+    let mut bytes = [21, 14, 0, 35].repeat(64 * 35);
+    let mut owners = Vec::new();
+    for revision in 1..=3 {
+        if revision == 2 {
+            bytes[9 * 256..9 * 256 + 4].copy_from_slice(&[0, 20, 20, 40]);
+        }
+        let source = Arc::new(
+            xor_asset::TerrainControlPayload::from_rgba(
+                64,
+                35,
+                bytes.clone().into(),
+                Default::default(),
+            )
+            .unwrap(),
+        );
+        let asset = crate::production::RenderTerrainControlAsset::from_payload(
+            "control".into(),
+            revision,
+            source.clone(),
+        )
+        .unwrap();
+        let key = ControlSourceKey::from_asset(&asset);
+        let request = ControlRequest {
+            key: key.clone(),
+            source,
+            ready: None,
+            previous: owners.last().cloned(),
+        };
+        let plan = ControlPlan::plan(vec![request], &budget, &device.limits()).unwrap();
+        let rows = [35, 8, 0][revision as usize - 1];
+        assert_eq!(
+            plan.staging_bytes(),
+            if rows == 0 { 0 } else { rows * 256 + 510 }
+        );
+        uploads.prepare(&device, plan.staging_bytes()).unwrap();
+        let before = uploads.bytes;
+        let owner = plan
+            .commit(&device, &mut encoder, &mut uploads)
+            .remove(&key)
+            .unwrap();
+        assert_eq!(uploads.bytes - before, rows * 256);
+        if revision == 3 {
+            assert_eq!(
+                owner.lease.allocation_identity(),
+                owners[1].lease.allocation_identity()
+            );
+            assert_eq!(budget.used_bytes(), 2 * 35 * 256);
+        }
+        owners.push(owner);
+    }
+    uploads.finish(&mut encoder);
+    drop(uploads);
+    let original = encoder.finish();
+    let mut replay = pool.begin(&device).unwrap();
+    assert_eq!(
+        replay.pending_material_texture_replay_graph_writes().len(),
+        2
+    );
+    let mut encoder = device.create_command_encoder(&Default::default());
+    replay.replay_pending(&mut encoder);
+    assert_eq!(replay.replayed_commands, 4);
+    drop(original);
+    let size = 256 * 35;
+    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: None,
+        size: size * 3,
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    for (i, o) in owners.iter().enumerate() {
+        encoder.copy_texture_to_buffer(
+            o.texture.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: size * i as u64,
+                    bytes_per_row: Some(256),
+                    rows_per_image: None,
+                },
+            },
+            o.texture.size(),
+        );
+    }
+    replay.finish(&mut encoder);
+    let submission = queue.submit([encoder.finish()]);
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    buffer.map_async(wgpu::MapMode::Read, .., move |result| {
+        tx.send(result).unwrap();
+    });
+    let timeout = std::time::Duration::from_secs(10);
+    device
+        .poll(wgpu::PollType::Wait {
+            submission_index: Some(submission),
+            timeout: Some(timeout),
+        })
+        .unwrap();
+    rx.recv_timeout(timeout).unwrap().unwrap();
+    let data = buffer.get_mapped_range(..);
+    for (i, o) in owners.iter().enumerate() {
+        assert_eq!(
+            &data[i * size as usize..(i + 1) * size as usize],
+            o.source.rgba()
+        );
+    }
 }

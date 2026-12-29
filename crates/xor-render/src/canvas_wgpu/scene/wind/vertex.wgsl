@@ -20,17 +20,22 @@ fn wind_axis(model:mat4x4<f32>,velocity:vec2<f32>,weather:u32)->vec3<f32> {
     let inv=inverseSqrt(max(dot(d,d),1e-20));
     return vec3<f32>(d.x,0.0,d.y)*inv;
 }
-fn wind_position_at(position:vec3<f32>,phase_sin:f32,direction:vec3<f32>)->vec3<f32> {
+// 仅深度、投影与历史位置需要这个入口。根部、静风和零相位先返回，省去局部轴变换。
+const WIND_LATE_AXIS=false;
+fn wind_position_at(position:vec3<f32>,phase_sin:f32,model:mat4x4<f32>,velocity:vec2<f32>,weather:u32)->vec3<f32> {
+    var direction:vec3<f32>;
+    if !WIND_LATE_AXIS {direction=wind_axis(model,velocity,weather);}
     if wind.state.x==0u || wind.direction_amplitude.w==0.0 || phase_sin==0.0
         || position.y<=wind.bend.x {return position;}
+    if WIND_LATE_AXIS {direction=wind_axis(model,velocity,weather);}
     let displacement=wind.direction_amplitude.w*phase_sin*wind_weight(position.y).x;
     return position+direction*displacement;
 }
 fn wind_current_position(position:vec3<f32>,model:mat4x4<f32>)->vec3<f32>{
-    return wind_position_at(position,wind.bend.z,wind_axis(model,wind.reserved.xy,wind.state.z));
+    return wind_position_at(position,wind.bend.z,model,wind.reserved.xy,wind.state.z);
 }
 fn wind_previous_position(position:vec3<f32>,model:mat4x4<f32>)->vec3<f32>{
-    return wind_position_at(position,wind.bend.w,wind_axis(model,wind.reserved.zw,wind.state.w));
+    return wind_position_at(position,wind.bend.w,model,wind.reserved.zw,wind.state.w);
 }
 // 归一只去正比例，先缩最大分量；有限大斜率与作者大N/T不制造Inf。
 fn wind_unit(v:vec3<f32>)->vec3<f32>{

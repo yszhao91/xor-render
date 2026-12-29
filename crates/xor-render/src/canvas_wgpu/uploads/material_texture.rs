@@ -17,6 +17,48 @@ impl FrameUploads<'_> {
             .expect("所有真实复制费用已前置校验")
     }
 
+    /// 静态控制图的未变行从旧版复制到新版。源租约随日志保留，取消帧的重放顺序与初次相同。
+    pub(in crate::canvas_wgpu) fn copy_control_rows(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        old: (&wgpu::Texture, &ResourceLease),
+        new: (&wgpu::Texture, &ResourceLease),
+        rows: std::ops::Range<u32>,
+    ) {
+        let (source, lease) = old;
+        let (target, target_lease) = new;
+        assert_eq!(source.size(), target.size());
+        assert_eq!(source.format(), wgpu::TextureFormat::Rgba8Unorm);
+        assert_eq!(source.format(), target.format());
+        assert!(rows.start < rows.end && rows.end <= target.height());
+        let stride = target.width() * 4;
+        let range =
+            u64::from(rows.start) * u64::from(stride)..u64::from(rows.end) * u64::from(stride);
+        let bytes = range.end - range.start;
+        let copy = TextureCopy {
+            source: super::texture_copy::TextureSource::Resident(source.clone()),
+            target: target.clone(),
+            offset: 0,
+            mip: 0,
+            first_row: rows.start,
+            width: target.width(),
+            rows: rows.end - rows.start,
+            buffer_rows: 0,
+            stride,
+            bytes,
+            receipt: Some(CopyFragmentReceipt::new(
+                CopyDomain::MaterialTexture,
+                bytes,
+                range,
+            )),
+            target_lease: Some(target_lease.clone()),
+        };
+        self.retain_resource(lease.clone());
+        copy.encode(encoder);
+        self.transfers.push(UploadTransfer::Texture(copy));
+        self.copy_commands += 1;
+    }
+
     /// 数据是完整合法块行；origin/extent/padding由本次纯计划证明。
     pub(in crate::canvas_wgpu) fn write_streaming_texture_rows(
         &mut self,

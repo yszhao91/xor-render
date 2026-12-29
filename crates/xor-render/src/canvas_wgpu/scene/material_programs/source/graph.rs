@@ -111,8 +111,15 @@ pub(super) fn emit(
                         result.body.push_str(&format!("if ag_observe_layers {{ag_layer{channel}.s2={value};}}let {prefix}_n{node}=ag_layer{channel}.s2;\n"));
                         continue;
                     }
+                    let shared = crate::canvas_wgpu::scene::split_light::shared_terrain();
+                    if shared && h.first(node) {
+                        result.body.push_str(&format!(
+                            "let ag_static=ag_static_{mask}(normalize(terrain_frame.base));\n"
+                        ));
+                    }
+                    let extra = if shared { ",ag_static" } else { "" };
                     // GPU 探针仍从独立取样入口观察各轴 LOD，零权重全零回退也保留原值。
-                    result.body.push_str(&format!("var ag_layer{channel}:AgTerrainGroup{mask};{guard} {{ag_layer{channel}=ag_height_{mask}({args},{channel}u);if ag_observe_layers {{ag_layer{channel}.s2={value};}}}}let {prefix}_n{node}=ag_layer{channel}.s2;\n"));
+                    result.body.push_str(&format!("var ag_layer{channel}:AgTerrainGroup{mask};{guard} {{ag_layer{channel}=ag_height_{mask}({args},{channel}u{extra});if ag_observe_layers {{ag_layer{channel}.s2={value};}}}}let {prefix}_n{node}=ag_layer{channel}.s2;\n"));
                 } else {
                     result.body.push_str(&format!("var {prefix}_n{node}=vec4<f32>(0.0);{guard} {{{prefix}_n{node}={value};}}\n"));
                 }

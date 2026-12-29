@@ -23,7 +23,13 @@ fn shader(mask: u8) -> String {
     } else {
         // 逐层高度组与逐槽投影使用同一组已知权重，独立验证单轴分支和异尺寸回退。
         let inputs = args.replace("pt[4].xyz,", "");
-        writeln!(src,"var fused:AgTerrainGroup{mask};for(var j=0u;j<3u;j++){{let layer=ag_height_{mask}({inputs},j);").unwrap();
+        let shared = if crate::canvas_wgpu::scene::split_light::shared_terrain() {
+            writeln!(src, "let basis=ag_static_{mask}(g);").unwrap();
+            ",basis"
+        } else {
+            ""
+        };
+        writeln!(src,"var fused:AgTerrainGroup{mask};for(var j=0u;j<3u;j++){{let layer=ag_height_{mask}({inputs},j{shared});").unwrap();
         for slot in 0..3 {
             if mask & (1 << slot) != 0 {
                 writeln!(src, "fused.s{slot}+=layer.s{slot}*pt[4][j];").unwrap();

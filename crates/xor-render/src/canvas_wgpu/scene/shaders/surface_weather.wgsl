@@ -6,6 +6,11 @@ var<private> weather_sky_visibility:f32=1.0;
 var<private> weather_wetness:f32;
 // 局地返照接收同一点的降水暴露，避免雨棚下干地仍使用室外湿土反照率。
 var<private> ground_exposure:f32=1.0;
+// 只由世界位置（m）决定的微洼地参数。动态厚度、暴露和风雨时间绝不进入静态地表。
+fn ground_basin(p:vec2<f32>)->vec2<f32> {
+    let basin=ground_noise(p*0.42)*0.68+ground_noise(p*1.7)*0.24+ground_noise(p*6.0)*0.08;
+    return vec2<f32>(basin,smoothstep(0.19,0.81,basin));
+}
 fn weather_deposition(world:vec3<f32>,normal:vec3<f32>,slope_normal:vec3<f32>,unlit:f32,alpha_mode:f32,interaction:u32,lighting:bool)->vec4<f32> {
     var amounts=vec3<f32>(scene.weather_surface.zw,scene.weather_light.z);
     var result=vec4<f32>(0.0);
@@ -24,8 +29,9 @@ fn weather_deposition(world:vec3<f32>,normal:vec3<f32>,slope_normal:vec3<f32>,un
         var snow=0.0;
         if wet>0.0 || amounts.y>0.0 {
             // 低频微洼地与颗粒尺度的复合蓄水阈值。该项只表征表面水膜，不参与水动力。
-            let basin=ground_noise(p*0.42)*0.68+ground_noise(p*1.7)*0.24+ground_noise(p*6.0)*0.08;
-            let moisture=smoothstep(0.19,0.81,basin);
+            let soil=ground_basin(p);
+            let basin=soil.x;
+            let moisture=soil.y;
             let thickness=amounts.y*(0.75+0.45*moisture);
             // 雪深为零时混合系数严格为零，湿润和积水仍按原顺序求值。
             if !TERRAIN_WEATHER_FAST || amounts.y>0.0 {
