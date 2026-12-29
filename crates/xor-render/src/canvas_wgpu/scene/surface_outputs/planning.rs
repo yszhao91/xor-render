@@ -24,6 +24,7 @@ enum IdentityUpdate {
 pub(in crate::canvas_wgpu) struct SceneSurfacePlan {
     outputs: CanvasAuxiliaryOutputs,
     identity: IdentityUpdate,
+    pages: Option<ResourceLease>,
     replay: super::replay::Update,
 }
 impl SceneSurfacePlan {
@@ -100,10 +101,12 @@ impl SceneRenderer {
                 == 1;
         let replay = super::replay::Update::plan(self, device, mesh, changed, active)?;
         super::motion_limits::validate(device, &self.pipelines, outputs)?;
+        let pages = super::phase_pages::plan(self, device, outputs.motion_vectors, recovery)?;
         if !outputs.object_id {
             return Ok(SceneSurfacePlan {
                 outputs,
                 replay,
+                pages,
                 identity: IdentityUpdate::Drop,
             });
         }
@@ -112,6 +115,7 @@ impl SceneRenderer {
                 return Ok(SceneSurfacePlan {
                     outputs,
                     replay,
+                    pages,
                     identity: IdentityUpdate::Reuse(current.graph_buffer()),
                 });
             }
@@ -132,6 +136,7 @@ impl SceneRenderer {
             return Ok(SceneSurfacePlan {
                 outputs,
                 replay,
+                pages,
                 identity: IdentityUpdate::Reuse(
                     self.surface_identity.as_ref().unwrap().graph_buffer(),
                 ),
@@ -147,6 +152,7 @@ impl SceneRenderer {
         Ok(SceneSurfacePlan {
             outputs,
             replay,
+            pages,
             identity: IdentityUpdate::Replace(plan, lease),
         })
     }
@@ -157,6 +163,11 @@ impl SceneRenderer {
         uploads: &mut FrameUploads<'_>,
         plan: SceneSurfacePlan,
     ) {
+        if let Some(lease) = plan.pages {
+            self.surface_outputs.pages = Some(super::phase_pages::create(device, lease));
+        } else if !plan.outputs.motion_vectors {
+            self.surface_outputs.pages = None;
+        }
         plan.replay.commit(
             device,
             self.pipelines

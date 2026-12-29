@@ -144,7 +144,12 @@ impl<'a> RasterBuild<'a> {
             };
             #[cfg(debug_assertions)]
             let source = super::cost::link(device, source);
-            super::terrain::weather(source)
+            let source = super::terrain::weather(source);
+            if outputs.motion_vectors && super::super::phase_pages::enabled(device) {
+                super::super::phase_pages::link(source)
+            } else {
+                source
+            }
         });
         #[cfg(test)]
         let observation_group =

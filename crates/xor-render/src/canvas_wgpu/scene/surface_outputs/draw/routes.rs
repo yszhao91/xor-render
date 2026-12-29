@@ -100,7 +100,8 @@ impl SceneRenderer {
                 &self.mesh,
                 runs.chain(single),
                 super::super::super::view_params::columns(view.raster_camera().view_projection()),
-            );
+            )
+            .spatial(self.diagnostics.capabilities.gpu_spatial_visibility);
             use crate::canvas_wgpu::scene::draw_routes::RasterBindings;
             let mut bindings = if prepass {
                 RasterBindings::depth(self)

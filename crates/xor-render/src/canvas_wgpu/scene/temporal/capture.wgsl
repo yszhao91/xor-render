@@ -34,7 +34,7 @@ fn capture_sources(@builtin(global_invocation_id) id:vec3<u32>,@builtin(num_work
                 for(var view=0u;view<16u;view+=1u) {
                     if (params.counts.z & (1u<<view))!=0u && draw<params.counts.y {
                         let index=view*params.counts.y+draw;
-                        if index<arrayLength(&selected) {row.lod_levels[view]=selected[index];}
+                        if index<arrayLength(&selected) {row.lod_levels[view]=selected[index] & 0x7fffffffu;}
                         else {row.identity.w=0u;}
                     }
                 }

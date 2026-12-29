@@ -14,30 +14,56 @@ pub(in crate::canvas_wgpu::scene) fn clip_runs<'a, I>(
     mesh: &'a SceneMesh,
     source: I,
     projection: [[f32; 4]; 4],
-) -> impl Iterator<Item = Run> + 'a
+) -> ClipRuns<'a, I>
 where
     I: Iterator<Item = Run> + 'a,
 {
+    let clip = super::super::mesh::patch_bounds::ClipContext::new(projection);
+    #[cfg(debug_assertions)]
+    observe(mesh, routes, &clip);
     ClipRuns {
         routes,
         mesh,
         source,
-        clip: super::super::mesh::patch_bounds::ClipContext::new(projection),
+        clip,
         pending: None,
+        spatial: false,
     }
 }
-struct ClipRuns<'a, I> {
+pub(in crate::canvas_wgpu::scene) struct ClipRuns<'a, I> {
+    spatial: bool,
     routes: SceneDrawRoutes<'a>,
     mesh: &'a SceneMesh,
     source: I,
     clip: super::super::mesh::patch_bounds::ClipContext,
     pending: Option<Run>,
 }
+impl<I> ClipRuns<'_, I> {
+    /// 仅对已提交同视图 GPU 子块筛选和压缩计数的 LOD 段保留完整地址。
+    pub(in crate::canvas_wgpu::scene) fn spatial(mut self, enabled: bool) -> Self {
+        self.spatial = enabled && matches!(self.routes, SceneDrawRoutes::Lod(_, true));
+        self
+    }
+}
 impl<I: Iterator<Item = Run>> Iterator for ClipRuns<'_, I> {
     type Item = Run;
     fn next(&mut self) -> Option<Run> {
         loop {
-            let (_, bins, _, cached) = self.pending.take().or_else(|| self.source.next())?;
+            let (owner, bins, original_page, cached) =
+                self.pending.take().or_else(|| self.source.next())?;
+            // 非地形片段仍须走原来的动态包围盒。只在完整兼容段内消费 GPU 的压缩结果。
+            if self.spatial
+                && cached.is_some()
+                && bins.len() > 1
+                && self.mesh.batches[owner].terrain_patch_bounds.is_some()
+                && bins.clone().all(|i| {
+                    self.mesh.lod.bins[i as usize]
+                        .terrain_choice_offset()
+                        .is_some()
+                })
+            {
+                return Some((owner, bins, original_page, cached));
+            }
             let keep = |bin| {
                 self.clip
                     .visible(self.mesh, self.routes.base_batch(self.mesh, bin as usize))
@@ -67,4 +93,46 @@ impl<I: Iterator<Item = Run>> Iterator for ClipRuns<'_, I> {
             return Some((base, first..end, page, counted));
         }
     }
+}
+
+// 只在独立诊断程序记录首个真实视图。LOD 可为同一基础批次列出多条候选，必须先去重。
+// 这是进入命令编码的包围体筛选，不代表通过深度测试的片元数。
+#[cfg(debug_assertions)]
+fn observe(
+    mesh: &SceneMesh,
+    routes: SceneDrawRoutes<'_>,
+    clip: &super::super::mesh::patch_bounds::ClipContext,
+) {
+    static FIRST: std::sync::Once = std::sync::Once::new();
+    if mesh.terrain.rows.is_empty() {
+        return;
+    }
+    FIRST.call_once(|| {
+        if std::env::var_os("XOR_RENDER_SURFACE_COST").is_none() {
+            return;
+        }
+        let mut seen = std::collections::HashSet::new();
+        let mut total = [0usize; 3];
+        let mut kept = [0usize; 3];
+        for i in 0..routes.count(mesh) {
+            let base = routes.base_batch(mesh, i);
+            if !seen.insert(base) {
+                continue;
+            }
+            let batch = &mesh.batches[base];
+            let group = if batch.terrain_patch_bounds.is_some() {
+                0
+            } else if batch.wind_recipe.is_some() {
+                1
+            } else {
+                2
+            };
+            total[group] += 1;
+            kept[group] += usize::from(clip.visible(mesh, base));
+        }
+        eprintln!(
+            "[ViewClip] patches={}/{} wind={}/{} other={}/{}",
+            kept[0], total[0], kept[1], total[1], kept[2], total[2]
+        );
+    });
 }

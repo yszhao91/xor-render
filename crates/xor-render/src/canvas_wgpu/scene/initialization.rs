@@ -70,8 +70,9 @@ impl SceneRenderer {
         let lod_enabled = config.gpu_mesh_lod
             && visibility_enabled
             && super::visibility::lod::LodCapabilities::new(device).supported();
+        // 普通路径使用持久树，LOD 路径在当前候选段内做两层包围盒筛选。
+        // 不同时创建第二套可见数组和间接参数。
         let spatial_enabled = visibility_enabled
-            && !lod_enabled
             && config.gpu_spatial_visibility
             && device.limits().max_storage_buffers_per_shader_stage >= 8
             && device.limits().max_bindings_per_bind_group >= 10;

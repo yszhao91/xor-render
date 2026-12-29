@@ -1,6 +1,6 @@
 //! 获准帧逐视图参数：总是完整copy224B，不以上一未提交帧的修订缓存跳过。
-use super::{LodResourcePlan, LodVisibility, validation};
-use crate::canvas_wgpu::{CanvasRenderError, scene::MAX_VIEWPORTS, uploads::FrameUploads};
+use super::{validation, LodResourcePlan, LodVisibility};
+use crate::canvas_wgpu::{scene::MAX_VIEWPORTS, uploads::FrameUploads, CanvasRenderError};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
@@ -66,6 +66,12 @@ impl LodViewParams {
     /// 原224B保留scan lane只影响Count视锥包络；Select误差继续使用语义VP。
     pub(in crate::canvas_wgpu::scene) fn with_temporal_aa(mut self, enabled: bool) -> Self {
         self.levels[1][3] = u32::from(enabled);
+        self
+    }
+
+    /// 第三位选择 LOD 分组空间筛选，保留精确拾取和交互位。
+    pub(in crate::canvas_wgpu::scene) fn with_spatial(mut self, enabled: bool) -> Self {
+        self.source_counts[3] |= u32::from(enabled) << 2;
         self
     }
 

@@ -1,5 +1,5 @@
 //! 结构变化时有界选择真实mesh实例；不以AABB、历史深度或CPU可见性模拟充当遮挡体。
-use super::{OcclusionProducerError, error::checked_buffer};
+use super::{error::checked_buffer, OcclusionProducerError};
 use crate::canvas_wgpu::scene::mesh::GeometryPageSlot;
 use crate::canvas_wgpu::scene::mesh::SceneMesh;
 use crate::canvas_wgpu::scene::resources::geometry_pages::GeometryPageCapacity;
@@ -76,7 +76,7 @@ impl SeedCatalogPlan {
                 .ok_or(OcclusionProducerError::InvalidInput("seed几何范围反向"))?;
             if batch.draw_domain == super::super::mesh::SceneDrawDomain::VisualFeedback
                 || count == 0
-                || count > super::MAX_INDICES_PER_INSTANCE
+                || u64::from(count) > super::MAX_SEED_INDICES
                 || count % 3 != 0
                 || batch.material.surface.alpha_mode != RenderAlphaMode::Opaque
                 || batch.material_key.glass()

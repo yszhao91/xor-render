@@ -1,6 +1,7 @@
 //! 十张时序纹理及可选的法线粗糙度加256B动态lateUniform；不借含对象表的Scene BG做全屏Resolve。
 use crate::canvas_wgpu::CanvasRenderError;
 mod footprint;
+mod neighbors;
 mod paired;
 use std::num::NonZeroU64;
 
@@ -123,7 +124,12 @@ pub(super) fn create(
             code = if pipelines.split.as_ref().is_some_and(|p| p.wet_receiver) {
                 paired::schedule(&code, 4)
             } else {
-                paired::specialize(&code)
+                let code = paired::specialize(&code);
+                if std::env::var("XOR_RENDER_TAA_TAPS").as_deref() == Ok("1") {
+                    neighbors::specialize(code)
+                } else {
+                    code
+                }
             };
         }
     }

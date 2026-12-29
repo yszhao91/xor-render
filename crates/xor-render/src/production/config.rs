@@ -46,7 +46,7 @@ pub struct ProductionRendererConfig {
     /// 原生合规设备的GPU筛选与间接绘制；级联阴影使用独立caster目录。
     /// CAD与混色边线保留有序直接路径，默认单图没有opt-in时沿原直接阴影。
     pub gpu_visibility: bool,
-    /// 显式选择空间 BVH 遍历；需要实际八个 Compute Storage，否则线性降级。
+    /// 启用空间筛选。普通路径使用持久 BVH，网格 LOD 使用工作组内的两级包围盒。
     /// 默认线性，空间策略的默认切换需按可见率/变化率的设备成本证据制定。
     pub gpu_spatial_visibility: bool,
     /// 默认只refit；显式Incremental才分批重整并允许根级CPU粗筛。

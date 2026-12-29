@@ -68,7 +68,8 @@ impl SceneRenderer {
             &self.mesh,
             runs.chain(single),
             super::view_params::columns(view.raster_camera().view_projection()),
-        );
+        )
+        .spatial(self.diagnostics.capabilities.gpu_spatial_visibility);
         let mut bindings = crate::canvas_wgpu::scene::draw_routes::RasterBindings::default();
         for (base, bins, page, cached_run) in clipped {
             let batch = &self.mesh.batches[base];

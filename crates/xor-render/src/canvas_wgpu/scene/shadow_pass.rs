@@ -95,6 +95,7 @@ impl SceneRenderer {
             routes.clip_rect(rect.ndc(family.resolution));
         }
         for route in routes {
+            #[cfg(test)]
             let physical_bin = route.bins.start as usize;
             let batch = &self.mesh.batches[route.base_batch];
             let geometry = route.geometry;
@@ -193,13 +194,13 @@ impl SceneRenderer {
             }
             if let Some(casters) = casters {
                 let count = route.bins.end - route.bins.start;
-                if count == 1 {
-                    casters.draw(&mut pass, layer.key(), physical_bin, uploads);
-                } else {
-                    casters.draw_range(&mut pass, layer.key(), route.bins, uploads);
-                }
+                let bind = changed || !grouped;
+                casters.draw_range(&mut pass, layer.key(), route.bins, uploads, bind);
                 // GPU生成实际caster数量；只记录真实间接API，不把候选数当线段/实例。
                 work.indirect_indexed(count);
+                if !bind {
+                    work.resource_bind_calls -= 1;
+                }
             } else {
                 pass.draw_indexed(geometry.triangles.clone(), 0, batch.instances.clone());
                 work.indexed(

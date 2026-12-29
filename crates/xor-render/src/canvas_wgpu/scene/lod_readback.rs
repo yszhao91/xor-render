@@ -8,6 +8,21 @@ use wgpu::util::DrawIndexedIndirectArgs;
 #[derive(Debug, Default, serde::Serialize)]
 pub struct LodSubmissionStats {
     pub triangle_argument_slots: u32,
+    /// 间接命令中实例总数，按物理片段计，不能当作唯一对象数。
+    pub indexed_instances: u64,
+    pub multi_instance_commands: u32,
+    pub peak_instances_per_command: u32,
+    /// 地形、风动、其他三类的源引用、组数及实际非空命令和实例。
+    pub source_references: [u64; 3],
+    pub base_batches: [u32; 3],
+    pub live_commands: [u32; 3],
+    pub live_instances: [u64; 3],
+    /// 同页兼容段数、因页切分的相邻边界以及因状态切分的相邻边界。
+    pub surface_runs: u32,
+    pub page_breaks: u32,
+    pub state_breaks: u32,
+    /// 已验证为视图外的子块，仍参加接缝求解。
+    pub terrain_outside: u32,
     pub nonempty_triangle_commands: u32,
     /// 各命令的index_count × instance_count之和，含所有使用该LOD目录的物体。
     pub instanced_triangle_indices: u64,
@@ -75,10 +90,60 @@ impl WgpuCanvasRenderer {
             .map_err(|e| e.to_string())?;
         let mapped = readback.slice(..).get_mapped_range();
         let (args, selected) = mapped.split_at(args_bytes as usize);
-        let stats = summarize(args, selected, &scene.mesh.terrain.rows);
+        let stats = summarize(args, selected, &scene.mesh.terrain.rows).and_then(|mut stats| {
+            stats.classify(&scene.mesh, args)?;
+            Ok(stats)
+        });
         drop(mapped);
         readback.unmap();
         stats.map(Some)
+    }
+}
+
+impl LodSubmissionStats {
+    // 诊断只遍历已提交的同版 CPU 目录，不在实时帧产生额外读回。
+    fn classify(&mut self, mesh: &super::mesh::SceneMesh, args: &[u8]) -> Result<(), String> {
+        if mesh.lod.bins.len() != self.triangle_argument_slots as usize {
+            return Err("CPU 与 GPU 的 LOD 目录不同步".into());
+        }
+        let class = |index: usize| {
+            let batch = &mesh.batches[index];
+            if batch.terrain_patch_bounds.is_some() {
+                0
+            } else if batch.wind_recipe.is_some() {
+                1
+            } else {
+                2
+            }
+        };
+        for (i, batch) in mesh.batches.iter().enumerate() {
+            self.source_references[class(i)] += batch.instances.len() as u64;
+            self.base_batches[class(i)] += 1;
+        }
+        for (arg, bin) in args
+            .chunks_exact(size_of::<DrawIndexedIndirectArgs>())
+            .zip(&mesh.lod.bins)
+        {
+            let k = class(bin.base_batch as usize);
+            let count = word(&arg[4..]);
+            if word(arg) != 0 && count != 0 {
+                self.live_commands[k] += 1;
+                self.live_instances[k] += u64::from(count);
+            }
+        }
+        let runs = &mesh.indirect_runs.lod.surface;
+        self.surface_runs = runs.len() as u32;
+        for pair in runs.windows(2) {
+            if pair[0].bins.end != pair[1].bins.start {
+                continue;
+            }
+            if pair[0].page != pair[1].page {
+                self.page_breaks += 1;
+            } else {
+                self.state_breaks += 1;
+            }
+        }
+        Ok(())
     }
 }
 
@@ -101,6 +166,10 @@ fn summarize(
         let work = u64::from(command.index_count) * u64::from(command.instance_count);
         if work > 0 {
             stats.nonempty_triangle_commands += 1;
+            stats.indexed_instances += u64::from(command.instance_count);
+            stats.multi_instance_commands += u32::from(command.instance_count > 1);
+            stats.peak_instances_per_command =
+                stats.peak_instances_per_command.max(command.instance_count);
             stats.instanced_triangle_indices = stats
                 .instanced_triangle_indices
                 .checked_add(work)
@@ -114,6 +183,8 @@ fn summarize(
                 .get(offset..offset + 4)
                 .ok_or("地形patch缺少实际GPU选层")?,
         );
+        stats.terrain_outside += choice >> 31;
+        let choice = choice & 0x7fff_ffff;
         let level = choice / 16;
         if level > row.source[3] {
             return Err("GPU选层超出地形等级".into());
@@ -135,7 +206,7 @@ mod tests {
     #[test]
     fn counts_actual_indexed_instances_and_maps_selected_by_logical_source() {
         let args = [[12u32, 2, 0, 10, 7], [6, 0, 9, 8, 3], [3, 1, 11, 7, 0]];
-        let selected = [17u32, 9, 32];
+        let selected = [0x8000_0011u32, 9, 32];
         let patch = |source| TerrainPatchGpu {
             source: [source, 0, 2, 2],
             ..Default::default()
@@ -151,6 +222,10 @@ mod tests {
         assert_eq!(stats.triangle_argument_slots, 3);
         assert_eq!(stats.nonempty_triangle_commands, 2);
         assert_eq!(stats.instanced_triangle_indices, 27);
+        assert_eq!(stats.indexed_instances, 3);
+        assert_eq!(stats.peak_instances_per_command, 2);
+        assert_eq!(stats.multi_instance_commands, 1);
+        assert_eq!(stats.terrain_outside, 1);
         assert_eq!(stats.terrain_patches_by_level, [0, 1, 1]);
         assert_eq!(stats.terrain_patches_by_seam_mask[..2], [1, 1]);
         assert!(read(&[patch(3)]).is_err());

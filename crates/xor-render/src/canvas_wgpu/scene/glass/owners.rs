@@ -48,10 +48,42 @@ pub(super) struct BackgroundOwner {
     pub color: wgpu::Texture,
     pub color_view: wgpu::TextureView,
     pub levels: Vec<wgpu::TextureView>,
+    pyramid: std::sync::OnceLock<(wgpu::BindGroupLayout, Vec<wgpu::BindGroup>)>,
     pub depth_view: wgpu::TextureView,
     pub leases: [ResourceLease; 2],
 }
 impl BackgroundOwner {
+    /// 只复用同一附件和布局的只读绑定。像素仍由当前帧逐级生成。
+    pub(super) fn mip_sources(
+        &self,
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+    ) -> std::borrow::Cow<'_, [wgpu::BindGroup]> {
+        let create = || {
+            self.levels
+                .iter()
+                .take(self.levels.len().saturating_sub(1))
+                .map(|view| {
+                    device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("Xor previous rough mip only"),
+                        layout,
+                        entries: &[wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: wgpu::BindingResource::TextureView(view),
+                        }],
+                    })
+                })
+                .collect::<Vec<_>>()
+        };
+        let (owner, groups) = self.pyramid.get_or_init(|| (layout.clone(), create()));
+        if owner == layout {
+            std::borrow::Cow::Borrowed(groups)
+        } else {
+            // 切换管线布局但保留附件时不能沿用旧绑定。
+            std::borrow::Cow::Owned(create())
+        }
+    }
+
     pub(super) fn create(
         device: &wgpu::Device,
         extent: GlassExtent,
@@ -107,6 +139,7 @@ impl BackgroundOwner {
             color,
             color_view,
             levels,
+            pyramid: Default::default(),
             depth_view,
             leases,
         })

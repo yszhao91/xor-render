@@ -28,7 +28,7 @@ fn source_motion(input: SceneInput, draw: u32) -> MotionVertexData {
         let count = motion_view.reserved.x;
         let length = arrayLength(&motion_lod_selected);
         if count == 0u || draw >= count || motion_view.flags.z >= length / count { return result; }
-        let current_level = motion_lod_selected[motion_view.flags.z * count + draw];
+        let current_level = motion_lod_selected[motion_view.flags.z * count + draw] & 0x7fffffffu;
         if current_level != previous.lod_levels[motion_view.flags.y] { return result; }
     }
     // 上一姿态作用当前同版局部顶点；几何/LOD修订由history整体失效，不猜顶点对应。

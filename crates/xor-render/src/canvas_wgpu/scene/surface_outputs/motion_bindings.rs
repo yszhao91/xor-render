@@ -110,6 +110,13 @@ impl SceneRenderer {
                 },
             );
         }
+        if let Some(pages) = &self.surface_outputs.pages {
+            leases.push(pages.lease.clone());
+            entries.push(wgpu::BindGroupEntry {
+                binding: 15,
+                resource: pages.buffer.as_entire_binding(),
+            });
+        }
         let gpu = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Xor owned submitted previous surface inputs"),
             layout: self

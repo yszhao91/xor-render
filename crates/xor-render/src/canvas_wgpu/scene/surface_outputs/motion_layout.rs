@@ -30,6 +30,9 @@ fn layout(device: &wgpu::Device, ids: bool, wind: bool, count: bool) -> wgpu::Bi
         },
         storage_entry(12, 4),
     ];
+    if super::phase_pages::enabled(device) {
+        entries.push(super::phase_pages::entry());
+    }
     if ids {
         entries.insert(0, storage_entry(9, 4));
     }

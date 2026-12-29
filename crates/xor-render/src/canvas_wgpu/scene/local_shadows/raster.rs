@@ -70,7 +70,6 @@ impl SceneRenderer {
                 grouped,
                 Some(state.geometry.faces[face].matrix),
             ) {
-                let physical_bin = route.bins.start as usize;
                 let batch = &self.mesh.batches[route.base_batch];
                 let geometry = route.geometry;
                 let packed = bindings.caster(self, geometry.page, batch.opaque_wind_depth());
@@ -138,13 +137,13 @@ impl SceneRenderer {
                 bindings.geometry(self, geometry.page, &mut pass, uploads, &mut total);
                 if let Some(c) = &state.casters {
                     let count = route.bins.end - route.bins.start;
-                    if count == 1 {
-                        c.draw(&mut pass, key, physical_bin, uploads);
-                    } else {
-                        c.draw_range(&mut pass, key, route.bins, uploads);
-                    }
+                    let bind = changed || !grouped;
+                    c.draw_range(&mut pass, key, route.bins, uploads, bind);
                     // 间接参数未回读，候选数量不能冒充实际实例/三角形或线段。
                     total.indirect_indexed(count);
+                    if !bind {
+                        total.resource_bind_calls -= 1;
+                    }
                 } else {
                     pass.draw_indexed(geometry.triangles.clone(), 0, batch.instances.clone());
                     total.indexed(

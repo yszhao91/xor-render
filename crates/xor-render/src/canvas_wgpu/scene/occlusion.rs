@@ -32,6 +32,6 @@ pub(super) use state::{OcclusionProducer, OcclusionProducerStats, OcclusionViewD
 
 const MAX_SEED_INSTANCES: usize = 4096;
 const MAX_SEED_BINS: usize = 64;
-const MAX_INDICES_PER_INSTANCE: u32 = 96;
+// 使用整批真实索引总预算。单个几何体只要能完整装下就可参与筛选。
 const MAX_SEED_INDICES: u64 = 262_144;
 const MAX_MIP_RECIPES: usize = 4096;

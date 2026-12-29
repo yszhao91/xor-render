@@ -39,6 +39,16 @@ pub(super) fn specialize(source: &mut String) {
                 .unwrap_or_else(|| panic!("缺少内建材质终点 {last}"));
         body.replace_range(begin..end, "");
     }
+    // 已认证全不透明。独立 AO 可以和基色、ORM 一起先发请求，不等法线、阴影和天气。
+    // ORM 共图仍取原 sampled_pbr.r，所有梯度、薄片 alpha 和材质槽验证保留。
+    let first = body.find("var sampled_occlusion =").unwrap();
+    let end = first + body[first..].find("let view = view_direction(").unwrap();
+    let fetch = body.drain(first..end).collect::<String>();
+    let normals = body
+        .find("let normal_surface =")
+        .or_else(|| body.find("var normal = surface_normal("))
+        .unwrap();
+    body.insert_str(normals, &fetch);
     source.push_str(&body);
 }
 

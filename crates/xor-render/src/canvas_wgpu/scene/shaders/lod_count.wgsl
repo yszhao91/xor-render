@@ -50,14 +50,14 @@ fn in_frustum(bound: Bounds) -> bool {
         && !outside(ry + r[1], bound) && !outside(ry - r[1], bound)
         && !outside(r[2], bound) && !outside(r[3] - r[2], bound);
 }
-fn visibility_flag(candidate: u32) -> u32 {
-    if candidate >= params.counts.x { return 0u; }
-    let bin_index = candidate_bin(candidate);
+fn visibility_flag(candidate: u32, bin_index: u32) -> u32 {
     if bin_index == 0xffffffffu { return 0u; }
     let bin = bins[bin_index];
     let draw = bin.route.z + candidate - bin.first;
     if draw >= params.source_counts.x || draw >= arrayLength(&references) { return 0u; }
-    if (bin.route.w & 0x80000000u) == 0u && selected[params.counts.z * params.source_counts.x + draw] != bin.route.w { return 0u; }
+    let choice = selected[params.counts.z * params.source_counts.x + draw];
+    if (choice & 0x80000000u) != 0u { return 0u; }
+    if (bin.route.w & 0x80000000u) == 0u && choice != bin.route.w { return 0u; }
     let reference = references[draw];
     if reference.x >= arrayLength(&metadata) || reference.x >= arrayLength(&bounds) { return 0u; }
     let object_info = metadata[reference.x];
@@ -65,6 +65,43 @@ fn visibility_flag(candidate: u32) -> u32 {
     if !hlod_main_visible(object_info.layer_data.w) { return 0u; }
     let bound = bounds[reference.x];
     return select(0u, 1u, in_frustum(bound) && (view_distance_visible(bound) && occlusion_visible(bound)));
+}
+// 每八个相邻候选合并当前世界盒，父盒完全在视锥外时跳过整组的层、材质身份与遮挡访问。
+// 各线程都到达屏障。空尾、异常盒和超出安全加减范围的组继续逐对象检查。
+// 组内借用扫描暂存区，在恢复前保证所有读取者到达屏障。
+fn cluster_intersects(candidate: u32, bin_index: u32, local: u32) -> bool {
+    var leaf = 0xffffffffu;
+    if bin_index != 0xffffffffu {
+        let bin = bins[bin_index];
+        let draw = bin.route.z + candidate - bin.first;
+        if draw < params.source_counts.x && draw < arrayLength(&references) {
+            let object = references[draw].x;
+            if object < arrayLength(&bounds) { leaf = object; }
+        }
+    }
+    sums[local] = leaf;
+    workgroupBarrier();
+    if local < 8u {
+        var valid = true;
+        var lo = vec3f(1e15);
+        var hi = vec3f(-1e15);
+        for (var i = 0u; i < 8u; i++) {
+            let object = sums[8u*local+i];
+            if object >= arrayLength(&bounds) { valid = false; break; }
+            let b = bounds[object];
+            let scale = abs(b.center.xyz) + b.extent.xyz;
+            valid = valid && visibility_bound_valid(b) && all(scale < vec3f(1e15));
+            let pad = (scale + vec3f(1.0)) * 0.00001;
+            lo = min(lo, b.center.xyz - b.extent.xyz - pad);
+            hi = max(hi, b.center.xyz + b.extent.xyz + pad);
+        }
+        let parent = Bounds(vec4f((lo + hi)*0.5, 1.0), vec4f((hi - lo)*0.5, 0.0));
+        sums[local * 8u] = select(0u, 1u, !valid || in_frustum(parent));
+    }
+    workgroupBarrier();
+    let keep = sums[local & 0xfffffff8u] != 0u;
+    workgroupBarrier();
+    return keep;
 }
 fn inclusive_scan(value: u32, local: u32) -> u32 {
     sums[local] = value;
@@ -91,7 +128,15 @@ fn inclusive_scan(value: u32, local: u32) -> u32 {
 fn cull_scan(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>,
     @builtin(local_invocation_index) local: u32) {
     let candidate = linear_id(id, groups);
-    let sum = inclusive_scan(visibility_flag(candidate), local);
+    var bin_index = 0xffffffffu;
+    if candidate < params.counts.x { bin_index = candidate_bin(candidate); }
+    var keep = true;
+    if (params.source_counts.w & 4u) != 0u {
+        keep = cluster_intersects(candidate, bin_index, local);
+    }
+    var value = 0u;
+    if keep { value = visibility_flag(candidate, bin_index); }
+    let sum = inclusive_scan(value, local);
     if candidate < params.counts.x { prefix[candidate] = sum; }
 }
 @compute @workgroup_size(64)
@@ -141,7 +186,7 @@ fn write_arguments(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_wo
     let first_instance = select(0u, params.counts.w + bin.first, GLOBAL_FIRST_INSTANCE);
     if (bin.route.w & 0x80000000u) != 0u {
         // 地形的同页LOD和接缝模板只占静态目录；每个实例/视图只有一个提交槽。
-        let choice = selected[params.counts.z * params.source_counts.x + bin.route.z];
+        let choice = selected[params.counts.z * params.source_counts.x + bin.route.z] & 0x7fffffffu;
         let address = bins[params.counts.y + (bin.route.w & 0x7fffffffu) + choice];
         let base = bitcast<i32>(address.route.x);
         args[slot] = Args(address.end, select(0u, count, address.end != 0u), address.first, base, first_instance);

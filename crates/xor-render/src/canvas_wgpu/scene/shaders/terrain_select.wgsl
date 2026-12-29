@@ -19,6 +19,28 @@ fn terrain_select(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_wor
     let source = terrain_sources[draw];
     if source.levels.w != 1u || source.levels.z != 1u { return; }
     let metric = lod_metric(terrain_models[reference.x].model, terrain_params.view_projection, source.local_min.xyz, source.local_max.xyz);
+    // 可见性只要求齐次包围区间可靠。整个盒在眼后、近面前或远面外时，
+    // 透视误差公式不可用，仍可证明不可见。不能等选层条件通过才做此判断。
+    if (terrain_params.source_counts.w & 4u) != 0u {
+        for (var axis = 0u; axis < 4u; axis += 1u) {
+            if metric.clip[axis].valid == 0u { return; }
+        }
+        let w = metric.clip[3].hi;
+        let z = metric.clip[2];
+        let pad = (1.0 + abs(w) + max(abs(z.lo), abs(z.hi))) * 0.00002;
+        var hidden = w < -pad || z.hi < -pad || z.lo > w + pad;
+        let jitter = select(vec2f(0.0), vec2f(0.5) / terrain_params.viewport.xy,
+                            terrain_params.levels[1].w == 1u);
+        let limit = vec2f(max(0.0, w)) * (vec2f(1.0) + jitter) + vec2f(pad);
+        for (var axis = 0u; axis < 2u; axis += 1u) {
+            hidden = hidden || metric.clip[axis].lo > limit[axis] || metric.clip[axis].hi < -limit[axis];
+        }
+        if hidden {
+            // 高位只影响可见性，低位仍是原来的精细层，邻块接缝保持原结果。
+            terrain_output[destination] = 0x80000000u;
+            return;
+        }
+    }
     if metric.valid == 0u { return; }
     for (var axis = 0u; axis < 2u; axis += 1u) {
         if metric.clip[axis].lo > metric.clip[3].hi || metric.clip[axis].hi < -metric.clip[3].hi { return; }

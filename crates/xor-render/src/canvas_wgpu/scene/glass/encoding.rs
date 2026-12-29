@@ -1,5 +1,5 @@
 //! 背景只有实际图Pass写入；独立view/mip usage scope避免同时读写同attachment。
-use super::super::{SceneRenderer, targets::FrameTargets};
+use super::super::{targets::FrameTargets, SceneRenderer};
 use crate::{canvas_wgpu::uploads::FrameUploads, production::RenderWorkStats};
 impl SceneRenderer {
     pub(in crate::canvas_wgpu::scene) fn prepare_glass_background_bindings(
@@ -141,24 +141,11 @@ impl SceneRenderer {
         let p = self.glass.program.as_ref().unwrap();
         for v in &self.glass.views {
             uploads.retain_frame_resource(v.background.leases[0].clone());
-            for mip in 1..v.background.extent.mip_count {
-                let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("Xor previous rough mip only"),
-                    layout: &p.pyramid_layout,
-                    entries: &[wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(
-                            &v.background.levels[mip as usize - 1],
-                        ),
-                    }],
-                });
-                let mut pass = full_pass(
-                    encoder,
-                    &v.background.levels[mip as usize],
-                    "Xor NPOT rough mip",
-                );
+            let groups = v.background.mip_sources(device, &p.pyramid_layout);
+            for (bg, target) in groups.iter().zip(v.background.levels.iter().skip(1)) {
+                let mut pass = full_pass(encoder, target, "Xor NPOT rough mip");
                 pass.set_pipeline(&p.pyramid);
-                pass.set_bind_group(0, &bg, &[]);
+                pass.set_bind_group(0, bg, &[]);
                 pass.draw(0..3, 0..1);
                 work.fullscreen();
                 work.pipeline_bind_calls += 1;

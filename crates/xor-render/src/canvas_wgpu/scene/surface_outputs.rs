@@ -15,6 +15,7 @@ mod native;
 mod retirement;
 pub(in crate::canvas_wgpu::scene) use native::validate_outputs as validate_native_outputs;
 mod ordered;
+mod phase_pages;
 mod planning;
 mod programs;
 mod raster;
@@ -55,6 +56,7 @@ pub(in crate::canvas_wgpu) struct SurfaceOutputState {
     resolves: [Option<Arc<ResolveProgram>>; 32],
     programs: [Option<SurfaceOutputProgram>; 32],
     resolve_bindings: Option<bindings::ResolveBindings>,
+    pages: Option<phase_pages::Pages>,
     replay: Option<replay::Replay>,
     motion_bindings: Option<motion_bindings::MotionBindings>,
 }
@@ -72,6 +74,7 @@ impl SurfaceOutputState {
             resolves: std::array::from_fn(|_| None),
             programs: std::array::from_fn(|_| None),
             resolve_bindings: None,
+            pages: None,
             replay: None,
             motion_bindings: None,
         }

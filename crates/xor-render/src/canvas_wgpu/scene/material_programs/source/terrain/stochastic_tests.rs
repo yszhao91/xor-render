@@ -5,6 +5,8 @@ use super::noise_tests::hash;
 mod grazing;
 #[path = "stochastic_tests/grouped.rs"]
 mod grouped;
+#[path = "stochastic_tests/resident.rs"]
+mod resident;
 
 // 独立采样探针复用生产法线函数。即使入口只取一个槽，模块内的世界法线函数也需绑定。
 fn terrain_prelude() -> String {

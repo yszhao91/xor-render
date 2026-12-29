@@ -1,10 +1,10 @@
 //! 正常和恢复共用未来完整Scene，所有错误先于上传prepare、scope和GPU创建。
 use super::super::{
-    SceneRenderer,
     resources::SceneUpdatePlan,
     visibility::lod::{LodResourcePlan, LodViewParams},
+    SceneRenderer,
 };
-use super::{LodFrameInputs, LodSceneView, SceneLodPlan, validation};
+use super::{validation, LodFrameInputs, LodSceneView, SceneLodPlan};
 use crate::{canvas::RenderCanvasProfile, canvas_wgpu::CanvasRenderError};
 
 impl SceneRenderer {
@@ -138,6 +138,7 @@ impl SceneRenderer {
                         .with_visibility_distance(*view)
                         .with_interactions(view.editor_interaction())
                         .with_terrain_precision(view.requested_auxiliary_outputs.object_id)
+                        .with_spatial(self.diagnostics.capabilities.gpu_spatial_visibility)
                         .with_history(history_views.for_view(slot)),
                 ));
             }

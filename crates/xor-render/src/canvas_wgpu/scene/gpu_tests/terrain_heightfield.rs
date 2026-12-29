@@ -79,3 +79,57 @@ fn heightfield_terrain_actual_gpu_lod_seams_actor_ids_and_lifetime() {
     assert!(!a.diagnostics().capabilities.gpu_mesh_lod);
     assert!(a.scene.terrain_programs.is_none());
 }
+
+#[test]
+#[ignore = "真实 GPU：LOD 工作组空间筛选与原视口的逐像素等价性"]
+fn spatial_lod_retains_terrain_pixels_and_submission() {
+    let context = super::shared_surface::fixture::context(false);
+    let (scene, assets) = fixture::input();
+    let views = fixture::views();
+    let mut settings = fixture::config(true);
+    let mut base = f::renderer(&context, &scene, &assets, settings, false);
+    settings.gpu_spatial_visibility = true;
+    let mut spatial = f::renderer(&context, &scene, &assets, settings, false);
+    for _ in 0..2 {
+        let a = capture::submit(
+            capture::encode(&mut base, &context, &views).unwrap(),
+            &context,
+            "lod-linear",
+        );
+        let b = capture::submit(
+            capture::encode(&mut spatial, &context, &views).unwrap(),
+            &context,
+            "lod-spatial",
+        );
+        capture::equal_surface(&a, &b);
+        let caps = &spatial.diagnostics().capabilities;
+        assert!(caps.gpu_mesh_lod && caps.gpu_spatial_visibility);
+        assert!(spatial.scene.lod_active_views[0]);
+    }
+    // 完整视锥落在地面上方。此时投影误差度量故意无效，齐次区间仍足够排除所有地块。
+    let mut outside = fixture::views();
+    let camera = outside[0].view_camera.as_mut().unwrap();
+    camera.camera.projection = CanvasProjection::Orthographic {
+        vertical_size: 18.,
+        near: 0.1,
+        far: 2.,
+    };
+    let a = capture::submit(
+        capture::encode(&mut base, &context, &outside).unwrap(),
+        &context,
+        "far-linear",
+    );
+    let b = capture::submit(
+        capture::encode(&mut spatial, &context, &outside).unwrap(),
+        &context,
+        "far-spatial",
+    );
+    capture::equal_surface(&a, &b);
+    let selection = spatial.read_submitted_lod(0).unwrap().unwrap();
+    assert!(selection.terrain_outside > 0);
+    assert_eq!(
+        u64::from(selection.terrain_outside),
+        selection.source_references[0]
+    );
+    assert_eq!(selection.live_commands[0], 0);
+}
