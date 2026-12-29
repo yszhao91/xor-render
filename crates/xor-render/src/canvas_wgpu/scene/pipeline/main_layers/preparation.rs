@@ -61,18 +61,6 @@ impl MainLayerStage {
                     p.surface_sample_count(),
                 ))));
             }
-            let source = super::super::source_surface_layers::compose_with_lightmaps(
-                p.storage_instances,
-                !self.legacy,
-                p.shadow_cascades,
-                p.material_quality,
-                (k & 7) as u8,
-                k & 8 != 0,
-                k & 16 != 0,
-                k & 32 != 0,
-                k & 64 != 0,
-                k & 128 != 0,
-            );
             let source = if k == 0 {
                 super::untextured::compose(
                     p.builtin_source
@@ -81,14 +69,24 @@ impl MainLayerStage {
                         .to_string(),
                     p.specializes_default_optics(),
                 )
-            } else if k & 256 != 0 {
-                super::super::super::wind::shader::compose(source)
             } else {
-                source
-            };
-            let source = if k == 0 {
-                source
-            } else {
+                let source = super::super::source_surface_layers::compose_with_lightmaps(
+                    p.storage_instances,
+                    !self.legacy,
+                    p.shadow_cascades,
+                    p.material_quality,
+                    (k & 7) as u8,
+                    k & 8 != 0,
+                    k & 16 != 0,
+                    k & 32 != 0,
+                    k & 64 != 0,
+                    k & 128 != 0,
+                );
+                let source = if k & 256 != 0 {
+                    super::super::super::wind::shader::compose(source)
+                } else {
+                    source
+                };
                 crate::canvas_wgpu::scene::pipeline::sampled_pbr::source(
                     device,
                     &crate::canvas_wgpu::scene::fog::source::finalize(&source),

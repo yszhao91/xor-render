@@ -52,7 +52,14 @@ impl MainLayerStage {
 
 /// 裁掉已证明不存在的基础采样；进一步默认光学裁剪由批次及固定采样模式共同准入。
 /// 从权威Shader正文派生，不复制BRDF、采样/光照模型或材质参数ABI。
-pub(super) fn compose(mut source: String, default_optics: bool) -> String {
+pub(super) fn compose(source: String, default_optics: bool) -> String {
+    // 曲面有少数 8 位量化差异，默认产品和发行构建均不启用候选。
+    let direct_study = cfg!(debug_assertions)
+        && std::env::var_os("XOR_RENDER_DIRECT_STUDY").is_some_and(|v| v == "opaque-v1");
+    specialize(source, default_optics, direct_study)
+}
+
+fn specialize(mut source: String, default_optics: bool, direct_study: bool) -> String {
     // 原覆盖终点会统一LF；Windows源码的CRLF不能改变同一Shader的资格与替换。
     source = source.replace("\r\n", "\n");
     let original = include_str!("../../shaders/tangent_space.wgsl").replace("\r\n", "\n");
@@ -103,6 +110,22 @@ pub(super) fn compose(mut source: String, default_optics: bool) -> String {
         let neutral = "vec4<f32>(1.0)";
         source.replace_range(start..end, neutral);
         from = start + neutral.len();
+    }
+    // 主图 k=0 没有附加光学层、贴图、AO、光照贴图及作者程序。
+    // 含探针或旧版环境布局时完整执行环境与局部光。只在主入口插入，不能影响表面输出。
+    if direct_study
+        && default_optics
+        && source.contains("var<uniform> environment:")
+        && !source.contains("probe_header")
+        && !source.contains("fn xor_study(")
+    {
+        let main = source.find("fn fs_scene(").expect("基础材质主图入口");
+        let body = &source[main..];
+        let offset = body
+            .find("    let deposition = weather_deposition(")
+            .expect("主图必须在天气求值前完成覆盖和导数");
+        assert!(!body[..offset].contains("fn fs_surface("));
+        source.insert_str(main + offset, include_str!("direct_only.wgsl"));
     }
     // 无法线资源的表面合同本来就返回此几何N；不能保留中性RGBA8造成的方向偏移。
     // 深度预写与主图共用同一不变 VS。禁止把 Mask 或概率覆盖送入此入口。

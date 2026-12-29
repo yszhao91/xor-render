@@ -17,10 +17,11 @@ fn shader_specialization_preserves_material_rows_and_all_view_features() {
                     let source = crate::canvas_wgpu::scene::alpha_coverage::source::compose(
                         &source, storage,
                     );
-                    let source = compose(
-                        crate::canvas_wgpu::scene::fog::source::finalize(&source),
-                        true,
-                    );
+                    let source = crate::canvas_wgpu::scene::fog::source::finalize(&source);
+                    let product = specialize(source.clone(), true, false);
+                    assert!(!product.contains("let direct_only ="));
+                    let source = specialize(source, true, true);
+                    assert_eq!(source.contains("let direct_only ="), full);
                     let module = wgpu::naga::front::wgsl::parse_str(&source)
                         .unwrap_or_else(|error| panic!("{}", error.emit_to_string(&source)));
                     wgpu::naga::valid::Validator::new(
