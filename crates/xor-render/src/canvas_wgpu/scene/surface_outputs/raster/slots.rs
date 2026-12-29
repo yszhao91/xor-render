@@ -114,11 +114,20 @@ impl RasterBuild<'_> {
             .normal_roughness
             .then(|| target(wgpu::TextureFormat::Rgba16Float))];
         if outputs.object_id || outputs.motion_vectors {
-            targets.push(
-                outputs
-                    .object_id
-                    .then(|| target(wgpu::TextureFormat::Rg16Uint)),
-            );
+            targets.push(outputs.object_id.then(|| {
+                target(
+                    if crate::canvas_wgpu::scene::split_light::direct_history(
+                        pipelines,
+                        outputs,
+                        temporal_aa,
+                    ) && crate::canvas_wgpu::scene::split_light::kernel::selected().id
+                    {
+                        wgpu::TextureFormat::R32Uint
+                    } else {
+                        wgpu::TextureFormat::Rg16Uint
+                    },
+                )
+            }));
         }
         if outputs.motion_vectors {
             targets.push(Some(target(wgpu::TextureFormat::Rgba16Float)));
@@ -218,7 +227,15 @@ impl RasterBuild<'_> {
                         targets: &targets,
                     }),
                     primitive: pipeline::raster::primitive(index & 2 != 0, index & 1 != 0),
-                    depth_stencil: Some(pipeline::passes::camera_depth_state(true)),
+                    depth_stencil: Some({
+                        // 只读严格相等的预写深度。透明裁切、作者和蒙皮回退仍用原比较及写入。
+                        let mut state=pipeline::passes::camera_depth_state(true);
+                        if compact && crate::canvas_wgpu::scene::split_light::kernel::selected().visible {
+                            state.depth_compare=Some(wgpu::CompareFunction::Equal);
+                            state.depth_write_enabled=Some(false);
+                        }
+                        state
+                    }),
                     multisample: wgpu::MultisampleState {
                         count: pipelines.surface_sample_count(),
                         ..Default::default()

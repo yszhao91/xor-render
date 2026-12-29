@@ -8,6 +8,18 @@ pub(super) fn builtin(batch: &SceneBatch) -> bool {
         && batch.material_key.control_key().is_none()
 }
 
+/// 静态地形只允许已验证的原始 Grid、无蒙皮、无覆盖或透射。每段所有 LOD 都须满足。
+pub(super) fn terrain(batch: &SceneBatch) -> bool {
+    batch.terrain_patch_bounds.is_some()
+        && batch.material_key.normal_key().is_some()
+        && batch.wind_recipe.is_none()
+        && !batch.primitive.is_authored_line()
+        && batch.material.surface.alpha_mode == crate::production::RenderAlphaMode::Opaque
+        && batch.material.surface.mask_coverage != xor_asset::MaterialMaskCoverage::AreaHash
+        && !batch.material_key.glass()
+        && batch.draw_domain == super::super::super::mesh::SceneDrawDomain::Scene
+}
+
 fn standard(row: &MaterialParameters) -> bool {
     row.optics[1] == 0.
         && row.optics[2] == 0.

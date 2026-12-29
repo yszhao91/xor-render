@@ -72,7 +72,7 @@ pub(super) fn append(layout: FrameTargetLayout, out: &mut Vec<AttachmentRequest>
                 false,
             );
         }
-        if outputs.object_id {
+        if outputs.object_id && !layout.direct_id {
             add(
                 AuxiliaryIdSource,
                 extent,

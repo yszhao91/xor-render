@@ -48,7 +48,7 @@ impl SceneRenderer {
         let depth = style == CanvasDisplayStyle::Shaded
             && bound
             && split.is_some_and(|p| p.covered && !p.once)
-            && !self.mesh.wind_recipes.is_empty();
+            && (!self.mesh.wind_recipes.is_empty() || program.coverage.is_some());
         let requested = split.is_some_and(|p| p.replay.is_some());
         let reuse = split.is_some_and(|p| p.reuse_groups);
         let compact = split.is_some_and(|p| p.compact_wind);
@@ -122,7 +122,17 @@ impl SceneRenderer {
                         && !self.geometry_pages.has_skin_page(page.0 as usize)
                         && r.supports(routes, bins.clone())
                 });
+                let terrain = prepass
+                    && program.coverage.is_some()
+                    && !self.geometry_pages.has_skin_page(page.0 as usize)
+                    && super::compact::terrain(batch)
+                    && bins.clone().all(|i| {
+                        super::compact::terrain(
+                            &self.mesh.batches[routes.base_batch(&self.mesh, i as usize)],
+                        )
+                    });
                 if prepass
+                    && !terrain
                     && ((requested && replay.is_none())
                         || !eligible_wind
                         || (positions && !batch.opaque_wind_depth())
@@ -223,7 +233,7 @@ impl SceneRenderer {
                     );
                 }
                 if rebind(&mut last_material, &batch.material_key, changed, reuse) {
-                    self.bind_surface_material(pass, uploads, program, batch, raster);
+                    self.bind_surface_material(pass, uploads, program, batch, raster, terrain);
                     work.resource_bind_calls += 1;
                 }
                 bindings.geometry(self, page, pass, uploads, &mut work);
@@ -279,13 +289,7 @@ impl SceneRenderer {
         }
         #[cfg(debug_assertions)]
         if let Some(stats) = stats {
-            if compact_calls > 0 {
-                eprintln!("[WindMaterial] compact_calls={compact_calls}");
-            }
-            if replay_bins > 0 {
-                eprintln!("[WindReplayDraw] record={record_ids} bins={replay_bins}");
-            }
-            stats.close(pass);
+            stats.finish_surface(pass, compact_calls, replay_bins, record_ids);
         }
         work
     }

@@ -23,6 +23,7 @@ pub(in crate::canvas_wgpu) struct FrameTargetLayout {
     pub(in crate::canvas_wgpu::scene) deferred: bool,
     pub(super) wind_ids: bool,
     pub(in crate::canvas_wgpu::scene) direct_history: bool,
+    pub(in crate::canvas_wgpu::scene) direct_id: bool,
     logical_bytes: u64,
 }
 
@@ -109,6 +110,7 @@ impl FrameTargetLayout {
             deferred: false,
             wind_ids: false,
             direct_history: false,
+            direct_id: false,
             logical_bytes,
         })
     }
@@ -227,6 +229,7 @@ impl FrameTargetLayout {
                     + 2 * u32::from(self.auxiliary_outputs.motion_vectors)
             }
             - 2 * u32::from(self.direct_history)
+            - u32::from(self.direct_id)
             + 3 * u32::from(self.surface_memo)
             + u32::from(self.wind_ids)
             + 2 * (u32::from(self.split) + u32::from(self.deferred))

@@ -45,6 +45,7 @@ impl FrameTargetLayout {
         active: bool,
     ) -> Result<Self, CanvasRenderError> {
         assert!(!active || self.temporal_aa && self.scene_sample_count == 1 && self.deferred);
+        assert!(active || !self.direct_id);
         if active != self.direct_history {
             let bytes = multiply(self.hdr_bytes / 2, 3)?;
             self.logical_bytes = if active {
@@ -53,6 +54,24 @@ impl FrameTargetLayout {
                 add(self.logical_bytes, bytes)?
             };
             self.direct_history = active;
+        }
+        Ok(self)
+    }
+
+    /// 单样本直接写最终 R32Uint 拾取编号。法线解析仍按该编号判断远面覆盖。
+    pub(in crate::canvas_wgpu) fn with_direct_id(
+        mut self,
+        active: bool,
+    ) -> Result<Self, CanvasRenderError> {
+        assert!(!active || self.direct_history && self.auxiliary_outputs.object_id);
+        if active != self.direct_id {
+            let bytes = self.hdr_bytes / 2;
+            self.logical_bytes = if active {
+                self.logical_bytes - bytes
+            } else {
+                add(self.logical_bytes, bytes)?
+            };
+            self.direct_id = active;
         }
         Ok(self)
     }

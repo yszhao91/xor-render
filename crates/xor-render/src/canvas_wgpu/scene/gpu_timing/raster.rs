@@ -3,6 +3,10 @@
 use super::super::super::uploads::FrameUploads;
 use wgpu::PipelineStatisticsTypes as Counter;
 
+fn detailed() -> bool {
+    static FLAG: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *FLAG.get_or_init(|| std::env::var("XOR_RENDER_SURFACE_COUNTERS").as_deref() == Ok("1"))
+}
 const ROWS: u32 = wgpu::QUERY_SET_MAX_QUERIES;
 const STRIDE: u64 = 4 * 8;
 
@@ -90,6 +94,21 @@ impl RasterStudy {
         })
     }
 
+    pub(in crate::canvas_wgpu::scene) fn finish_surface(
+        &mut self,
+        pass: &mut wgpu::RenderPass<'_>,
+        compact_calls: usize,
+        replay_bins: u32,
+        record_ids: bool,
+    ) {
+        if compact_calls > 0 {
+            eprintln!("[WindMaterial] compact_calls={compact_calls}");
+        }
+        if replay_bins > 0 {
+            eprintln!("[WindReplayDraw] record={record_ids} bins={replay_bins}");
+        }
+        self.close(pass);
+    }
     pub(in crate::canvas_wgpu::scene) fn surface_segment(
         &mut self,
         p: &mut wgpu::RenderPass<'_>,
@@ -97,7 +116,8 @@ impl RasterStudy {
         wind: bool,
         terrain: bool,
     ) {
-        if self.period.is_some() && phase != 1 {
+        // 保持旧统计接口。逐阶段采集不能把深度预写计入植被材质。
+        if phase != 1 && (self.period.is_some() || detailed()) {
             self.begin(p, if phase == 0 { 3 } else { 4 })
         } else {
             self.select(p, wind, terrain)
@@ -214,7 +234,7 @@ impl RasterStudy {
                 }
                 return;
             }
-            let mut sums = [[0u64; 4]; 3];
+            let mut sums = [[0u64; 4]; 5];
             for (&group, row) in groups.iter().zip(bytes.as_chunks::<{ STRIDE as usize }>().0) {
                 for (total, cell) in sums[group].iter_mut().zip(row.as_chunks::<8>().0) {
                     *total += u64::from_ne_bytes(*cell);
@@ -223,7 +243,7 @@ impl RasterStudy {
             drop(bytes);
             mapped.unmap();
             for (kind, [vs, primitives, rasterized, fs]) in
-                ["wind", "terrain", "other"].into_iter().zip(sums)
+                ["wind", "terrain", "other", "depth", "glass"].into_iter().zip(sums).take(if pass=="ScreenSurface" && detailed() {5} else {3})
             {
                 eprintln!("[RasterStats] frame={frame} pass={pass} kind={kind} vs={vs} primitives={primitives} rasterized={rasterized} fs={fs}{scope}");
             }

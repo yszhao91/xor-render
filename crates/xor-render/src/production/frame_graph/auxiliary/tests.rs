@@ -252,6 +252,16 @@ fn temporal_direct_access_requires_a_complete_single_sample_pair() {
         assert_eq!(a.writer, ProductionPass::ScreenSurface);
         assert!(a.sampled_by.is_none());
     }
+    v.source_object_id = v.object_id;
+    let compact = AuxiliaryGraphLayout::new(vec![v.clone()], Some(ids())).unwrap();
+    assert_eq!(compact.accesses().len(), 7);
+    let id = compact
+        .accesses()
+        .iter()
+        .find(|a| a.role == AuxiliaryGraphRole::ObjectId)
+        .unwrap();
+    assert_eq!(id.writer, ProductionPass::ScreenSurface);
+    assert_eq!(id.sampled_by, Some(ProductionPass::ScreenSurfaceResolve));
     v.source_sample_count = 4;
     assert!(AuxiliaryGraphLayout::new(vec![v], Some(ids())).is_err());
 }

@@ -56,6 +56,9 @@ impl SceneRenderer {
                     layout,
                 } => {
                     let role = match role {
+                        AttachmentRole::AuxiliaryIdSource if layout.direct_id => {
+                            AttachmentRole::AuxiliaryId
+                        }
                         AttachmentRole::AuxiliaryMotionSource if layout.direct_history => {
                             AttachmentRole::AuxiliaryMotion
                         }

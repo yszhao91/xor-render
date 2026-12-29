@@ -33,7 +33,7 @@ impl SceneRenderer {
         if outputs.normal_roughness || outputs.object_id || outputs.motion_vectors {
             attachments.push(source.normal_resolved.map(clear_color));
         }
-        if outputs.object_id || outputs.motion_vectors {
+        if !auxiliary.direct_id && (outputs.object_id || outputs.motion_vectors) {
             attachments.push(source.id_resolved.map(clear_color));
         }
         if !auxiliary.direct_history {

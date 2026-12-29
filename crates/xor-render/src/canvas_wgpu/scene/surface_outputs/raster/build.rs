@@ -116,6 +116,16 @@ impl<'a> RasterBuild<'a> {
                 } else {
                     super::coverage::append(source)
                 }
+            } else if !wind
+                && !dynamic
+                && author.is_none()
+                && split_light::kernel::selected().visible
+                && split_light::direct_history(pipelines, outputs, temporal_aa)
+            {
+                // 静态地形与原始视图入口共用 scene_position，保留主图层和可见实例目录。
+                source
+                    + &include_str!("position.wgsl")
+                        .replace("wind_current_position(position, model)", "position")
             } else {
                 source
             };
@@ -130,7 +140,7 @@ impl<'a> RasterBuild<'a> {
                     super::replay::link(source, selected.count_wind, kernel.emit.is_some())
                 } else if selected.compact_wind {
                     let mut source = super::compact::link(source);
-                    if split_light::specialized_wind() {
+                    if split_light::specialized_wind() || split_light::kernel::selected().foliage {
                         super::compact::specialize(&mut source);
                     }
                     source
@@ -144,6 +154,18 @@ impl<'a> RasterBuild<'a> {
             };
             #[cfg(debug_assertions)]
             let source = super::cost::link(device, source);
+            let source = if split_light::direct_history(pipelines, outputs, temporal_aa)
+                && split_light::kernel::selected().id
+            {
+                source
+                    .replace("object_id: vec2<u32>", "object_id: u32")
+                    .replace(
+                        "vec2<u32>(vertex.source_id & 65535u, vertex.source_id >> 16u)",
+                        "vertex.source_id",
+                    )
+            } else {
+                source
+            };
             let source = super::terrain::weather(source);
             if outputs.motion_vectors && super::super::phase_pages::enabled(device) {
                 super::super::phase_pages::link(source)

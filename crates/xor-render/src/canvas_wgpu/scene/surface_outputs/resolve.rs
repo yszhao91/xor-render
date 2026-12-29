@@ -9,7 +9,8 @@ pub(super) fn create(
     temporal_aa: bool,
     direct_history: bool,
 ) -> ResolveProgram {
-    // 只裁去两个直通角色。原法线透射标记、反向深度与整数 ID 仍走统一解析。
+    // ID 直写时仍读取覆盖。保证反向深度恰为零的真实远面保留法线。
+    let direct_id = direct_history && super::super::split_light::kernel::selected().id;
     let outputs = CanvasAuxiliaryOutputs {
         motion_vectors: outputs.motion_vectors && !direct_history,
         ..outputs
@@ -52,7 +53,7 @@ pub(super) fn create(
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("Xor nearest surface sample resolve shader"),
         source: wgpu::ShaderSource::Wgsl(
-            source_with_predicted(outputs, samples, temporal_aa).into(),
+            resolve_source(outputs, samples, temporal_aa, direct_id).into(),
         ),
     });
     let mut targets = vec![outputs
@@ -65,7 +66,7 @@ pub(super) fn create(
                 .then(|| super::raster::target(wgpu::TextureFormat::Rgba16Float)),
         );
     }
-    if outputs.object_id || outputs.motion_vectors {
+    if !direct_id && (outputs.object_id || outputs.motion_vectors) {
         targets.push(
             outputs
                 .object_id
@@ -120,10 +121,19 @@ fn texture_entry(
     }
 }
 
+#[cfg(test)]
 pub(super) fn source_with_predicted(
     outputs: CanvasAuxiliaryOutputs,
     samples: u32,
     temporal_aa: bool,
+) -> String {
+    resolve_source(outputs, samples, temporal_aa, false)
+}
+fn resolve_source(
+    outputs: CanvasAuxiliaryOutputs,
+    samples: u32,
+    temporal_aa: bool,
+    direct_id: bool,
 ) -> String {
     let mut source = String::from(include_str!("resolve_vertex.wgsl"));
     let kind = if samples > 1 { "multisampled_2d" } else { "2d" };
@@ -157,7 +167,7 @@ pub(super) fn source_with_predicted(
     if outputs.normal_roughness {
         fields.push_str("@location(1) normal_roughness: vec4<f32>,\n");
     }
-    if outputs.object_id {
+    if outputs.object_id && !direct_id {
         fields.push_str("@location(2) object_id: u32,\n");
     }
     if outputs.motion_vectors {
@@ -170,7 +180,9 @@ pub(super) fn source_with_predicted(
     // GreaterEqual允许真实远面depth=0；ID/法线承担覆盖判据，depth-only无法区分far0与背景。
     let sample = if samples > 1 { "sample" } else { "0i" };
     source.push_str(&format!("for (var sample = 0i; sample < {samples}i; sample++) {{ let depth = textureLoad(source_depth, pixel, {sample});\n"));
-    if outputs.object_id {
+    if direct_id {
+        source.push_str("let valid = textureLoad(source_id, pixel, 0i).x != 0u;\n");
+    } else if outputs.object_id {
         source.push_str(&format!("let token = textureLoad(source_id, pixel, {sample}); let valid = (token.x | (token.y << 16u)) != 0u;\n"));
     } else if outputs.normal_roughness {
         source.push_str(&format!(
@@ -192,7 +204,7 @@ pub(super) fn source_with_predicted(
     if outputs.normal_roughness {
         source.push_str(&format!("result.normal_roughness = vec4<f32>(0.0); if found {{ let marked = textureLoad(source_normal, pixel, {}); result.normal_roughness = vec4<f32>(marked.xyz, abs(marked.w)); }}\n", if samples > 1 { "selected" } else { "0i" }));
     }
-    if outputs.object_id {
+    if outputs.object_id && !direct_id {
         source.push_str(&format!("result.object_id = 0u; if found {{ let token = textureLoad(source_id, pixel, {}); result.object_id = token.x | (token.y << 16u); }}\n", if samples > 1 { "selected" } else { "0i" }));
     }
     if outputs.motion_vectors {

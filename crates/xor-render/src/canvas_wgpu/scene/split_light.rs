@@ -7,6 +7,7 @@ use crate::{
 };
 #[cfg(debug_assertions)]
 mod diagnostics;
+pub(super) mod kernel;
 mod reuse;
 mod source;
 mod wet;
@@ -17,22 +18,7 @@ pub(super) use visible::producer as visible_producer;
 #[cfg(test)]
 pub(super) use visible::receiver as visible_receiver;
 
-/// 同版对照只改变计算调度，控制页的写时复制与渲染模式无关。
-pub(super) fn shared_terrain() -> bool {
-    matches!(
-        std::env::var("XOR_RENDER_TERRAIN_PLAN").as_deref(),
-        Ok("pages" | "static")
-    )
-}
-
-pub(super) fn scheduled_frame() -> bool {
-    std::env::var("XOR_RENDER_TERRAIN_PLAN").as_deref() == Ok("pages")
-}
-
-/// 仅在冷启动选择同精度着色器调度。窗口和离屏使用同一生成器，独立于查询特性。
-pub(super) fn specialized_wind() -> bool {
-    std::env::var_os("XOR_RENDER_OPAQUE_WIND").is_some_and(|v| v == "1")
-}
+pub(super) use kernel::{scheduled_frame, shared_terrain, specialized_wind};
 
 #[cfg_attr(test, derive(Clone))]
 pub(super) struct Program {
@@ -94,7 +80,7 @@ impl Program {
         // 两种实验沿用同一深度、分层投影和时域流。双附件直接写光照系数，不进入延后解码。
         let spans = mode.as_deref() == Ok("vb-spans");
         let once = mode.as_deref() == Ok("lean-once");
-        let wet_receiver = mode.as_deref() == Ok("lean-frame");
+        let wet_receiver = mode.as_deref() == Ok("lean-frame") || kernel::selected().foliage;
         let mode = if once || wet_receiver {
             Ok(String::from("lean-all"))
         } else {
@@ -109,7 +95,7 @@ impl Program {
             return None;
         }
         let fused = mode.as_deref() == Ok("lean-fused");
-        let reuse_exposure = mode.as_deref() == Ok("lean-share");
+        let reuse_exposure = mode.as_deref() == Ok("lean-share") || kernel::selected().foliage;
         let compact_wind =
             reuse_exposure || matches!(mode.as_deref(), Ok("lean-wind" | "lean-all"));
         let late_material =
@@ -195,10 +181,13 @@ impl Program {
             source: wgpu::ShaderSource::Wgsl(if deferred {
                 {
                     let shader = visible::receiver(source, &l, final_receiver, late_material);
+                    let shader = if reuse_exposure {
+                        reuse::receiver(shader)
+                    } else {
+                        shader
+                    };
                     if wet_receiver {
                         wet::receiver(shader)
-                    } else if reuse_exposure {
-                        reuse::receiver(shader)
                     } else {
                         shader
                     }

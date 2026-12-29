@@ -252,6 +252,13 @@ fn full_float_memo_matches_real_requests_and_releases_the_whole_bundle() {
             .sum::<u64>(),
         direct.logical_bytes()
     );
+    let compact = direct.with_direct_id(true).unwrap();
+    assert_eq!(compact.resource_count() + 1, direct.resource_count());
+    assert_eq!(
+        compact.logical_bytes() + 4 * u64::from(direct.width) * u64::from(direct.height),
+        direct.logical_bytes()
+    );
+    assert_eq!(compact.with_direct_id(false).unwrap(), direct);
     assert_eq!(direct.with_direct_history(false).unwrap(), deferred);
     let ids = deferred.with_wind_ids(true).unwrap();
     let list = requests::requests(ids);

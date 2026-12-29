@@ -36,6 +36,7 @@ pub(in crate::canvas_wgpu) struct AuxiliaryTargets {
     sample_count: u32,
     temporal_aa: bool,
     pub(in crate::canvas_wgpu::scene) direct_history: bool,
+    pub(in crate::canvas_wgpu::scene) direct_id: bool,
 }
 impl AuxiliaryTargets {
     pub(super) fn from_allocations(
@@ -47,6 +48,11 @@ impl AuxiliaryTargets {
         }
         #[cfg(debug_assertions)]
         if std::env::var_os("XOR_RENDER_SURFACE_FLOW").is_some() {
+            let k = super::super::split_light::kernel::selected();
+            eprintln!(
+                "[SurfaceKernel] id={} visible={} pages={} foliage={}",
+                layout.direct_id, k.visible, k.pages, k.foliage
+            );
             eprintln!(
                 "[SurfaceFlow] direct={} extent={}x{} attachments={}",
                 layout.direct_history,
@@ -108,7 +114,11 @@ impl AuxiliaryTargets {
         Some(Self {
             depth_source: get(AttachmentRole::AuxiliaryDepthSource).expect("辅助请求总有源深度"),
             normal_source: get(AttachmentRole::AuxiliaryNormalSource),
-            id_source: get(AttachmentRole::AuxiliaryIdSource),
+            id_source: get(if layout.direct_id {
+                AttachmentRole::AuxiliaryId
+            } else {
+                AttachmentRole::AuxiliaryIdSource
+            }),
             motion_source: get(if layout.direct_history {
                 AttachmentRole::AuxiliaryMotion
             } else {
@@ -134,6 +144,7 @@ impl AuxiliaryTargets {
             sample_count: layout.scene_sample_count,
             temporal_aa: layout.temporal_aa,
             direct_history: layout.direct_history,
+            direct_id: layout.direct_id,
         })
     }
     pub(in crate::canvas_wgpu::scene) fn wind_ids(&self) -> Option<&wgpu::TextureView> {

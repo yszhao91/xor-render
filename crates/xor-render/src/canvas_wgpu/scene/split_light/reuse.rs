@@ -8,9 +8,12 @@ pub(in crate::canvas_wgpu::scene) fn surface(p: &ScenePipelines, source: String)
     if !source.contains("// XOR_SPLIT_LIGHT") {
         return source;
     }
-    if program.wet_receiver && source.contains("let binary_material=") {
+    let source = if program.wet_receiver && source.contains("let binary_material=") {
         super::wet::producer(source)
-    } else if program.reuse_exposure {
+    } else {
+        source
+    };
+    if program.reuse_exposure && source.contains("let binary_material=") {
         producer(source)
     } else if !program.deferred && program.position_depth {
         visible::share_sun(source)
@@ -83,6 +86,7 @@ mod tests {
         let wet = super::super::wet::producer(linked.clone());
         assert!(wet.contains("result.ambient_light.w=-roughness;"));
         validate(&wet);
+        validate(&producer(wet));
         let material = producer(linked);
         assert!(material.contains("18.0+thin_direct_share"));
         assert!(material.contains("let tag=20.0+select("));
@@ -105,5 +109,6 @@ mod tests {
             1
         );
         validate(&resolve);
+        validate(&super::super::wet::receiver(resolve));
     }
 }

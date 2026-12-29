@@ -13,7 +13,8 @@ pub(super) fn enabled(device: &wgpu::Device) -> bool {
     // PSO 和绑定布局在同一进程冻结。不可在帧间因环境变化切换绑定。
     static REQUESTED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *REQUESTED.get_or_init(|| {
-        std::env::var("XOR_RENDER_LATTICE").as_deref() == Ok("1")
+        (std::env::var("XOR_RENDER_LATTICE").as_deref() == Ok("1")
+            || super::super::split_light::kernel::selected().pages)
             && std::env::var("XOR_RENDER_SPLIT_LIGHT").as_deref() == Ok("lean-all")
             && std::env::var("XOR_RENDER_TERRAIN_PLAN").as_deref() == Ok("static")
     }) && matches!(
@@ -78,7 +79,12 @@ pub(super) fn link(mut src: String) -> String {
         .map(|i| format!("let tap{i}=ag_resident_tap(uv,tri.ids[{i}],origin,border,margin);\n"))
         .collect::<String>();
     src.replace_range(start..end, &calls);
-    src.push_str(include_str!("phase_pages.wgsl"));
+    let shader = include_str!("phase_pages.wgsl");
+    if super::super::split_light::kernel::selected().pages {
+        src.push_str(&shader.replace("const ag_two_way = false;", "const ag_two_way = true;"));
+    } else {
+        src.push_str(shader);
+    }
     #[cfg(debug_assertions)]
     eprintln!("[TerrainPages] binding=15 pages=4096 bytes={BYTES}");
     src

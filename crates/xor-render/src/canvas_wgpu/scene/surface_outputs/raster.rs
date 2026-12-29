@@ -43,6 +43,14 @@ pub(super) fn create_bare(
     request: RasterRequest<'_>,
 ) -> Result<SurfaceProducerProgram, crate::canvas_wgpu::CanvasRenderError> {
     let depth = request.wind && coverage_enabled(pipelines, request.outputs, request.temporal_aa);
+    let terrain_depth = !request.wind
+        && !request.dynamic
+        && super::super::split_light::kernel::selected().visible
+        && super::super::split_light::direct_history(
+            pipelines,
+            request.outputs,
+            request.temporal_aa,
+        );
     let build = RasterBuild::new(device, pipelines, request)?;
     let create = |visible, depth, filter| {
         build
@@ -61,7 +69,7 @@ pub(super) fn create_bare(
             .as_ref()
             .map(|_| create(true, !filter, filter)),
     };
-    let coverage = depth.then(|| variants(false));
+    let coverage = (depth || terrain_depth).then(|| variants(false));
     let winner = (depth
         && pipelines
             .split

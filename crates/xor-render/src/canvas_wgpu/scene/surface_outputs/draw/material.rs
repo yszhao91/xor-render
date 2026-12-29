@@ -12,11 +12,15 @@ impl SceneRenderer {
         program: &SurfaceProducerProgram,
         batch: &SceneBatch,
         raster: u8,
+        terrain_depth: bool,
     ) {
         let materials = self.materials.as_ref().expect("同版实际材质库");
         pass.set_bind_group(
             1,
-            if program.retains_program(&batch.material_key, raster)
+            if terrain_depth {
+                // 纯位置程序使用内建布局，作者控制图仅由材质阶段读取。
+                materials.bind_group_with_resources(&batch.material_key, uploads)
+            } else if program.retains_program(&batch.material_key, raster)
                 && batch.material_key.control_key().is_none()
             {
                 super::super::import_resources::bind_group(

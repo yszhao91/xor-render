@@ -79,7 +79,11 @@ pub(super) fn validate(
             AuxiliaryGraphRole::SourceObjectId,
             view.source_object_id,
             view.requested.object_id,
-            AuxiliaryGraphFormat::Rg16Uint,
+            if direct && view.source_object_id == view.object_id {
+                AuxiliaryGraphFormat::R32Uint
+            } else {
+                AuxiliaryGraphFormat::Rg16Uint
+            },
             direct,
         )?;
         append(
@@ -210,15 +214,21 @@ fn append(
     }
     // 同一物理纹理只能有一个写入者。以导出角色供时域消费者查找，不制造自读写。
     use AuxiliaryGraphRole as R;
-    let direct = direct
-        && matches!(
-            role,
-            R::SourceMotionVectors
-                | R::MotionVectors
-                | R::SourcePredictedPreviousDepth
-                | R::PredictedPreviousDepth
-        );
+    // 直写拾取编号仍要为解析程序提供远平面覆盖，两个角色必须指向同一物理纹理。
+    let id = direct
+        && view.source_object_id == view.object_id
+        && matches!(role, R::SourceObjectId | R::ObjectId);
+    let direct = id
+        || direct
+            && matches!(
+                role,
+                R::SourceMotionVectors
+                    | R::MotionVectors
+                    | R::SourcePredictedPreviousDepth
+                    | R::PredictedPreviousDepth
+            );
     let role = match role {
+        R::SourceObjectId if id => R::ObjectId,
         R::SourceMotionVectors if direct => R::MotionVectors,
         R::SourcePredictedPreviousDepth if direct => R::PredictedPreviousDepth,
         _ => role,
@@ -242,7 +252,7 @@ fn append(
             AuxiliaryGraphClear::Zero
         },
         store: true,
-        sampled_by: (source && !direct).then_some(ProductionPass::ScreenSurfaceResolve),
+        sampled_by: (id || source && !direct).then_some(ProductionPass::ScreenSurfaceResolve),
     };
     if accesses
         .iter()

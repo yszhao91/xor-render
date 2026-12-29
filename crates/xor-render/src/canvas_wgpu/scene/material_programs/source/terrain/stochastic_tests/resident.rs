@@ -4,11 +4,20 @@ use crate::canvas_wgpu::scene::gpu_tests::visibility::read_buffer;
 #[test]
 #[ignore = "需要真实 GPU 设备"]
 fn lattice_survives_two_submissions_and_matches_raw_taps() {
+    for two_way in [false, true] {
+        check_pages(two_way);
+    }
+}
+fn check_pages(two_way: bool) {
     let (device, queue) = super::super::gpu_probe::device();
     let mut src = super::terrain_prelude();
     src.push_str("@group(0) @binding(1) var<storage,read_write> counts:array<atomic<u32>,3>;\n");
     src.push_str(
         &include_str!("../../../../surface_outputs/phase_pages.wgsl")
+            .replace(
+                "const ag_two_way = false;",
+                &format!("const ag_two_way = {two_way};"),
+            )
             .replace("@group(2) @binding(15)", "@group(0) @binding(0)")
             .replace(
                 "let shift = vec2f(vec2u(a,b)",
