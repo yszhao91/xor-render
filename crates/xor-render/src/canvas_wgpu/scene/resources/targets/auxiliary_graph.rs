@@ -51,7 +51,19 @@ impl SceneRenderer {
         };
         let allocation = |role| {
             let (lease, format) = match plan {
-                TargetFramePlan::Replace { allocations, .. } => {
+                TargetFramePlan::Replace {
+                    allocations,
+                    layout,
+                } => {
+                    let role = match role {
+                        AttachmentRole::AuxiliaryMotionSource if layout.direct_history => {
+                            AttachmentRole::AuxiliaryMotion
+                        }
+                        AttachmentRole::AuxiliaryPredictedDepthSource if layout.direct_history => {
+                            AttachmentRole::AuxiliaryPredictedDepth
+                        }
+                        _ => role,
+                    };
                     let role = if shared_main_depth && role == AttachmentRole::AuxiliaryDepthSource
                     {
                         AttachmentRole::Depth

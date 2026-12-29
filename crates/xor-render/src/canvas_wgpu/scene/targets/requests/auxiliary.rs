@@ -83,7 +83,7 @@ pub(super) fn append(layout: FrameTargetLayout, out: &mut Vec<AttachmentRequest>
                 false,
             );
         }
-        if outputs.motion_vectors {
+        if outputs.motion_vectors && !layout.direct_history {
             add(
                 AuxiliaryMotionSource,
                 extent,
@@ -141,15 +141,17 @@ pub(super) fn append(layout: FrameTargetLayout, out: &mut Vec<AttachmentRequest>
         }
     }
     if layout.temporal_aa {
-        add(
-            AuxiliaryPredictedDepthSource,
-            extent,
-            wgpu::TextureFormat::R32Float,
-            layout.scene_sample_count,
-            color,
-            "Xor predicted previous depth source",
-            false,
-        );
+        if !layout.direct_history {
+            add(
+                AuxiliaryPredictedDepthSource,
+                extent,
+                wgpu::TextureFormat::R32Float,
+                layout.scene_sample_count,
+                color,
+                "Xor predicted previous depth source",
+                false,
+            );
+        }
         add(
             AuxiliaryPredictedDepth,
             extent,

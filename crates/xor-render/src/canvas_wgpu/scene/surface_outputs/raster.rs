@@ -13,6 +13,8 @@ mod replay;
 mod slots;
 mod terrain;
 #[cfg(all(test, debug_assertions))]
+pub(in crate::canvas_wgpu::scene) use terrain::guard_terrain_inputs;
+#[cfg(all(test, debug_assertions))]
 pub(in crate::canvas_wgpu::scene) use terrain::observe as observe_terrain;
 mod visibility;
 pub(super) use authored::{create_author, create_author_with_wind};

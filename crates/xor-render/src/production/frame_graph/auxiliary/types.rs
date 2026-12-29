@@ -84,7 +84,7 @@ pub enum AuxiliaryResolvePolicy {
     NearestReverseDepthLowestSample,
 }
 
-/// 源和导出角色不同，即使1×也有独立allocation和显式解析阶段。
+/// 单采样直通的运动与预测深度只登记导出角色，其余源与解析结果分别登记。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AuxiliaryGraphRole {
     SourceDepth,
@@ -107,7 +107,7 @@ pub enum AuxiliaryGraphClear {
     Zero,
 }
 
-/// 去重后的实际资源访问：源写入后必须Store，并在独立Resolve阶段采样。
+/// 去重后的实际资源访问。仅需解析的源设置 ScreenSurfaceResolve 读取依赖。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AuxiliaryGraphAccess {
     pub texture: AuxiliaryGraphTexture,

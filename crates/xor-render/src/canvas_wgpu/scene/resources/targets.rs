@@ -98,6 +98,11 @@ impl SceneRenderer {
             outputs,
             temporal_aa,
         ))?;
+        let layout = layout.with_direct_history(super::super::split_light::direct_history(
+            &self.pipelines,
+            outputs,
+            temporal_aa,
+        ))?;
         let layout = layout.with_wind_ids(
             layout.deferred && self.pipelines.split.as_ref().is_some_and(|p| p.wind_ids),
         )?;

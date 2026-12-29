@@ -104,17 +104,19 @@ impl SceneRenderer {
                 resource: wgpu::BindingResource::TextureView(id),
             });
         }
-        if let Some(motion) = views.motion_source {
-            entries.push(wgpu::BindGroupEntry {
-                binding: 3,
-                resource: wgpu::BindingResource::TextureView(motion),
-            });
-        }
-        if let Some(predicted) = views.predicted_previous_depth_source {
-            entries.push(wgpu::BindGroupEntry {
-                binding: 4,
-                resource: wgpu::BindingResource::TextureView(predicted),
-            });
+        if !targets.direct_history {
+            if let Some(motion) = views.motion_source {
+                entries.push(wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(motion),
+                });
+            }
+            if let Some(predicted) = views.predicted_previous_depth_source {
+                entries.push(wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(predicted),
+                });
+            }
         }
         let gpu = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Xor owned nearest surface resolve sources"),

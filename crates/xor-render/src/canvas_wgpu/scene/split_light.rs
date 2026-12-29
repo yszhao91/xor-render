@@ -38,6 +38,8 @@ pub(super) fn specialized_wind() -> bool {
 pub(super) struct Program {
     pub(super) replay: Option<super::surface_outputs::replay::Kernel>,
     pub(super) deferred: bool,
+    /// 仅在完整单采样表面上让时域读取原生运动与预测深度。
+    pub(super) direct_history: bool,
     /// 单次光栅对照只省去不透明风动的位置预写。
     pub(super) once: bool,
     pub(super) covered: bool,
@@ -69,6 +71,15 @@ pub(super) fn active(p: &ScenePipelines, o: CanvasAuxiliaryOutputs, taa: bool) -
 }
 pub(super) fn deferred(p: &ScenePipelines, o: CanvasAuxiliaryOutputs, taa: bool) -> bool {
     active(p, o, taa) && p.split.as_ref().is_some_and(|p| p.deferred)
+}
+/// 同一份空域布局同时决定解析 PSO 和物理账本。深度与身份仍由原解析通道处理。
+pub(super) fn direct_history(p: &ScenePipelines, o: CanvasAuxiliaryOutputs, taa: bool) -> bool {
+    o.depth
+        && deferred(p, o, taa)
+        && p.surface_sample_count() == 1
+        && p.split
+            .as_ref()
+            .is_some_and(|program| program.direct_history)
 }
 impl Program {
     pub(super) fn new(
@@ -229,6 +240,12 @@ impl Program {
         Some(Self {
             replay: replay.then(|| super::surface_outputs::replay::Kernel::new(device, spans)),
             once,
+            direct_history: deferred
+                && late_material
+                && matches!(
+                    std::env::var("XOR_RENDER_SURFACE_FLOW").as_deref(),
+                    Ok("direct" | "local" | "full")
+                ),
             deferred,
             covered,
             position_depth,

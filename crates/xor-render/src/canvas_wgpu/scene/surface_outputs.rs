@@ -20,6 +20,8 @@ mod planning;
 mod programs;
 mod raster;
 #[cfg(all(test, debug_assertions))]
+pub(in crate::canvas_wgpu::scene) use raster::guard_terrain_inputs;
+#[cfg(all(test, debug_assertions))]
 pub(in crate::canvas_wgpu::scene) use raster::observe_terrain;
 pub(in crate::canvas_wgpu::scene) mod replay;
 mod resolve;

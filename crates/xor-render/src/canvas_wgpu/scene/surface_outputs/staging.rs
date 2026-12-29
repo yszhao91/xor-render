@@ -226,6 +226,11 @@ impl SurfaceProgramStage {
                 self.outputs,
                 pipelines.surface_sample_count(),
                 self.temporal_aa,
+                super::super::split_light::direct_history(
+                    pipelines,
+                    self.outputs,
+                    self.temporal_aa,
+                ),
             ))
         });
         Ok(PreparedSurfaceProgram {

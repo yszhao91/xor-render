@@ -7,6 +7,7 @@ struct Source {
     key: [u32; 4],
     order: usize,
     contours: bool,
+    wind: bool,
 }
 pub(super) fn build(
     mesh: &SceneMesh,
@@ -14,33 +15,46 @@ pub(super) fn build(
     limit: u64,
     shared: &super::terrain_pages::TerrainPages,
     cancel: Option<&std::sync::atomic::AtomicBool>,
-    stream_pages: bool,
+    placement: super::routes::Placement,
 ) -> Result<Vec<[usize; 2]>, CanvasRenderError> {
     let invalid = || super::layout::invalid("分页来源计划数量/容量溢出");
     let generic = || {
-        mesh.batches
-            .iter()
-            .map(|b| {
-                (
-                    b.indices.start,
-                    &b.indices,
-                    &b.edge_indices,
-                    b.primitive.contour_mask().is_some(),
-                )
-            })
-            .chain(mesh.lod.geometry.iter().map(|g| {
-                (
-                    mesh.batches
-                        .get(g.base_batch as usize)
-                        .map_or(u32::MAX, |b| b.indices.start),
-                    &g.indices,
-                    &g.edges,
-                    mesh.batches
-                        .get(g.base_batch as usize)
-                        .is_some_and(|b| b.primitive.contour_mask().is_some()),
-                )
-            }))
-            .filter(|(fine, tri, edge, _)| shared.address(*fine, tri, edge, 0).is_none())
+        let base = mesh.batches.iter().map(|b| {
+            (
+                b.indices.start,
+                &b.indices,
+                &b.edge_indices,
+                b.primitive.contour_mask().is_some(),
+                b.opaque_wind_depth(),
+            )
+        });
+        let levels = mesh.lod.geometry.iter().map(|g| {
+            (
+                mesh.batches
+                    .get(g.base_batch as usize)
+                    .map_or(u32::MAX, |b| b.indices.start),
+                &g.indices,
+                &g.edges,
+                mesh.batches
+                    .get(g.base_batch as usize)
+                    .is_some_and(|b| b.primitive.contour_mask().is_some()),
+                mesh.batches
+                    .get(g.base_batch as usize)
+                    .is_some_and(|b| b.opaque_wind_depth()),
+            )
+        });
+        // 上传顺序按实际绘制的 LOD 族排列，非 LOD 项仍按原序追加，逻辑目录不变。
+        let (before, after) = if placement.local {
+            (Some(levels), None)
+        } else {
+            (None, Some(levels))
+        };
+        before
+            .into_iter()
+            .flatten()
+            .chain(base)
+            .chain(after.into_iter().flatten())
+            .filter(|(fine, tri, edge, _, _)| shared.address(*fine, tri, edge, 0).is_none())
     };
     let count = generic().count();
     if count == 0 {
@@ -62,11 +76,12 @@ pub(super) fn build(
     {
         return Err(invalid());
     }
-    for (order, (_, tri, edge, contours)) in generic().enumerate() {
+    for (order, (_, tri, edge, contours, wind)) in generic().enumerate() {
         sources.push(Source {
             key: [tri.start, tri.end, edge.start, edge.end],
             order,
             contours,
+            wind,
         });
     }
     // 排序只去除同原cache的相同range；复排order保持首次遇见的原页布局。
@@ -88,10 +103,11 @@ pub(super) fn build(
         source_bytes,
     )?
     .with_cancel(cancel);
-    planner.stream_pages = stream_pages;
+    planner.stream_pages = placement.stream;
+    planner.group_wind = placement.local;
     for source in &sources {
         let [ts, te, es, ee] = source.key;
-        planner.geometry_with_contours(ts..te, es..ee, source.contours)?;
+        planner.geometry_with_contours(ts..te, es..ee, source.contours, source.wind)?;
     }
     let pages = planner.finish_plan(count != 0)?;
     #[cfg(test)]

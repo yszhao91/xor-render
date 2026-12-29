@@ -21,6 +21,8 @@ pub(super) struct GeometryPacker<'a> {
     physical_bytes: u64,
     directory_bytes: u64,
     pub(super) stream_pages: bool,
+    pub(super) group_wind: bool,
+    wind_page: bool,
     cancel: Option<&'a std::sync::atomic::AtomicBool>,
 }
 
@@ -51,6 +53,8 @@ impl<'a> GeometryPacker<'a> {
             directory_bytes: 0,
             cancel: None,
             stream_pages: false,
+            group_wind: false,
+            wind_page: false,
         })
     }
 
@@ -65,13 +69,14 @@ impl<'a> GeometryPacker<'a> {
         triangles: Range<u32>,
         edges: Range<u32>,
     ) -> Result<Vec<GeometryDrawAddress>, CanvasRenderError> {
-        self.geometry_with_contours(triangles, edges, false)
+        self.geometry_with_contours(triangles, edges, false, false)
     }
     pub(super) fn geometry_with_contours(
         &mut self,
         triangles: Range<u32>,
         edges: Range<u32>,
         contours: bool,
+        rigid_wind: bool,
     ) -> Result<Vec<GeometryDrawAddress>, CanvasRenderError> {
         let indices = self.indices;
         super::validation::source_ranges(indices, &triangles, &edges)?;
@@ -83,9 +88,21 @@ impl<'a> GeometryPacker<'a> {
             .ok_or_else(|| super::layout::invalid("几何页来源项数溢出"))?;
         // 流送世界的大块静态几何独立换页。小物件继续合批，预演与实装共用此边界。
         const LARGE: usize = 64 * 1024 / size_of::<u32>();
-        if self.stream_pages && count != 0 && (count >= LARGE || self.current.counts()[1] >= LARGE)
-        {
-            self.flush()?;
+        if self.stream_pages && count != 0 {
+            // 只聚集刚性风动物体。同一原型不同子网格仍保留各自的材质、地址和首遇次序。
+            // 预留完整 IB、表面、深度三段，超过目标的单一图元组仍按真实 VB/IB 界限拆分。
+            let wind = self.group_wind && rigid_wind;
+            let existing = self.current.counts()[1];
+            let separate = if wind {
+                let target = (self.layout.indices / 3).min(LARGE * 16);
+                existing.saturating_add(count) > target
+            } else {
+                count >= LARGE || existing >= LARGE
+            };
+            if wind != self.wind_page || separate {
+                self.flush()?;
+            }
+            self.wind_page = wind;
         }
         let (fits_empty, fits_current) = self.current.complete_fits(
             tri.iter().chain(edge).copied(),
@@ -222,5 +239,32 @@ impl<'a> GeometryPacker<'a> {
             ));
         }
         Ok(self.pages)
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn adjacent_wind_ranges_share_only_their_streaming_page() {
+    use bytemuck::Zeroable;
+    let vertices = [SceneVertex::zeroed(); 3];
+    let indices = [0, 1, 2].repeat(20000);
+    for group in [false, true] {
+        let mut p =
+            GeometryPacker::new(&vertices, &indices, 1024 * 1024, 4 * 1024 * 1024, false).unwrap();
+        p.stream_pages = true;
+        p.group_wind = group;
+        let mut slots = Vec::new();
+        for (i, wind) in [false, true, true, false].into_iter().enumerate() {
+            let start = i as u32 * 15000;
+            let range = start..start + 15000;
+            let a = p.geometry_with_contours(range, 0..0, false, wind).unwrap();
+            slots.push(a[0].page.0);
+        }
+        assert_eq!(slots, if group { [0, 1, 1, 2] } else { [0, 0, 1, 1] });
+        let pages = p.finish(true).unwrap();
+        assert_eq!(
+            pages.iter().map(|p| p.indices.len()).sum::<usize>(),
+            indices.len()
+        );
     }
 }

@@ -7,6 +7,8 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 mod geometry;
+#[cfg(test)]
+mod measurement;
 use geometry::visit_geometry;
 
 type GeometryKey = (u32, u32, u32, u32);
@@ -28,20 +30,49 @@ pub(in crate::canvas_wgpu::scene) fn pack_with_limit_cancellable(
     cancel: Option<&std::sync::atomic::AtomicBool>,
     stream_pages: bool,
 ) -> Result<(), CanvasRenderError> {
+    let local = matches!(
+        std::env::var("XOR_RENDER_SURFACE_FLOW").as_deref(),
+        Ok("local" | "full")
+    );
+    pack_ordered(
+        mesh,
+        page_bytes,
+        prepare_limit_bytes,
+        cancel,
+        Placement {
+            stream: stream_pages,
+            local,
+        },
+    )
+}
+
+/// 同一份放置规则贯穿预演与重放。蒙皮来源继续使用原始物理次序。
+#[derive(Clone, Copy)]
+pub(super) struct Placement {
+    pub(super) stream: bool,
+    pub(super) local: bool,
+}
+
+pub(super) fn pack_ordered(
+    mesh: &mut SceneMesh,
+    page_bytes: u64,
+    prepare_limit_bytes: u64,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+    mut placement: Placement,
+) -> Result<(), CanvasRenderError> {
     crate::canvas_wgpu::scene::cpu_preparation::checkpoint(cancel)?;
     let started = web_time::Instant::now();
     let shared =
         super::terrain_pages::TerrainPages::build(mesh, page_bytes, prepare_limit_bytes, cancel)?;
     let generic_limit = prepare_limit_bytes - shared.bytes;
-    let stream_pages = stream_pages && mesh.skinning.actors.is_empty();
-    let plan = super::plan::build(
-        mesh,
-        page_bytes,
-        generic_limit,
-        &shared,
-        cancel,
-        stream_pages,
-    )?;
+    if !mesh.skinning.actors.is_empty() {
+        placement = Placement {
+            stream: false,
+            local: false,
+        };
+    }
+    let stream_pages = placement.stream;
+    let plan = super::plan::build(mesh, page_bytes, generic_limit, &shared, cancel, placement)?;
     let page_offset = as_u32(plan.len())?;
     as_u32(
         plan.len()
@@ -63,33 +94,44 @@ pub(in crate::canvas_wgpu::scene) fn pack_with_limit_cancellable(
     )?
     .with_cancel(cancel);
     packer.stream_pages = stream_pages;
+    packer.group_wind = placement.local;
     let mut cache = geometry::Cache::new();
-    let mut base_bins = Vec::new();
-    let mut base_fragments = Vec::with_capacity(mesh.batches.len());
-    for (base_batch, batch) in mesh.batches.iter().enumerate() {
-        let base_batch = as_u32(base_batch)?;
-        let first = as_u32(base_bins.len())?;
-        visit_geometry(
-            &mut packer,
-            &mut cache,
-            &batch.indices,
-            &batch.edge_indices,
-            batch,
-            shared.address(
-                batch.indices.start,
+    let base = |packer: &mut GeometryPacker<'_>,
+                cache: &mut geometry::Cache|
+     -> Result<_, CanvasRenderError> {
+        let mut base_bins = Vec::new();
+        let mut base_fragments = Vec::with_capacity(mesh.batches.len());
+        for (base_batch, batch) in mesh.batches.iter().enumerate() {
+            let base_batch = as_u32(base_batch)?;
+            let first = as_u32(base_bins.len())?;
+            visit_geometry(
+                packer,
+                cache,
                 &batch.indices,
                 &batch.edge_indices,
-                page_offset,
-            ),
-            |geometry, _| {
-                base_bins.push(ScenePhysicalBin {
-                    base_batch,
-                    geometry,
-                })
-            },
-        )?;
-        base_fragments.push(first..as_u32(base_bins.len())?);
-    }
+                batch,
+                shared.address(
+                    batch.indices.start,
+                    &batch.indices,
+                    &batch.edge_indices,
+                    page_offset,
+                ),
+                |geometry, _| {
+                    base_bins.push(ScenePhysicalBin {
+                        base_batch,
+                        geometry,
+                    })
+                },
+            )?;
+            base_fragments.push(first..as_u32(base_bins.len())?);
+        }
+        Ok((base_bins, base_fragments))
+    };
+    let early = if placement.local {
+        None
+    } else {
+        Some(base(&mut packer, &mut cache)?)
+    };
     let mut bins = Vec::new();
     let mut base_vertices = Vec::new();
     for logical in &mesh.lod.geometry {
@@ -130,6 +172,10 @@ pub(in crate::canvas_wgpu::scene) fn pack_with_limit_cancellable(
         )?;
         as_u32(bins.len())?;
     }
+    let (base_bins, base_fragments) = match early {
+        Some(done) => done,
+        None => base(&mut packer, &mut cache)?,
+    };
     let mut pages = packer.finish(!plan.is_empty())?;
     geometry::reuse_vertices(cache, &mut pages, page_bytes, generic_limit, cancel)?;
     let shared_pages = shared.into_pages();
@@ -201,6 +247,18 @@ pub(in crate::canvas_wgpu::scene) fn pack_with_limit_cancellable(
     std::sync::Arc::get_mut(&mut mesh.skinning)
         .unwrap()
         .pack_batches(&mesh.batches, &mesh.indices);
+    #[cfg(debug_assertions)]
+    if std::env::var_os("XOR_RENDER_SURFACE_FLOW").is_some() {
+        let vertex_bytes = pages
+            .iter()
+            .map(|p| std::mem::size_of_val(p.vertices.as_slice()))
+            .sum::<usize>();
+        let index_bytes = pages
+            .iter()
+            .map(|p| std::mem::size_of_val(p.indices.as_slice()))
+            .sum::<usize>();
+        eprintln!("[SurfaceFlow] stream={stream_pages} pages={} shared={} vertex_bytes={vertex_bytes} index_bytes={index_bytes} lod_first={}",pages.len(),pages.len()-plan.len(),placement.local);
+    }
     mesh.geometry_pages = pages;
     mesh.geometry_page_cpu_capacity_bytes = cpu_capacity
         .checked_add(extra)
@@ -212,60 +270,14 @@ pub(in crate::canvas_wgpu::scene) fn pack_with_limit_cancellable(
     mesh.lod.terrain_choices = terrain_choices;
     mesh.geometry_paging_cpu_ns = crate::canvas_wgpu::scene::elapsed_ns(started);
     #[cfg(test)]
-    {
-        let vertex_stride = std::mem::size_of::<super::super::SceneVertex>() as u64;
-        let packed_vertices = mesh
-            .geometry_pages
-            .iter()
-            .map(|p| p.vertices.len() as u64)
-            .sum::<u64>();
-        let packed_indices = mesh
-            .geometry_pages
-            .iter()
-            .map(|p| p.indices.len() as u64)
-            .sum::<u64>();
-        let packed_source_maps = mesh
-            .geometry_pages
-            .iter()
-            .map(|p| p.source_vertices.as_ref().map_or(0, |s| s.len() as u64))
-            .sum::<u64>();
-        eprintln!(
-            "精确两遍分页CPU：planning_ns={planning_ns} packing_ns={} total_ns={} source_v_len={} source_v_cap={} source_i_len={} source_i_cap={} source_bytes={} packed_v_len={packed_vertices} packed_i_len={packed_indices} packed_map_len={packed_source_maps} packed_buffer_logical_bytes={} packed_capacity={} page_descriptor_bytes={directory_bytes} pages={} plan_capacity={} scratch={}；source与packed为不同预算域，GPU/RSS/全冷峰未测",
-            crate::canvas_wgpu::scene::elapsed_ns(packing_started),
-            mesh.geometry_paging_cpu_ns,
-            mesh.vertices.len(),
-            mesh.vertices.capacity(),
-            mesh.indices.len(),
-            mesh.indices.capacity(),
-            mesh.vertices.capacity() as u64 * vertex_stride + mesh.indices.capacity() as u64 * 4,
-            packed_vertices * vertex_stride
-                + (packed_indices + packed_source_maps) * 4
-                + mesh
-                    .geometry_pages
-                    .iter()
-                    .map(|p| size_of_val(p.positions.as_slice()) as u64)
-                    .sum::<u64>(),
-            cpu_capacity,
-            mesh.geometry_pages.len(),
-            plan.capacity() * std::mem::size_of::<[usize; 2]>(),
-            if plan.is_empty() {
-                0
-            } else {
-                mesh.vertices.len() * 12
-            }
-        );
-        for (i, page) in mesh.geometry_pages.iter().enumerate() {
-            eprintln!(
-                "physical_page={i} vertices_len={} vertices_cap={} indices_len={} indices_cap={} source_map_len={} source_map_cap={}",
-                page.vertices.len(),
-                page.vertices.capacity(),
-                page.indices.len(),
-                page.indices.capacity(),
-                page.source_vertices.as_ref().map_or(0, |v| v.len()),
-                page.source_vertices.as_ref().map_or(0, |v| v.capacity())
-            );
-        }
-    }
+    measurement::report(
+        mesh,
+        plan.capacity(),
+        plan.is_empty(),
+        planning_ns,
+        packing_started,
+        cpu_capacity,
+    );
     Ok(())
 }
 

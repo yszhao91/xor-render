@@ -7,7 +7,14 @@ pub(super) fn create(
     outputs: CanvasAuxiliaryOutputs,
     samples: u32,
     temporal_aa: bool,
+    direct_history: bool,
 ) -> ResolveProgram {
+    // 只裁去两个直通角色。原法线透射标记、反向深度与整数 ID 仍走统一解析。
+    let outputs = CanvasAuxiliaryOutputs {
+        motion_vectors: outputs.motion_vectors && !direct_history,
+        ..outputs
+    };
+    let temporal_aa = temporal_aa && !direct_history;
     let mut entries = vec![texture_entry(0, wgpu::TextureSampleType::Depth, samples)];
     if outputs.normal_roughness {
         entries.push(texture_entry(

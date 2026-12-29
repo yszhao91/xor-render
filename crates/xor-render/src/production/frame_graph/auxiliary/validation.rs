@@ -20,10 +20,22 @@ pub(super) fn validate(
     if views.len() > 16 {
         return Err(invalid("有效视图数不能超过16"));
     }
+    // 全图一次决定两种时域输出能否直通。同一宿主中部分视图可以不请求 TAA。
+    let direct = views.iter().any(|v| {
+        v.source_predicted_previous_depth.is_some()
+            && v.source_predicted_previous_depth == v.predicted_previous_depth
+    });
     let mut accesses = Vec::new();
     let mut slots = std::collections::HashSet::new();
     let mut identities = std::collections::HashSet::new();
     for (index, view) in views.iter().enumerate() {
+        if direct
+            && (view.source_sample_count != 1
+                || view.source_motion_vectors != view.motion_vectors
+                || view.source_predicted_previous_depth != view.predicted_previous_depth)
+        {
+            return Err(invalid("时域直通要求单采样和同一组真实运动及预测深度"));
+        }
         if view.requested.is_empty()
             || view.output_slot >= 16
             || view.view_id.is_empty()
@@ -50,6 +62,7 @@ pub(super) fn validate(
             Some(view.source_depth),
             true,
             AuxiliaryGraphFormat::Depth32Float,
+            direct,
         )?;
         append(
             &mut accesses,
@@ -58,6 +71,7 @@ pub(super) fn validate(
             view.source_normal_roughness,
             view.requested.normal_roughness,
             AuxiliaryGraphFormat::Rgba16Float,
+            direct,
         )?;
         append(
             &mut accesses,
@@ -66,6 +80,7 @@ pub(super) fn validate(
             view.source_object_id,
             view.requested.object_id,
             AuxiliaryGraphFormat::Rg16Uint,
+            direct,
         )?;
         append(
             &mut accesses,
@@ -74,6 +89,7 @@ pub(super) fn validate(
             view.source_motion_vectors,
             view.requested.motion_vectors,
             AuxiliaryGraphFormat::Rgba16Float,
+            direct,
         )?;
         let taa = view.source_predicted_previous_depth.is_some();
         if taa != view.predicted_previous_depth.is_some()
@@ -93,6 +109,7 @@ pub(super) fn validate(
             view.source_predicted_previous_depth,
             taa,
             AuxiliaryGraphFormat::R32Float,
+            direct,
         )?;
         append(
             &mut accesses,
@@ -101,6 +118,7 @@ pub(super) fn validate(
             view.predicted_previous_depth,
             taa,
             AuxiliaryGraphFormat::R32Float,
+            direct,
         )?;
         append(
             &mut accesses,
@@ -109,6 +127,7 @@ pub(super) fn validate(
             view.depth,
             view.requested.depth,
             AuxiliaryGraphFormat::R32Float,
+            direct,
         )?;
         append(
             &mut accesses,
@@ -117,6 +136,7 @@ pub(super) fn validate(
             view.normal_roughness,
             view.requested.normal_roughness,
             AuxiliaryGraphFormat::Rgba16Float,
+            direct,
         )?;
         append(
             &mut accesses,
@@ -125,6 +145,7 @@ pub(super) fn validate(
             view.object_id,
             view.requested.object_id,
             AuxiliaryGraphFormat::R32Uint,
+            direct,
         )?;
         append(
             &mut accesses,
@@ -133,6 +154,7 @@ pub(super) fn validate(
             view.motion_vectors,
             view.requested.motion_vectors,
             AuxiliaryGraphFormat::Rgba16Float,
+            direct,
         )?;
     }
     if let Some(ids) = ids {
@@ -159,6 +181,7 @@ fn append(
     texture: Option<AuxiliaryGraphTexture>,
     required: bool,
     format: AuxiliaryGraphFormat,
+    direct: bool,
 ) -> Result<(), ProductionGraphError> {
     if required != texture.is_some() {
         return Err(invalid("未请求输出或必要源附件资格不一致"));
@@ -185,12 +208,27 @@ fn append(
     {
         return Err(invalid("附件格式、采样尺寸或实际逻辑字节数不一致"));
     }
+    // 同一物理纹理只能有一个写入者。以导出角色供时域消费者查找，不制造自读写。
+    use AuxiliaryGraphRole as R;
+    let direct = direct
+        && matches!(
+            role,
+            R::SourceMotionVectors
+                | R::MotionVectors
+                | R::SourcePredictedPreviousDepth
+                | R::PredictedPreviousDepth
+        );
+    let role = match role {
+        R::SourceMotionVectors if direct => R::MotionVectors,
+        R::SourcePredictedPreviousDepth if direct => R::PredictedPreviousDepth,
+        _ => role,
+    };
     let access = AuxiliaryGraphAccess {
         texture,
         role,
         extent: view.extent,
         sample_count,
-        writer: if source {
+        writer: if source || direct {
             ProductionPass::ScreenSurface
         } else {
             ProductionPass::ScreenSurfaceResolve
@@ -204,7 +242,7 @@ fn append(
             AuxiliaryGraphClear::Zero
         },
         store: true,
-        sampled_by: source.then_some(ProductionPass::ScreenSurfaceResolve),
+        sampled_by: (source && !direct).then_some(ProductionPass::ScreenSurfaceResolve),
     };
     if accesses
         .iter()

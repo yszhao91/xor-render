@@ -50,6 +50,30 @@ pub(super) fn validate_pair(recipe: &xor_asset::TerrainMaterialRecipe) {
         )
         .unwrap();
     verify_split(combined.host().to_owned(), quality, &limits);
+    // 林下工程还使用无纹理矩入口。验证实际组装的代码，避免遗漏原地形法线分支。
+    let basic = crate::production::SpecularAaMode::Disabled;
+    let surface = surface_outputs::test_author_surface_source(
+        true,
+        true,
+        true,
+        crate::canvas::CanvasAuxiliaryOutputs {
+            depth: true,
+            normal_roughness: true,
+            motion_vectors: true,
+            object_id: true,
+        },
+        true,
+        basic,
+    );
+    let combined = generate_one(&p, ProgramConsumer::Main, 7)
+        .unwrap()
+        .apply(
+            surface + "\n// XOR_COMPLETE_TERRAIN\n",
+            ProgramConsumer::SurfaceRoughness,
+            true,
+        )
+        .unwrap();
+    verify_split(combined.host().to_owned(), basic, &limits);
     let producer = surface_memo::producer(producer) + "\n// XOR_COMPLETE_TERRAIN\n";
     let producer = generate_one(&p, ProgramConsumer::Main, 7)
         .unwrap()
@@ -163,6 +187,17 @@ fn verify_split(src: String, q: crate::production::SpecularAaMode, limits: &wgpu
         super::super::shaders::validate(&deferred);
         #[cfg(debug_assertions)]
         if late && deferred.contains("fn ag_height_15(") && !deferred.contains("var ag_pending") {
+            // 和产品使用相同的作者图与完整光照模板，防止改动后备读取时静默失配。
+            let mut guarded = deferred.clone();
+            surface_outputs::guard_terrain_inputs(&mut guarded);
+            assert!(guarded.contains("let ag_override_pbr="));
+            assert!(guarded.contains("if !terrain_frame.fine "));
+            let forward = |src: &str| src.find("@fragment fn fs_surface(").unwrap();
+            assert_eq!(
+                &deferred[..forward(&deferred)],
+                &guarded[..forward(&guarded)]
+            );
+            super::super::shaders::validate(&guarded);
             for mode in [
                 "terrain-single",
                 "terrain-normal",

@@ -1,5 +1,5 @@
 //! 实际nearest样本解析编码，不与producer绘制路由混在同一叶。
-use super::super::{SceneRenderer, pipeline::passes::CAMERA_DEPTH_CLEAR, targets::FrameTargets};
+use super::super::{pipeline::passes::CAMERA_DEPTH_CLEAR, targets::FrameTargets, SceneRenderer};
 use super::draw::{attachment, clear_color};
 use crate::{
     canvas_wgpu::{uploads::FrameUploads, views::FrameViewsPlan},
@@ -17,7 +17,8 @@ impl SceneRenderer {
         if outputs.is_empty() {
             return Default::default();
         }
-        let source = targets.auxiliary.as_ref().expect("实际辅助附件").views();
+        let auxiliary = targets.auxiliary.as_ref().expect("实际辅助附件");
+        let source = auxiliary.views();
         let mut attachments = vec![source.depth_resolved.map(|view| {
             attachment(
                 view,
@@ -35,11 +36,13 @@ impl SceneRenderer {
         if outputs.object_id || outputs.motion_vectors {
             attachments.push(source.id_resolved.map(clear_color));
         }
-        if outputs.motion_vectors {
-            attachments.push(source.motion_resolved.map(clear_color));
-        }
-        if let Some(predicted) = source.predicted_previous_depth_resolved {
-            attachments.push(Some(clear_color(predicted)));
+        if !auxiliary.direct_history {
+            if outputs.motion_vectors {
+                attachments.push(source.motion_resolved.map(clear_color));
+            }
+            if let Some(predicted) = source.predicted_previous_depth_resolved {
+                attachments.push(Some(clear_color(predicted)));
+            }
         }
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Xor shared nearest sample resolve"),

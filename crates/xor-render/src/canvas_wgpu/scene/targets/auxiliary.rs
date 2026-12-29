@@ -35,6 +35,7 @@ pub(in crate::canvas_wgpu) struct AuxiliaryTargets {
     outputs: crate::canvas::CanvasAuxiliaryOutputs,
     sample_count: u32,
     temporal_aa: bool,
+    pub(in crate::canvas_wgpu::scene) direct_history: bool,
 }
 impl AuxiliaryTargets {
     pub(super) fn from_allocations(
@@ -43,6 +44,16 @@ impl AuxiliaryTargets {
     ) -> Option<Self> {
         if layout.auxiliary_outputs.is_empty() {
             return None;
+        }
+        #[cfg(debug_assertions)]
+        if std::env::var_os("XOR_RENDER_SURFACE_FLOW").is_some() {
+            eprintln!(
+                "[SurfaceFlow] direct={} extent={}x{} attachments={}",
+                layout.direct_history,
+                layout.width,
+                layout.height,
+                layout.resource_count()
+            );
         }
         let get = |role| {
             // 解析前与主图共用同一份逐样本深度。解析输出仍由独立单采样纹理持有。
@@ -98,8 +109,16 @@ impl AuxiliaryTargets {
             depth_source: get(AttachmentRole::AuxiliaryDepthSource).expect("辅助请求总有源深度"),
             normal_source: get(AttachmentRole::AuxiliaryNormalSource),
             id_source: get(AttachmentRole::AuxiliaryIdSource),
-            motion_source: get(AttachmentRole::AuxiliaryMotionSource),
-            predicted_source: get(AttachmentRole::AuxiliaryPredictedDepthSource),
+            motion_source: get(if layout.direct_history {
+                AttachmentRole::AuxiliaryMotion
+            } else {
+                AttachmentRole::AuxiliaryMotionSource
+            }),
+            predicted_source: get(if layout.direct_history {
+                AttachmentRole::AuxiliaryPredictedDepth
+            } else {
+                AttachmentRole::AuxiliaryPredictedDepthSource
+            }),
             depth: get(AttachmentRole::AuxiliaryDepth),
             normal: get(AttachmentRole::AuxiliaryNormal),
             id: get(AttachmentRole::AuxiliaryId),
@@ -114,6 +133,7 @@ impl AuxiliaryTargets {
             outputs: layout.auxiliary_outputs,
             sample_count: layout.scene_sample_count,
             temporal_aa: layout.temporal_aa,
+            direct_history: layout.direct_history,
         })
     }
     pub(in crate::canvas_wgpu::scene) fn wind_ids(&self) -> Option<&wgpu::TextureView> {

@@ -3,7 +3,22 @@ fn complete(source: &str) -> bool {
     source.contains("// XOR_COMPLETE_TERRAIN") && source.contains("fn ag_height_15(")
 }
 
+mod demand;
+#[cfg(all(test, debug_assertions))]
+pub(in crate::canvas_wgpu::scene) use demand::apply as guard_terrain_inputs;
 pub(super) fn weather(mut source: String) -> String {
+    if complete(&source)
+        && source.contains("result.surface_response=")
+        && std::env::var("XOR_RENDER_SURFACE_FLOW").as_deref() == Ok("full")
+    {
+        demand::apply(&mut source);
+        #[cfg(debug_assertions)]
+        eprintln!(
+            "[SurfaceFlow] demand={} normal_guard={}",
+            source.contains("let ag_override_pbr="),
+            source.contains("if !terrain_frame.fine ")
+        );
+    }
     if cfg!(debug_assertions)
         && std::env::var("XOR_RENDER_SURFACE_COST").as_deref() == Ok("full")
         && complete(&source)

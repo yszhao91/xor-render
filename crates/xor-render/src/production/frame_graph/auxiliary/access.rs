@@ -1,5 +1,5 @@
 //! 实际producer与Resolve共用同一ResourceId；共享atlas不重复导入。
-use super::{AuxiliaryGraphLayout, AuxiliaryGraphRole};
+use super::AuxiliaryGraphLayout;
 use crate::production::frame_graph::{ProductionGraphError, ProductionPass};
 use crate::{AccessMode, PassId, RenderGraph, ResourceDesc, ResourceId, ResourceType};
 
@@ -58,7 +58,9 @@ pub(in crate::production::frame_graph) fn attach(
         });
         if access.writer == ProductionPass::ScreenSurface {
             producer_outputs.push((id, AccessMode::Write));
-            resolve_inputs.push((id, AccessMode::Read));
+            if access.sampled_by == Some(ProductionPass::ScreenSurfaceResolve) {
+                resolve_inputs.push((id, AccessMode::Read));
+            }
         } else {
             resolve_outputs.push((id, AccessMode::Write));
         }
@@ -79,7 +81,7 @@ pub(in crate::production::frame_graph) fn attach(
     );
 }
 
-/// 编译结果必须含真实写入→采样依赖，所有请求输出必须在Resolve中确定写入。
+/// 检查源写入到解析的依赖，以及直接交给时域消费者的表面输出。
 pub(in crate::production::frame_graph) fn validate_postconditions(
     graph: &RenderGraph,
     mapped: &[(PassId, ProductionPass)],
@@ -109,9 +111,28 @@ pub(in crate::production::frame_graph) fn validate_postconditions(
     let light = layout
         .split_light
         .filter(|_| find(ProductionPass::ScreenAo).is_some());
+    let mut direct = 0;
+    for a in layout
+        .accesses()
+        .iter()
+        .filter(|a| a.writer == ProductionPass::ScreenSurface && a.sampled_by.is_none())
+    {
+        let id = graph
+            .resources()
+            .find(|r| r.name == resource_name(a))
+            .ok_or_else(fail)?
+            .id;
+        if !producer.outputs.contains(&(id, AccessMode::Write))
+            || resolve.inputs.iter().any(|(src, _)| *src == id)
+        {
+            return Err(fail());
+        }
+        direct += 1;
+    }
     if producer.id.0 >= resolve.id.0
         || producer.outputs.len()
             != resolve.inputs.len()
+                + direct
                 + light.map_or(0, |_| {
                     if layout.deferred_material.is_some() {
                         4
@@ -152,16 +173,7 @@ pub(in crate::production::frame_graph) fn validate_postconditions(
     let expected = layout
         .accesses()
         .iter()
-        .filter(|a| {
-            matches!(
-                a.role,
-                AuxiliaryGraphRole::Depth
-                    | AuxiliaryGraphRole::NormalRoughness
-                    | AuxiliaryGraphRole::ObjectId
-                    | AuxiliaryGraphRole::MotionVectors
-                    | AuxiliaryGraphRole::PredictedPreviousDepth
-            )
-        })
+        .filter(|a| a.writer == ProductionPass::ScreenSurfaceResolve)
         .count();
     if resolve.outputs.len() != expected
         || resolve.outputs.iter().any(|(id, mode)| {

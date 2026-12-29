@@ -224,3 +224,34 @@ fn actual_lod_selection_and_source_arguments_are_shared_with_surface_before_reso
     assert!(index(ProductionPass::GpuMeshLod) < index(ProductionPass::ScreenSurface));
     assert!(index(ProductionPass::ScreenSurface) < index(ProductionPass::ScreenSurfaceResolve));
 }
+
+#[test]
+fn temporal_direct_access_requires_a_complete_single_sample_pair() {
+    use AuxiliaryGraphFormat as F;
+    let mut v = view(
+        0,
+        1,
+        CanvasAuxiliaryOutputs {
+            depth: true,
+            normal_roughness: true,
+            object_id: true,
+            motion_vectors: true,
+        },
+    );
+    v.source_predicted_previous_depth = Some(texture(109, F::R32Float, 1));
+    v.predicted_previous_depth = v.source_predicted_previous_depth;
+    assert!(AuxiliaryGraphLayout::new(vec![v.clone()], Some(ids())).is_err());
+    v.motion_vectors = v.source_motion_vectors;
+    let layout = AuxiliaryGraphLayout::new(vec![v.clone()], Some(ids())).unwrap();
+    assert_eq!(layout.accesses().len(), 8);
+    for role in [
+        AuxiliaryGraphRole::MotionVectors,
+        AuxiliaryGraphRole::PredictedPreviousDepth,
+    ] {
+        let a = layout.accesses().iter().find(|a| a.role == role).unwrap();
+        assert_eq!(a.writer, ProductionPass::ScreenSurface);
+        assert!(a.sampled_by.is_none());
+    }
+    v.source_sample_count = 4;
+    assert!(AuxiliaryGraphLayout::new(vec![v], Some(ids())).is_err());
+}

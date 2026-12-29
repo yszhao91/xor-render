@@ -26,7 +26,7 @@ impl FrameTargetLayout {
         enabled: bool,
     ) -> Result<Self, CanvasRenderError> {
         assert!(!enabled || self.split);
-        assert!(enabled || !self.wind_ids);
+        assert!(enabled || !(self.wind_ids || self.direct_history));
         if self.deferred != enabled {
             let bytes = multiply(self.hdr_bytes, 4)?;
             self.logical_bytes = if enabled {
@@ -35,6 +35,24 @@ impl FrameTargetLayout {
                 self.logical_bytes - bytes
             };
             self.deferred = enabled;
+        }
+        Ok(self)
+    }
+
+    /// 运动 8 B、预测深度 4 B 都由表面直接提供，避免创建两张同格式同尺寸的副本。
+    pub(in crate::canvas_wgpu) fn with_direct_history(
+        mut self,
+        active: bool,
+    ) -> Result<Self, CanvasRenderError> {
+        assert!(!active || self.temporal_aa && self.scene_sample_count == 1 && self.deferred);
+        if active != self.direct_history {
+            let bytes = multiply(self.hdr_bytes / 2, 3)?;
+            self.logical_bytes = if active {
+                self.logical_bytes - bytes
+            } else {
+                add(self.logical_bytes, bytes)?
+            };
+            self.direct_history = active;
         }
         Ok(self)
     }

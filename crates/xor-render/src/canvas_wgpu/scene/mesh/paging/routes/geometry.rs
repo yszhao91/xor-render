@@ -53,7 +53,12 @@ pub(super) fn visit_geometry(
             reuse: !contours,
             main: true,
             depth: !contours,
-            addresses: packer.geometry_with_contours(triangles.clone(), edges.clone(), contours)?,
+            addresses: packer.geometry_with_contours(
+                triangles.clone(),
+                edges.clone(),
+                contours,
+                batch.opaque_wind_depth(),
+            )?,
         }),
     };
     if entry.contours != contours {

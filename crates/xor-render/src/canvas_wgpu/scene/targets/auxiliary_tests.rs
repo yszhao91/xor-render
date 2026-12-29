@@ -238,6 +238,21 @@ fn full_float_memo_matches_real_requests_and_releases_the_whole_bundle() {
             .sum::<u64>(),
         deferred.logical_bytes()
     );
+    let direct = deferred.with_direct_history(true).unwrap();
+    let list = requests::requests(direct);
+    assert_eq!(list.len() + 2, outputs.len());
+    assert_eq!(list.len(), direct.resource_count() as usize);
+    assert_eq!(
+        direct.logical_bytes() + 53 * 21 * 12,
+        deferred.logical_bytes()
+    );
+    assert_eq!(
+        list.iter()
+            .map(|r| r.key.logical_bytes().unwrap())
+            .sum::<u64>(),
+        direct.logical_bytes()
+    );
+    assert_eq!(direct.with_direct_history(false).unwrap(), deferred);
     let ids = deferred.with_wind_ids(true).unwrap();
     let list = requests::requests(ids);
     assert_eq!(list.len(), ids.resource_count() as usize);

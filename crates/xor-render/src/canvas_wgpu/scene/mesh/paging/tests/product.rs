@@ -112,3 +112,50 @@ fn lod_routing_checks_canonical_source_and_reuses_base_geometry() {
     assert!(pack(&mut mesh, 216).is_err());
     assert_eq!(mesh.geometry_pages.as_ptr(), old_pages);
 }
+
+#[test]
+fn packing_levels_together_keeps_base_identity_and_shrinks_page_runs() {
+    for local in [false, true] {
+        // 每页恰容两组三角形，原物理序 A0 B0 A1 B1，GPU 绘制序 A0 A1 B0 B1。
+        let mut mesh = fixture(
+            12,
+            (0..12).collect(),
+            vec![batch(0..3, 3..3, 0), batch(3..6, 6..6, 1)],
+        );
+        for (base_batch, level, n) in [(0, 0, 0), (0, 1, 6), (1, 0, 3), (1, 1, 9)] {
+            mesh.lod.geometry.push(LogicalLodGeometry {
+                base_batch,
+                level,
+                sources: base_batch..base_batch + 1,
+                indices: n..n + 3,
+                edges: n + 3..n + 3,
+            });
+        }
+        routes::pack_ordered(
+            &mut mesh,
+            432,
+            u64::MAX,
+            None,
+            routes::Placement {
+                stream: false,
+                local,
+            },
+        )
+        .unwrap();
+        let pages: Vec<_> = mesh.lod.bins.iter().map(|b| b.geometry.page.0).collect();
+        assert_eq!(pages, if local { [0, 0, 1, 1] } else { [0, 1, 0, 1] });
+        for (i, start) in [0, 6, 3, 9].into_iter().enumerate() {
+            let a = &mesh.lod.bins[i].geometry;
+            let page = &mesh.geometry_pages[a.page.0 as usize];
+            let original: Vec<_> = page.indices
+                [a.triangles.start as usize..a.triangles.end as usize]
+                .iter()
+                .map(|j| page.vertices[*j as usize].position[0] as u32)
+                .collect();
+            assert_eq!(original, [start, start + 1, start + 2]);
+            if i % 2 == 0 {
+                assert_eq!(*a, mesh.base_bins[i / 2].geometry);
+            }
+        }
+    }
+}
