@@ -115,13 +115,16 @@ pub(super) fn wind_regions(
     light: Matrix,
     size: u32,
     changed_recipes: u64,
+    receiver: Option<[u32; 4]>,
 ) -> Option<[Option<Rect>; 2]> {
     if size == 0 {
         return None;
     }
-    let mut regions = sparse::Regions::default();
+    let mut regions = sparse::Regions::new(super::super::split_light::kernel::selected().dirty);
     project_wind(mesh, light, changed_recipes, |bounds| {
-        if let Some(rect) = footprint(bounds, size) {
+        if let Some(rect) =
+            footprint(bounds, size).and_then(|r| super::footprint::clip(r, receiver))
+        {
             regions.insert(rect, size);
         }
     })?;

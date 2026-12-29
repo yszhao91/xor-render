@@ -16,6 +16,8 @@ mod retirement;
 pub(in crate::canvas_wgpu::scene) use native::validate_outputs as validate_native_outputs;
 mod ordered;
 mod phase_pages;
+#[cfg(test)]
+pub(in crate::canvas_wgpu::scene) use phase_pages::test_producer;
 mod planning;
 mod programs;
 mod raster;

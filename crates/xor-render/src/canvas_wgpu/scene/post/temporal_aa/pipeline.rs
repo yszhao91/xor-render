@@ -122,7 +122,12 @@ pub(super) fn create(
         code = footprint::specialize(&code);
         if paired {
             code = if pipelines.split.as_ref().is_some_and(|p| p.wet_receiver) {
-                paired::schedule(&code, 4)
+                let code = paired::schedule(&code, 4);
+                if crate::canvas_wgpu::scene::split_light::kernel::selected().tile {
+                    neighbors::specialize(code)
+                } else {
+                    code
+                }
             } else {
                 let code = paired::specialize(&code);
                 if std::env::var("XOR_RENDER_TAA_TAPS").as_deref() == Ok("1") {

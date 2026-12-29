@@ -5,25 +5,41 @@ use crate::canvas_wgpu::scene::gpu_tests::visibility::read_buffer;
 #[ignore = "需要真实 GPU 设备"]
 fn lattice_survives_two_submissions_and_matches_raw_taps() {
     for two_way in [false, true] {
-        check_pages(two_way);
+        check_pages(two_way, false);
     }
 }
-fn check_pages(two_way: bool) {
+#[test]
+#[ignore = "真实 GPU 对照只读格点与原始解析式"]
+fn immutable_lattice_survives_cancel_and_two_submissions() {
+    check_pages(false, true);
+}
+fn check_pages(two_way: bool, immutable: bool) {
     let (device, queue) = super::super::gpu_probe::device();
     let mut src = super::terrain_prelude();
     src.push_str("@group(0) @binding(1) var<storage,read_write> counts:array<atomic<u32>,3>;\n");
-    src.push_str(
-        &include_str!("../../../../surface_outputs/phase_pages.wgsl")
-            .replace(
-                "const ag_two_way = false;",
-                &format!("const ag_two_way = {two_way};"),
-            )
-            .replace("@group(2) @binding(15)", "@group(0) @binding(0)")
-            .replace(
-                "let shift = vec2f(vec2u(a,b)",
-                "atomicAdd(&counts[0],1u);let shift = vec2f(vec2u(a,b)",
-            ),
-    );
+    if immutable {
+        src.push_str(
+            &include_str!("../../../../surface_outputs/phase_pages/lookup.wgsl")
+                .replace("@group(2) @binding(15)", "@group(0) @binding(0)")
+                .replace(
+                    "let pair=ag_grid",
+                    "atomicAdd(&counts[0],1u);let pair=ag_grid",
+                ),
+        );
+    } else {
+        src.push_str(
+            &include_str!("../../../../surface_outputs/phase_pages.wgsl")
+                .replace(
+                    "const ag_two_way = false;",
+                    &format!("const ag_two_way = {two_way};"),
+                )
+                .replace("@group(2) @binding(15)", "@group(0) @binding(0)")
+                .replace(
+                    "let shift = vec2f(vec2u(a,b)",
+                    "atomicAdd(&counts[0],1u);let shift = vec2f(vec2u(a,b)",
+                ),
+        );
+    }
     src.push_str(
         r#"
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3u) {
@@ -61,7 +77,18 @@ fn check_pages(two_way: bool) {
             mapped_at_creation: false,
         })
     };
-    let pages = alloc(4096 * 129 * 4);
+    let pages = alloc(if immutable {
+        4096 * 2048 * 8
+    } else {
+        4096 * 129 * 4
+    });
+    let init = immutable
+        .then(|| crate::canvas_wgpu::scene::surface_outputs::test_producer(&device, &pages));
+    // 不提交首条命令，下一次提交仍需正确完成初始化。
+    if let Some(run) = &init {
+        let mut discarded = device.create_command_encoder(&Default::default());
+        run(&mut discarded);
+    }
     let counts = alloc(12);
     let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: None,
@@ -81,6 +108,9 @@ fn check_pages(two_way: bool) {
     let mut warm = false;
     for groups in [256, 256, 1024] {
         let mut encoder = device.create_command_encoder(&Default::default());
+        if let Some(run) = &init {
+            run(&mut encoder);
+        }
         encoder.clear_buffer(&counts, 0, None);
         {
             let mut pass = encoder.begin_compute_pass(&Default::default());
@@ -92,7 +122,9 @@ fn check_pages(two_way: bool) {
         let stats = read_buffer(&device, &queue, &counts, 0, 12);
         eprintln!("格点命中、差异、总数 {stats:?}");
         assert_eq!(&stats[1..], &[0, groups * 64]);
-        if groups == 256 {
+        if immutable {
+            assert_eq!(stats[0], if groups == 256 { 16384 } else { 32768 });
+        } else if groups == 256 {
             if !warm {
                 assert_eq!(stats[0], 0);
             } else {

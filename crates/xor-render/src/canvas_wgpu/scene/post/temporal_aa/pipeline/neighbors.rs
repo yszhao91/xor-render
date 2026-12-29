@@ -29,22 +29,26 @@ pub(super) fn specialize(mut src: String) -> String {
 #[test]
 fn nine_taps_remain_inside_logical_rect() {
     let src = super::footprint::specialize(&super::source(true));
-    let code = specialize(super::paired::specialize(&src));
-    let body = code
-        .split_once("fn neighborhood(")
-        .unwrap()
-        .1
-        .split_once("let layered =")
-        .unwrap()
-        .0;
-    assert_eq!(body.matches("current_pixel(").count(), 2);
-    assert_eq!(body.matches("let tap = vec2i(").count(), 9);
-    let module = wgpu::naga::front::wgsl::parse_str(&code)
-        .unwrap_or_else(|e| panic!("{}", e.emit_to_string(&code)));
-    wgpu::naga::valid::Validator::new(
-        wgpu::naga::valid::ValidationFlags::all(),
-        wgpu::naga::valid::Capabilities::all(),
-    )
-    .validate(&module)
-    .unwrap();
+    for code in [
+        specialize(super::paired::specialize(&src)),
+        specialize(super::paired::schedule(&src, 4)),
+    ] {
+        let body = code
+            .split_once("fn neighborhood(")
+            .unwrap()
+            .1
+            .split_once("let layered =")
+            .unwrap()
+            .0;
+        assert_eq!(body.matches("current_pixel(").count(), 2);
+        assert_eq!(body.matches("let tap = vec2i(").count(), 9);
+        let module = wgpu::naga::front::wgsl::parse_str(&code)
+            .unwrap_or_else(|e| panic!("{}", e.emit_to_string(&code)));
+        wgpu::naga::valid::Validator::new(
+            wgpu::naga::valid::ValidationFlags::all(),
+            wgpu::naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .unwrap();
+    }
 }

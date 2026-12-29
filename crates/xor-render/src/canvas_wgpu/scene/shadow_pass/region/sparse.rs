@@ -4,7 +4,8 @@ use super::Rect;
 #[derive(Default)]
 pub(super) struct Regions {
     all: Option<Rect>,
-    strips: [[Option<Rect>; 2]; 2],
+    adaptive: bool,
+    strips: [[Option<Rect>; 8]; 2],
 }
 fn merge(target: &mut Option<Rect>, r: Rect) {
     *target = Some(match *target {
@@ -25,49 +26,45 @@ fn area(r: Rect) -> u64 {
     u64::from(r.width) * u64::from(r.height)
 }
 impl Regions {
+    pub(super) fn new(adaptive: bool) -> Self {
+        Self {
+            adaptive,
+            ..Self::default()
+        }
+    }
     pub(super) fn insert(&mut self, r: Rect, size: u32) {
         merge(&mut self.all, r);
-        // 先外扩至纹素边界，再按半开区间切开。跨中线的遮挡物进入两边。
-        let mid = size / 2;
-        if r.x < mid {
-            merge(
-                &mut self.strips[0][0],
-                Rect {
-                    width: r.width.min(mid - r.x),
-                    ..r
-                },
-            );
-        }
-        if r.x + r.width > mid {
-            let x = r.x.max(mid);
-            merge(
-                &mut self.strips[0][1],
-                Rect {
-                    x,
-                    width: r.x + r.width - x,
-                    ..r
-                },
-            );
-        }
-        if r.y < mid {
-            merge(
-                &mut self.strips[1][0],
-                Rect {
-                    height: r.height.min(mid - r.y),
-                    ..r
-                },
-            );
-        }
-        if r.y + r.height > mid {
-            let y = r.y.max(mid);
-            merge(
-                &mut self.strips[1][1],
-                Rect {
-                    y,
-                    height: r.y + r.height - y,
-                    ..r
-                },
-            );
+        // 沿每个方向裁切原包围盒。边界只取一次整除，奇数分辨率和跨条带对象也无缝。
+        let count = if self.adaptive { 8 } else { 2 };
+        for (axis, strips) in self.strips.iter_mut().enumerate() {
+            let (a, b) = if axis == 0 {
+                (r.x, r.x + r.width)
+            } else {
+                (r.y, r.y + r.height)
+            };
+            for (i, slot) in strips.iter_mut().take(count as usize).enumerate() {
+                let lo = a.max(size * i as u32 / count);
+                let hi = b.min(size * (i as u32 + 1) / count);
+                if lo >= hi {
+                    continue;
+                }
+                merge(
+                    slot,
+                    if axis == 0 {
+                        Rect {
+                            x: lo,
+                            width: hi - lo,
+                            ..r
+                        }
+                    } else {
+                        Rect {
+                            y: lo,
+                            height: hi - lo,
+                            ..r
+                        }
+                    },
+                );
+            }
         }
     }
     pub(super) fn plan(self, size: u32) -> Option<[Option<Rect>; 2]> {
@@ -75,12 +72,26 @@ impl Regions {
             return Some([None, None]);
         };
         let (mut best, mut cost) = ([Some(full), None], area(full));
-        for pair in self.strips {
-            let covered = pair.iter().flatten().copied().map(area).sum::<u64>();
-            // 至少省掉半个包围矩形才允许额外提交。阈值只影响划分，不删除任一阴影纹素。
-            if covered < cost && covered <= area(full) / 2 {
-                best = pair;
-                cost = covered;
+        // 前后缀合并给出两个不重叠的保守重放域。提交上限仍是两次。
+        let count = if self.adaptive { 8 } else { 2 };
+        for strips in self.strips {
+            let mut right = strips;
+            for i in (1..count - 1).rev() {
+                if let Some(r) = right[i + 1] {
+                    merge(&mut right[i], r);
+                }
+            }
+            let mut left = None;
+            for i in 0..count - 1 {
+                if let Some(r) = strips[i] {
+                    merge(&mut left, r);
+                }
+                let pair = [left, right[i + 1]];
+                let covered = pair.into_iter().flatten().map(area).sum::<u64>();
+                if covered < cost && covered <= area(full) / 2 {
+                    best = pair;
+                    cost = covered;
+                }
             }
         }
         (cost < u64::from(size).pow(2)).then_some(best)
@@ -94,7 +105,7 @@ mod tests {
     fn conservative_half_open_strips_cover_every_original_texel_once() {
         for size in [7, 8, 31] {
             for x in 0..size {
-                let mut regions = Regions::default();
+                let mut regions = Regions::new(true);
                 let boxes = [
                     Rect {
                         x: 0,
@@ -137,6 +148,31 @@ mod tests {
                 }
             }
         }
+    }
+    #[test]
+    fn two_clusters_in_one_quadrant_do_not_flush_the_gap() {
+        let mut baseline = Regions::default();
+        let mut candidate = Regions::new(true);
+        for x in [1, 13] {
+            let r = Rect {
+                x,
+                y: x,
+                width: 2,
+                height: 2,
+            };
+            baseline.insert(r, 32);
+            candidate.insert(r, 32);
+        }
+        let cost = |r: Regions| {
+            r.plan(32)
+                .unwrap()
+                .into_iter()
+                .flatten()
+                .map(area)
+                .sum::<u64>()
+        };
+        assert_eq!(cost(baseline), 196);
+        assert_eq!(cost(candidate), 8);
     }
     #[test]
     fn sparse_corners_and_dense_canopy_have_distinct_plans() {

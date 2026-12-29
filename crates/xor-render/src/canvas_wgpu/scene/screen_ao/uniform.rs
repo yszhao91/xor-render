@@ -1,10 +1,11 @@
 //! 相机/预设实际160B逐view slab，沿原target账本和原上传取消日志。
-use crate::canvas_wgpu::{CanvasRenderError, resource_budget::ResourceLease};
+use crate::canvas_wgpu::{resource_budget::ResourceLease, CanvasRenderError};
 #[derive(Clone)]
 pub(super) struct ScreenAoUniform {
     pub(super) buffer: wgpu::Buffer,
     pub(super) stride: u32,
     pub(super) lease: ResourceLease,
+    pub(super) scratch: Option<(wgpu::Buffer, ResourceLease)>,
 }
 pub(super) fn capacity(limits: &wgpu::Limits) -> Result<(u32, u64), CanvasRenderError> {
     let alignment = u64::from(limits.min_uniform_buffer_offset_alignment);
@@ -64,7 +65,12 @@ pub(super) fn capacity(limits: &wgpu::Limits) -> Result<(u32, u64), CanvasRender
     Ok((stride, bytes))
 }
 impl ScreenAoUniform {
-    pub(super) fn create(device: &wgpu::Device, stride: u32, lease: ResourceLease) -> Self {
+    pub(super) fn create(
+        device: &wgpu::Device,
+        stride: u32,
+        lease: ResourceLease,
+        scratch: Option<ResourceLease>,
+    ) -> Self {
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Xor SSAO paired view uniforms"),
             size: lease.bytes(),
@@ -75,6 +81,17 @@ impl ScreenAoUniform {
             buffer,
             stride,
             lease,
+            scratch: scratch.map(|l| {
+                (
+                    device.create_buffer(&wgpu::BufferDescriptor {
+                        label: Some("Xor AO packed filter rows"),
+                        size: l.bytes(),
+                        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+                        mapped_at_creation: false,
+                    }),
+                    l,
+                )
+            }),
         }
     }
 }

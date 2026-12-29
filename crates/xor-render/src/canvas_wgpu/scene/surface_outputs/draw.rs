@@ -32,6 +32,12 @@ impl SceneRenderer {
             .producer;
         let (mut work, load_depth) =
             self.wind_id_prepass(encoder, uploads, targets, views, display_style, program);
+        if let Some(pages) = &self.surface_outputs.pages {
+            if let Some(producer) = &pages.producer {
+                uploads.retain_frame_resource(pages.lease.clone());
+                producer.encode(encoder, &mut work);
+            }
+        }
         let mut attachments = vec![source.normal_source.map(clear_color)];
         if source.id_source.is_some() || source.motion_source.is_some() {
             attachments.push(source.id_source.map(clear_color));

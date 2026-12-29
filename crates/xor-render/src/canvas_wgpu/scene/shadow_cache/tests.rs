@@ -23,6 +23,7 @@ fn signature() -> ShadowCacheSignature {
         hlod_cut: [11; 32],
         layers: vec![ShadowLayerSignature {
             receiver: [0; 4],
+            footprint: None,
             wind: None,
             matrix: Some([12; 16]),
             caster_mask: 13,
@@ -139,13 +140,25 @@ fn dirty_recipe_summary_preserves_phase_bits_direction_and_large_directories() {
     rows[63].1 = 0.5;
     new.layers[0].wind = make(&rows);
     let plan = new.reuse_plan(&old);
+    let mut a = old.clone();
+    let mut b = new.clone();
+    a.layers.push(a.layers[0].clone());
+    b.layers.push(a.layers[0].clone());
+    b.layers[1].wind.as_mut().unwrap().direction = Some([7, 9]);
+    let split = b.reuse_plan(&a);
+    assert_eq!(split.wind_only, 3);
+    assert_eq!(split.changed_recipes[0], 2 | (1u64 << 63));
+    assert_eq!(split.changed_recipes[1], u64::MAX);
     assert_eq!(plan.wind_only, 1);
+    new.layers[0].footprint = Some([1, 1, 100, 100]);
+    assert_eq!(new.reuse_plan(&old).wind_only, 0);
+    new.layers[0].footprint = None;
     new.layers[0].receiver[1] = 123;
     assert_eq!(new.reuse_plan(&old).wind_only, 0);
     new.layers[0].receiver = [0; 4];
-    assert_eq!(plan.changed_recipes, 2 | (1u64 << 63));
+    assert_eq!(plan.changed_recipes[0], 2 | (1u64 << 63));
     new.layers[0].wind.as_mut().unwrap().direction = Some([1, 0]);
-    assert_eq!(new.reuse_plan(&old).changed_recipes, u64::MAX);
+    assert_eq!(new.reuse_plan(&old).changed_recipes[0], u64::MAX);
     rows[0].0[3] += 1;
     new.layers[0].wind = make(&rows);
     assert_eq!(new.reuse_plan(&old).wind_only, 0);

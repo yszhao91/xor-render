@@ -1,6 +1,7 @@
 //! 真实空间AO输入/间接作用/原生资源寿命；首层能力不宣称成熟画质或性能。
 mod fixture;
 mod lifecycle;
+mod tiled;
 use crate::production::{ProductionPass, SceneMsaaMode, ScreenAoMode};
 use fixture::*;
 #[test]

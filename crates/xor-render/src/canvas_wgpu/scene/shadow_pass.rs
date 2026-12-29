@@ -10,8 +10,10 @@ use crate::{
 };
 
 mod family;
+mod footprint;
 mod plan;
 mod receiver;
+pub(super) use footprint::receiver_footprint;
 pub(super) use plan::{LayerWork, Selection};
 mod region;
 pub(super) use region::reset_pipeline;

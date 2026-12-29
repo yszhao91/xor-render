@@ -5,6 +5,7 @@ pub(super) struct ScreenAoProgram {
     pub(super) filter_layout: wgpu::BindGroupLayout,
     pub(super) gather: wgpu::RenderPipeline,
     pub(super) filter: wgpu::RenderPipeline,
+    pub(super) tile: Option<super::tile::Tile>,
 }
 impl ScreenAoProgram {
     pub(super) fn new(device: &wgpu::Device) -> Self {
@@ -18,24 +19,31 @@ impl ScreenAoProgram {
                 },
             ),
         });
-        let gather_layout = layout(device, false);
-        let filter_layout = layout(device, true);
+        let gather_layout = layout(device, false, false);
+        let filter_layout = layout(device, true, false);
         let gather = pipeline(device, &shader, &gather_layout, "fs_ao");
         let filter = pipeline(device, &shader, &filter_layout, "fs_ao_filter");
         Self {
             gather_layout,
             filter_layout,
+            tile: super::tile::enabled()
+                .then(|| super::tile::Tile::new(device, layout(device, true, true))),
             gather,
             filter,
         }
     }
 }
-fn layout(device: &wgpu::Device, filter: bool) -> wgpu::BindGroupLayout {
+fn layout(device: &wgpu::Device, filter: bool, tile: bool) -> wgpu::BindGroupLayout {
+    let visibility = if tile {
+        wgpu::ShaderStages::COMPUTE
+    } else {
+        wgpu::ShaderStages::FRAGMENT
+    };
     let mut entries = vec![];
     for binding in 0..if filter { 3 } else { 2 } {
         entries.push(wgpu::BindGroupLayoutEntry {
             binding,
-            visibility: wgpu::ShaderStages::FRAGMENT,
+            visibility,
             ty: wgpu::BindingType::Texture {
                 multisampled: false,
                 view_dimension: wgpu::TextureViewDimension::D2,
@@ -46,7 +54,7 @@ fn layout(device: &wgpu::Device, filter: bool) -> wgpu::BindGroupLayout {
     }
     entries.push(wgpu::BindGroupLayoutEntry {
         binding: 3,
-        visibility: wgpu::ShaderStages::FRAGMENT,
+        visibility,
         ty: wgpu::BindingType::Buffer {
             ty: wgpu::BufferBindingType::Uniform,
             has_dynamic_offset: true,
@@ -54,6 +62,18 @@ fn layout(device: &wgpu::Device, filter: bool) -> wgpu::BindGroupLayout {
         },
         count: None,
     });
+    if tile {
+        entries.push(wgpu::BindGroupLayoutEntry {
+            binding: 4,
+            visibility,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Storage { read_only: false },
+                has_dynamic_offset: false,
+                min_binding_size: NonZeroU64::new(4),
+            },
+            count: None,
+        });
+    }
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Xor SSAO actual inputs"),
         entries: &entries,

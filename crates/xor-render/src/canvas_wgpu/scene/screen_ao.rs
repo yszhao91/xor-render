@@ -8,11 +8,12 @@ mod params;
 mod pipeline;
 #[cfg(test)]
 mod tests;
+mod tile;
 mod uniform;
 use crate::canvas_wgpu::CanvasRenderError;
 pub(in crate::canvas_wgpu) use bindings::ScreenAoLightingSnapshot;
-pub(in crate::canvas_wgpu) use frame::ScreenAoFramePlan;
 pub(in crate::canvas_wgpu) use frame::active as frame_active;
+pub(in crate::canvas_wgpu) use frame::ScreenAoFramePlan;
 use std::sync::Arc;
 
 #[derive(Default)]
@@ -32,7 +33,9 @@ impl ScreenAoState {
         Ok((required && self.program.is_none()).then_some(ScreenAoProgramStage))
     }
     pub(in crate::canvas_wgpu) fn prepared_pipeline_count(&self) -> u32 {
-        if self.program.is_some() { 2 } else { 0 }
+        self.program
+            .as_ref()
+            .map_or(0, |p| 2 + u32::from(p.tile.is_some()))
     }
     pub(in crate::canvas_wgpu) fn publish(&mut self, program: PreparedScreenAoProgram) {
         self.program = Some(program.0);
@@ -40,7 +43,7 @@ impl ScreenAoState {
 }
 impl ScreenAoProgramStage {
     pub(in crate::canvas_wgpu) fn pipeline_count(&self) -> u32 {
-        2
+        2 + u32::from(tile::enabled())
     }
     /// Root统一Validation scope内准备；成功之后才允许发布。
     pub(in crate::canvas_wgpu) fn prepare(self, device: &wgpu::Device) -> PreparedScreenAoProgram {

@@ -162,7 +162,15 @@ impl SceneRenderer {
                             .as_ref()
                             .is_some_and(|p| p.covered || p.final_receiver)
                         {
-                            region::wind_regions(&self.mesh, m, size, reuse.changed_recipes)
+                            region::wind_regions(
+                                &self.mesh,
+                                m,
+                                size,
+                                reuse.changed_recipes[index],
+                                signature
+                                    .as_ref()
+                                    .and_then(|s| s.layers.get(index)?.footprint),
+                            )
                         } else {
                             region::wind_rect(&self.mesh, m, size).map(|rect| [Some(rect), None])
                         }

@@ -5,6 +5,9 @@ pub(in crate::canvas_wgpu::scene) struct Kernel {
     pub visible: bool,
     pub pages: bool,
     pub foliage: bool,
+    pub atlas: bool,
+    pub tile: bool,
+    pub dirty: bool,
 }
 
 pub(in crate::canvas_wgpu::scene) fn selected() -> &'static Kernel {
@@ -22,6 +25,9 @@ pub(in crate::canvas_wgpu::scene) fn selected() -> &'static Kernel {
             visible: flag("visible"),
             pages: flag("pages"),
             foliage: flag("foliage"),
+            atlas: flag("atlas"),
+            tile: flag("tile"),
+            dirty: flag("dirty"),
         }
     })
 }

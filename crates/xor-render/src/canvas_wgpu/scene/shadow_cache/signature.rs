@@ -57,7 +57,32 @@ impl SceneRenderer {
                         .any(|route| self.mesh.batches[route.base_batch].wind_recipe.is_some())
                     })
                     .cloned();
+                let footprint = if super::super::split_light::kernel::selected().dirty
+                    && grouped
+                    && views.views().len() == 1
+                    && self.config.uses_shadow_cascades()
+                {
+                    self.shadow_geometry
+                        .families()
+                        .iter()
+                        .find(|g| g.family_slot == slot)
+                        .and_then(|g| {
+                            let i = layer.key().cascade_index as usize;
+                            if Some(g.params.light_view_projections[i]) != matrix {
+                                return None;
+                            }
+                            super::super::shadow_pass::receiver_footprint(
+                                *view,
+                                &g.params,
+                                i,
+                                family.resolution,
+                            )
+                        })
+                } else {
+                    None
+                };
                 ShadowLayerSignature {
+                    footprint,
                     receiver: routes
                         .iter()
                         .find(|r| r.key == layer.key())

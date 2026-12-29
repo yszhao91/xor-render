@@ -28,8 +28,8 @@ impl Eq for WindPose {}
 pub(in crate::canvas_wgpu::scene) struct LayerReuse {
     pub unchanged: u32,
     pub wind_only: u32,
-    /// 跨层并集，槽号相同余数只会多投影。无配方数量上限。
-    pub changed_recipes: u64,
+    /// 逐层记录，槽号相同余数只会多投影。无配方数量上限。
+    pub changed_recipes: [u64; 32],
 }
 impl ShadowCacheSignature {
     #[cfg(test)]
@@ -80,6 +80,7 @@ impl ShadowCacheSignature {
                 } else if a.matrix.is_some()
                     && a.matrix == b.matrix
                     && a.receiver == b.receiver
+                    && a.footprint == b.footprint
                     && a.caster_mask == b.caster_mask
                     && a.camera_mask == b.camera_mask
                     && a.wind
@@ -98,12 +99,12 @@ impl ShadowCacheSignature {
                     let new = a.wind.as_ref().unwrap();
                     let old = b.wind.as_ref().unwrap();
                     if new.direction != old.direction {
-                        plan.changed_recipes = u64::MAX;
+                        plan.changed_recipes[i] = u64::MAX;
                     } else {
                         for (slot, (x, y)) in new.entries.iter().zip(old.entries.iter()).enumerate()
                         {
                             if x.1.to_bits() != y.1.to_bits() {
-                                plan.changed_recipes |= 1 << (slot % 64);
+                                plan.changed_recipes[i] |= 1 << (slot % 64);
                             }
                         }
                     }

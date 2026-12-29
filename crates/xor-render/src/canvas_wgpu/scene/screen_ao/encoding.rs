@@ -3,7 +3,7 @@ use super::super::{
     post_pipeline,
     targets::{AttachmentRole, FrameTargets},
 };
-use super::{ScreenAoState, frame::active, params::ScreenAoParams};
+use super::{frame::active, params::ScreenAoParams, ScreenAoState};
 use crate::{
     canvas::RenderCanvasProfile,
     canvas_wgpu::{uploads::FrameUploads, views::FrameViewsPlan},
@@ -58,6 +58,17 @@ impl ScreenAoState {
         };
         let output = targets.screen_ao_allocation(role).unwrap();
         bindings.retain(uploads);
+        if filter {
+            if let (Some(tile), Some(group), [view]) =
+                (&program.tile, &bindings.tile, views.views())
+            {
+                let tex = output.texture();
+                if [view.rect.width, view.rect.height] == [tex.width(), tex.height()] {
+                    let (scratch, _) = self.uniform.as_ref().unwrap().scratch.as_ref().unwrap();
+                    return tile.encode(encoder, group, view.output_slot * stride, scratch, tex);
+                }
+            }
+        }
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some(if filter {
                 "Xor SSAO bilateral"

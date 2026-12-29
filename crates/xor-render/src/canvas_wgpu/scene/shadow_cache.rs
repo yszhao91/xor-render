@@ -36,6 +36,7 @@ pub(super) struct ShadowCacheSignature {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct ShadowLayerSignature {
     receiver: [u32; 4],
+    pub footprint: Option<[u32; 4]>,
     wind: Option<layers::WindPose>,
     pub matrix: Option<[u32; 16]>,
     pub caster_mask: u32,

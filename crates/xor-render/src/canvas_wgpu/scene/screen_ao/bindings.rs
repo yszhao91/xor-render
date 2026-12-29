@@ -44,6 +44,7 @@ impl ScreenAoLightingSnapshot {
 pub(super) struct ScreenAoBindings {
     pub(super) gather: wgpu::BindGroup,
     pub(super) filter: wgpu::BindGroup,
+    pub(super) tile: Option<wgpu::BindGroup>,
     views: [wgpu::TextureView; 4],
     uniform: wgpu::Buffer,
     leases: Vec<ResourceLease>,
@@ -77,7 +78,7 @@ fn create(
     uniform: &ScreenAoUniform,
     owners: [&AttachmentAllocation; 4],
 ) -> ScreenAoBindings {
-    let group = |layout: &wgpu::BindGroupLayout, filtered: bool| {
+    let group = |layout: &wgpu::BindGroupLayout, filtered: bool, tile: bool| {
         let mut entries = owners[..if filtered { 3 } else { 2 }]
             .iter()
             .enumerate()
@@ -94,18 +95,29 @@ fn create(
                 size: std::num::NonZeroU64::new(160),
             }),
         });
+        if tile {
+            entries.push(wgpu::BindGroupEntry {
+                binding: 4,
+                resource: uniform.scratch.as_ref().unwrap().0.as_entire_binding(),
+            });
+        }
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Xor SSAO paired inputs"),
             layout,
             entries: &entries,
         })
     };
-    let gather = group(&program.gather_layout, false);
-    let filter = group(&program.filter_layout, true);
+    let gather = group(&program.gather_layout, false, false);
+    let filter = group(&program.filter_layout, true, false);
     let mut leases = owners.iter().map(|o| o.lease().clone()).collect::<Vec<_>>();
+    let tile = uniform.scratch.as_ref().map(|(_, lease)| {
+        leases.push(lease.clone());
+        group(&program.tile.as_ref().unwrap().layout, true, true)
+    });
     leases.push(uniform.lease.clone());
     ScreenAoBindings {
         gather,
+        tile,
         filter,
         views: owners.map(|o| o.view().clone()),
         uniform: uniform.buffer.clone(),
@@ -137,7 +149,7 @@ impl ScreenAoState {
             uniform,
             owners,
         ));
-        2
+        2 + u32::from(uniform.scratch.is_some())
     }
     pub(in crate::canvas_wgpu::scene) fn lighting_snapshot(
         targets: &FrameTargets,

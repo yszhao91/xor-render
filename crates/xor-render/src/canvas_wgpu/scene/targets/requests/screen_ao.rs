@@ -20,7 +20,14 @@ pub(super) fn append(layout: FrameTargetLayout, out: &mut Vec<AttachmentRequest>
                 1,
                 wgpu::TextureUsages::RENDER_ATTACHMENT
                     | wgpu::TextureUsages::TEXTURE_BINDING
-                    | wgpu::TextureUsages::COPY_SRC,
+                    | wgpu::TextureUsages::COPY_SRC
+                    | if role == AttachmentRole::ScreenAoFiltered
+                        && crate::canvas_wgpu::scene::split_light::kernel::selected().tile
+                    {
+                        wgpu::TextureUsages::COPY_DST
+                    } else {
+                        wgpu::TextureUsages::empty()
+                    },
             ),
             label,
             immutable_zero: false,

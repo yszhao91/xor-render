@@ -7,7 +7,8 @@ pub(super) fn specialize(src: &str) -> String {
 /// 四条射线先同时请求各自的深度，再依次使用原来的可见性与累加核。
 /// 仅加载夹到本视图的深度，越界射线仍然不参与任何光照。
 pub(super) fn schedule(src: &str, width: usize) -> String {
-    let overlap = crate::canvas_wgpu::scene::split_light::scheduled_frame();
+    let overlap = crate::canvas_wgpu::scene::split_light::scheduled_frame()
+        || crate::canvas_wgpu::scene::split_light::kernel::selected().tile;
     scheduled(src, width, overlap)
 }
 
