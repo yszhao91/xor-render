@@ -8,6 +8,8 @@ use crate::{
     production::{RenderAlphaMode, RenderWorkStats},
 };
 
+mod clusters;
+
 impl SceneRenderer {
     #[expect(
         clippy::too_many_arguments,

@@ -3,6 +3,9 @@ use super::{MainLayerDemand, MainLayerStage};
 use crate::production::{SceneMsaaMode, SpecularAaMode};
 
 impl super::super::ScenePipelines {
+    pub(in crate::canvas_wgpu::scene) fn cluster_depth(&self) -> Option<&wgpu::RenderPipeline> {
+        self.main_layers[0].as_ref()?.depth_only.as_ref()
+    }
     pub(super) fn requests_untextured(&self, demand: MainLayerDemand) -> bool {
         demand.untextured
             && (!self.specializes_default_optics() || demand.untextured_default)
@@ -37,7 +40,9 @@ impl super::super::ScenePipelines {
 impl MainLayerStage {
     /// 可选收益优化占用同一PSO余量；不足时保持同质量通用路径。
     pub(in crate::canvas_wgpu::scene) fn untextured_count(&self) -> u32 {
-        u32::from(self.untextured) * (1 + u32::from(self.visible)) * if self.legacy { 8 } else { 4 }
+        u32::from(self.untextured)
+            * ((1 + u32::from(self.visible)) * if self.legacy { 8 } else { 4 }
+                + u32::from(self.visible))
     }
 
     pub(in crate::canvas_wgpu::scene) fn admit_untextured(&mut self, accepted: bool) {
@@ -100,6 +105,8 @@ pub(super) fn compose(mut source: String, default_optics: bool) -> String {
         from = start + neutral.len();
     }
     // 无法线资源的表面合同本来就返回此几何N；不能保留中性RGBA8造成的方向偏移。
+    // 深度预写与主图共用同一不变 VS。禁止把 Mask 或概率覆盖送入此入口。
+    source.push_str("\n@fragment fn fs_cluster_depth() {}\n");
     source
 }
 

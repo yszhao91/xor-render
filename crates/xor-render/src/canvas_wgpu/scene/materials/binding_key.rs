@@ -47,8 +47,12 @@ impl MaterialBindingKey {
 
     /// 仅证明五个基础采样槽没有作者资源；不推断同批Storage行的光学/Alpha参数。
     pub(in crate::canvas_wgpu::scene) fn untextured_builtin(&self) -> bool {
-        self.textures.iter().all(Option::is_none)
-            && self.program.is_none()
+        self.textures.iter().all(Option::is_none) && self.cluster_depth_compatible()
+    }
+
+    /// 纯基础族的五种贴图只参与片元求值。是否完全不透明及是否存在位移还须由批次验证。
+    pub(in crate::canvas_wgpu::scene) fn cluster_depth_compatible(&self) -> bool {
+        self.program.is_none()
             && self.normal.is_none()
             && self.control.is_none()
             && !self.wind

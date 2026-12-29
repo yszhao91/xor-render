@@ -1,6 +1,6 @@
 use super::super::super::{
-    RenderAssetPackageError as Error,
     io::{Reader, Writer},
+    RenderAssetPackageError as Error,
 };
 use crate::production::{
     BloomConfig, EnvironmentUpdatePolicy, MaterialTextureEncodingPolicy,
@@ -62,6 +62,8 @@ pub(in crate::production::asset_package) fn read(
     let tonemap = match r.u8()? {
         0 => TonemapOperator::Aces,
         1 => TonemapOperator::Reinhard,
+        2 => TonemapOperator::Linear,
+        3 => TonemapOperator::PbrNeutral,
         _ => return Err(unknown()),
     };
     let bloom = BloomConfig {
@@ -196,10 +198,7 @@ pub(in crate::production::asset_package) fn write(
     w.bytes(&c.shadow_depth_bias.to_le_bytes())?;
     w.f32(c.shadow_normal_bias)?;
     w.f32(c.exposure_ev)?;
-    w.u8(match c.tonemap {
-        TonemapOperator::Aces => 0,
-        TonemapOperator::Reinhard => 1,
-    })?;
+    w.u8(c.tonemap as u8)?;
     w.boolean(c.bloom.enabled)?;
     w.f32(c.bloom.threshold)?;
     w.f32(c.bloom.knee)?;

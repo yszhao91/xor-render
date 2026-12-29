@@ -41,12 +41,17 @@ pub struct DrawCountGraphLayout {
     pub entries: u32,
     pub runs: u32,
     pub source_bins: u32,
+    /// 原始三角形与边线参数之后的分簇深度命令长度，单位 B，普通布局及 LOD 设为 0。
+    pub source_depth_bytes: u64,
     pub maximum_commands: u32,
     pub params_stride: u64,
     pub stage_stride: u64,
 }
 
 impl DrawCountGraphLayout {
+    /// 每条深度候选的 32 段、16 个视口和每命令 20 B 与生产参数目录统一。
+    pub(crate) const DEPTH_RUN_BYTES: u64 = 32 * 16 * 20;
+
     /// 有真实producer和非空压缩目录时，才存在实际Compute和HDR间接读取。
     pub fn enabled(&self) -> bool {
         self.source.is_some()

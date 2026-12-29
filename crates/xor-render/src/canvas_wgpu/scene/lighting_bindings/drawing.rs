@@ -12,7 +12,7 @@ use crate::{
     },
 };
 impl SceneRenderer {
-    fn main_layer_key(
+    pub(in crate::canvas_wgpu::scene) fn main_layer_key(
         &self,
         key: &MaterialBindingKey,
         profile: RenderCanvasProfile,

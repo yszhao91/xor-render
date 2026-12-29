@@ -173,6 +173,17 @@ impl SceneRenderer {
             work.resource_bind_calls += 2;
             self.bind_instance_attributes(&mut pass, uploads);
             let routes = self.draw_routes(profile, slot);
+            if !prefilled && style == CanvasDisplayStyle::Shaded && !self.glass.active {
+                work += self.prime_clusters(
+                    &mut pass,
+                    materials,
+                    uploads,
+                    routes,
+                    view,
+                    #[cfg(debug_assertions)]
+                    stats.as_mut(),
+                );
+            }
             let ordered = profile == RenderCanvasProfile::Cad;
             work += if ordered {
                 self.draw_ordered_surfaces(

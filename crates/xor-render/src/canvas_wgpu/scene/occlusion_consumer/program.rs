@@ -1,17 +1,21 @@
-//! 仅替换Flat cull/HISM叶判断/LOD Count；旧扫描和Shadow程序无HZB绑定。
+//! Flat/HISM/LOD 与可选分簇深度命令读取同帧 HZB。旧扫描与阴影不绑 HZB。
 use super::super::visibility;
 pub(in crate::canvas_wgpu::scene) struct OcclusionQueryPrograms {
     pub(in crate::canvas_wgpu::scene) layout: wgpu::BindGroupLayout,
+    pub(in crate::canvas_wgpu::scene) cluster_args: wgpu::ComputePipeline,
+    pub(in crate::canvas_wgpu::scene) spatial_args: Option<wgpu::ComputePipeline>,
     pub(in crate::canvas_wgpu::scene) flat: wgpu::ComputePipeline,
     pub(in crate::canvas_wgpu::scene) spatial: Option<wgpu::ComputePipeline>,
     pub(in crate::canvas_wgpu::scene) lod: Option<wgpu::ComputePipeline>,
 }
 impl OcclusionQueryPrograms {
     pub(in crate::canvas_wgpu::scene) fn pipeline_count(&self) -> u32 {
-        1 + u32::from(self.spatial.is_some()) + u32::from(self.lod.is_some())
+        2 + u32::from(self.spatial_args.is_some())
+            + u32::from(self.spatial.is_some())
+            + u32::from(self.lod.is_some())
     }
     pub(in crate::canvas_wgpu::scene) fn required_count(device: &wgpu::Device) -> u32 {
-        1 + u32::from(Self::spatial_supported(device))
+        2 + 2 * u32::from(Self::spatial_supported(device))
             + u32::from(visibility::lod::LodCapabilities::new(device).supported())
     }
     fn spatial_supported(device: &wgpu::Device) -> bool {
@@ -59,7 +63,14 @@ impl OcclusionQueryPrograms {
                 layout: Some(&pipeline_layout),
                 module: &shader,
                 entry_point: Some(entry),
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions {
+                    constants: if entry == "write_arguments" {
+                        &[("GLOBAL_FIRST_INSTANCE", 1.0)]
+                    } else {
+                        &[]
+                    },
+                    ..Default::default()
+                },
                 cache: None,
             })
         };
@@ -85,7 +96,18 @@ impl OcclusionQueryPrograms {
                     "cull_scan",
                 )
             });
+        let depth = |spatial| {
+            create(
+                visibility::shader_source::source_with_occlusion(spatial, true),
+                visibility::compute::binding_layout(device, spatial),
+                "write_arguments",
+            )
+        };
+        let cluster_args = depth(false);
+        let spatial_args = spatial_supported.then(|| depth(true));
         Self {
+            cluster_args,
+            spatial_args,
             layout,
             flat,
             spatial,

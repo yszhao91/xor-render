@@ -64,14 +64,14 @@ impl SceneUpdatePlan {
     pub(in crate::canvas_wgpu::scene) fn draw_count_args_lease<'a>(
         &'a self,
         current: &'a SceneRenderer,
-    ) -> Option<&'a crate::canvas_wgpu::resource_budget::ResourceLease> {
+    ) -> Option<(&'a crate::canvas_wgpu::resource_budget::ResourceLease, u64)> {
         match &self.kind {
             UpdateKind::Full(plan) => plan.draw_count_args_lease(),
             _ => current
                 .visibility
                 .as_ref()
                 .and_then(|v| v.scene.as_ref())
-                .map(|v| v.draw_count_args().1),
+                .map(|v| (v.draw_count_args().1, v.depth_argument_bytes())),
         }
     }
 

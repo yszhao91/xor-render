@@ -47,6 +47,16 @@ impl MainLayerDemand {
         self.visible_surface_mask
     }
 
+    /// 只有已经发布的普通可见性目录需要分簇时，才追加同布局的可选深度程序。
+    /// 贴图仍由原主图采样，不能把贴图批次路由到无贴图颜色程序。
+    pub(in crate::canvas_wgpu::scene) fn with_depth_runs(mut self, has_runs: bool) -> Self {
+        if has_runs && self.families[0] && self.visible_surface_mask != 0 {
+            self.untextured = true;
+            self.untextured_default = true;
+        }
+        self
+    }
+
     /// 只由本帧纯LocalShadow实际目录门启用；没有实际owner仍选旧照明族。
     pub(in crate::canvas_wgpu) fn with_local_shadows(self, active: bool) -> Self {
         if !active {

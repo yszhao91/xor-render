@@ -1,16 +1,16 @@
 //! Count只在实际Render获准候选域后计划；数据/额度错误仍发生在最终Scope之前。
 use super::super::{
-    SceneLodPlan, SceneRenderer,
     draw_count::{AdmittedDrawCountPlan, DrawCountSourceKind},
     mesh::SceneMesh,
     resources::{SceneResourcePlan, SceneUpdatePlan},
+    SceneLodPlan, SceneRenderer,
 };
 use super::demand::DrawCountDemand;
-use super::{SceneDrawCountPlan, graph};
+use super::{graph, SceneDrawCountPlan};
 use crate::canvas_wgpu::{
-    CanvasRenderError,
     resource_budget::{ResourceBudget, ResourceLease},
     views::FrameViewsPlan,
+    CanvasRenderError,
 };
 
 impl SceneRenderer {
@@ -66,7 +66,7 @@ impl SceneRenderer {
             return Ok(SceneDrawCountPlan::disabled());
         }
         let source = if self.lod_enabled {
-            lod.draw_count_args_lease(self)
+            lod.draw_count_args_lease(self).map(|lease| (lease, 0))
         } else {
             scene.draw_count_args_lease(self)
         };
@@ -112,7 +112,7 @@ impl SceneRenderer {
             return Ok(SceneDrawCountPlan::disabled());
         }
         let source = if self.lod_enabled {
-            lod.draw_count_args_lease(self)
+            lod.draw_count_args_lease(self).map(|lease| (lease, 0))
         } else {
             scene.draw_count_args_lease()
         };
@@ -134,7 +134,7 @@ impl SceneRenderer {
         &self,
         device: &wgpu::Device,
         mesh: &SceneMesh,
-        source: Option<&ResourceLease>,
+        source: Option<(&ResourceLease, u64)>,
         lod: &SceneLodPlan,
         demand: DrawCountDemand<'_>,
     ) -> Result<SceneDrawCountPlan, CanvasRenderError> {
@@ -169,7 +169,7 @@ impl SceneRenderer {
             )
         };
         let current = current.filter(|count| {
-            source.is_some_and(|lease| count.source_args_lease().same_allocation(lease))
+            source.is_some_and(|(lease, _)| count.source_args_lease().same_allocation(lease))
         });
         use super::super::draw_count::DrawCountRoute as Route;
         let route_flags = if let Some(count) = current {
@@ -182,7 +182,7 @@ impl SceneRenderer {
         if !active.iter().any(|v| *v) {
             return Ok(SceneDrawCountPlan::disabled());
         }
-        let source = source.ok_or(CanvasRenderError::InvalidSceneInstance {
+        let (source, depth_bytes) = source.ok_or(CanvasRenderError::InvalidSceneInstance {
             object_id: "__xor_draw_count".into(),
             reason: "活跃压缩必须具有同版producer Args凭证",
         })?;
@@ -217,11 +217,19 @@ impl SceneRenderer {
             });
         }
         let bins = u32::try_from(bins).map_err(|_| invalid_source())?;
-        let Some(replacement) =
+        let Some(mut replacement) =
             AdmittedDrawCountPlan::new(&device.limits(), kind, runs, bins, maximum.get(), budget)?
         else {
             return Ok(SceneDrawCountPlan::disabled());
         };
+        // 压缩只遍历三角形与边线前缀。物理 Buffer 的完整长度还包括本版分簇预写尾区。
+        // 由同一目录给出准确长度，禁止将配对检查放宽成只校验下限。
+        replacement.layout.source_args_bytes = replacement
+            .layout
+            .source_args_bytes
+            .checked_add(depth_bytes)
+            .ok_or_else(invalid_source)?;
+        replacement.layout.source_depth_bytes = depth_bytes;
         if source.bytes() != replacement.layout.source_args_bytes {
             return Err(invalid_source());
         }

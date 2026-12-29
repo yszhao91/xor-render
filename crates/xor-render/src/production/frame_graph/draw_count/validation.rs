@@ -25,6 +25,8 @@ impl DrawCountGraphLayout {
                 Some(DrawCountGraphSource::MeshLod) => lod == MeshLodGraphState::Render,
                 None => false,
             };
+            let depth = self.source_depth_bytes;
+            let expected = (u64::from(self.source_bins) * 40 * 16).checked_add(depth);
             let mut identities = std::collections::HashSet::new();
             let source = self.source_args.as_ref();
             source_valid
@@ -43,7 +45,10 @@ impl DrawCountGraphLayout {
                 && source.is_some_and(|b| {
                     b.allocation_id != 0
                         && b.usage == U::StorageIndirect
-                        && u64::from(self.source_bins).checked_mul(40 * 16) == Some(b.logical_bytes)
+                        && (depth == 0 || self.source == Some(DrawCountGraphSource::Visibility))
+                        && depth.is_multiple_of(Self::DEPTH_RUN_BYTES)
+                        && depth / Self::DEPTH_RUN_BYTES <= u64::from(self.source_bins)
+                        && expected == Some(b.logical_bytes)
                         && identities.insert(b.allocation_id)
                 })
                 && self.buffers.len() == 7

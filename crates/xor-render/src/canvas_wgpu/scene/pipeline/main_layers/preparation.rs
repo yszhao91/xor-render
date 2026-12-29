@@ -127,6 +127,7 @@ impl MainLayerStage {
                 self.legacy,
                 p.surface_sample_count(),
             );
+            let mut depth_only = None;
             let visible = (self.visible && k & 4 == 0).then(|| {
                 let draw = crate::canvas_wgpu::scene::visibility::raster::draw_layout(device);
                 let pl = pipeline_layout(
@@ -137,6 +138,24 @@ impl MainLayerStage {
                     &lighting_layout,
                     Some(&draw),
                 );
+                if k == 0 {
+                    use crate::canvas_wgpu::scene::pipeline::{passes, raster};
+                    depth_only = Some(passes::render_pipeline(
+                        device,
+                        "Xor clustered opaque depth",
+                        &shader,
+                        &pl,
+                        "vs_scene_visible",
+                        Some("fs_cluster_depth"),
+                        &passes::vertex_buffers(device),
+                        Some(crate::canvas_wgpu::scene::targets::HDR_FORMAT),
+                        Some(passes::camera_depth_state(true)),
+                        raster::primitive(false, false),
+                        None,
+                        None,
+                        p.surface_sample_count(),
+                    ));
+                }
                 SurfacePipelines::new(
                     device,
                     &shader,
@@ -157,6 +176,7 @@ impl MainLayerStage {
             });
             Some(MainLayerPart::Family(Box::new(MainLayerFamily {
                 shader,
+                depth_only,
                 material_layout,
                 lighting_layout,
                 surface,

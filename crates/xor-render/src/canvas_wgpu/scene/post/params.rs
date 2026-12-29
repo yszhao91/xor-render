@@ -2,7 +2,7 @@
 use super::PostProcessor;
 use crate::{
     canvas_wgpu::{uploads::FrameUploads, views::FrameViewsPlan},
-    production::{ProductionRendererConfig, SpatialAaMode, TonemapOperator},
+    production::{ProductionRendererConfig, SpatialAaMode},
 };
 use bytemuck::{Pod, Zeroable};
 
@@ -56,7 +56,7 @@ impl PostParams {
                 0.0,
             ],
             options: [
-                u32::from(config.tonemap == TonemapOperator::Reinhard),
+                config.tonemap as u32,
                 u32::from(config.spatial_aa != SpatialAaMode::Disabled),
                 0,
                 config.debug_view as u32,

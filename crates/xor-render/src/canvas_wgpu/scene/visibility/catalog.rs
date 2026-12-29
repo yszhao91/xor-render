@@ -9,6 +9,7 @@ mod aliases;
 #[cfg(test)]
 mod budget_tests;
 mod create;
+pub(in crate::canvas_wgpu::scene) mod depth;
 #[cfg(test)]
 mod indirect_tests;
 mod layout;
@@ -27,6 +28,7 @@ pub(in crate::canvas_wgpu::scene) struct VisibilityScene {
     pub(super) scan: super::scan::ScanLayout,
     pub(super) scratch: wgpu::Buffer,
     pub(super) scan_stages: wgpu::Buffer,
+    pub(in crate::canvas_wgpu::scene) depth_runs: Vec<depth::DepthRun>,
     pub(super) catalog: wgpu::Buffer,
     pub(super) visible: wgpu::Buffer,
     pub(super) args: wgpu::Buffer,

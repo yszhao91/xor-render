@@ -18,7 +18,7 @@ impl SceneResourcePlan {
     /// 完整场景替换只借原producer准入票据；尚未创建GPU Buffer。
     pub(in crate::canvas_wgpu::scene) fn draw_count_args_lease(
         &self,
-    ) -> Option<&crate::canvas_wgpu::resource_budget::ResourceLease> {
+    ) -> Option<(&crate::canvas_wgpu::resource_budget::ResourceLease, u64)> {
         self.visibility_plan
             .as_ref()
             .map(|plan| plan.draw_count_args_lease())

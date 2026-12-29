@@ -22,7 +22,12 @@ impl ShadowQuality {
 
 /// 生产管线使用的色调映射算子。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
 pub enum TonemapOperator {
-    Aces,
-    Reinhard,
+    Aces = 0,
+    Reinhard = 1,
+    /// 仅曝光和显示域裁切，用于参考色和直射光校准。
+    Linear = 2,
+    /// Khronos PBR Neutral，保留彩色材料的色相并压缩高光。
+    PbrNeutral = 3,
 }

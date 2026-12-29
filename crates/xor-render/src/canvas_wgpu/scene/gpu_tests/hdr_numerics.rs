@@ -40,6 +40,20 @@ fn mapped(value: f64, operator: TonemapOperator) -> u8 {
             / (value * (2.43 * value + 0.59) + 0.14))
             .clamp(0.0, 1.0),
         TonemapOperator::Reinhard => value / (1.0 + value),
+        TonemapOperator::Linear => value.clamp(0.0, 1.0),
+        // 该峰值夹具三通道等亮，因此只剩黑位与肩部的标量响应。
+        TonemapOperator::PbrNeutral => {
+            let grey = if value < 0.08 {
+                6.25 * value * value
+            } else {
+                value - 0.04
+            };
+            if grey <= 0.76 {
+                grey
+            } else {
+                1.0 - 0.0576 / (grey - 0.52)
+            }
+        }
     };
     srgb(linear)
 }
@@ -60,7 +74,12 @@ fn production_hdr_peak_and_post_units_match_independent_reference() {
     render_frame(&mut renderer, &device, &queue);
     let reference = 8.0 / (4.0 * std::f64::consts::PI * f64::from(0.04_f32).powi(4)) / 64.0;
     let center = 32 * 64 + 32;
-    for operator in [TonemapOperator::Aces, TonemapOperator::Reinhard] {
+    for operator in [
+        TonemapOperator::Aces,
+        TonemapOperator::Reinhard,
+        TonemapOperator::Linear,
+        TonemapOperator::PbrNeutral,
+    ] {
         for bloom in [false, true] {
             for ev in [-12.0_f32, 0.0, 12.0] {
                 let mut config = config;

@@ -1,7 +1,7 @@
 //! 已获准CPU计划的GPU创建；沿用mapped初始化和绑定布局，不暗中编码上传或更改算法。
 use super::super::{hierarchy::HierarchyState, raster::draw_layout};
-use super::VisibilityScene;
 use super::plan::AdmittedVisibilityMeshPlan;
+use super::VisibilityScene;
 use wgpu::util::DeviceExt;
 
 impl AdmittedVisibilityMeshPlan {
@@ -68,6 +68,7 @@ impl AdmittedVisibilityMeshPlan {
         });
         debug_assert_eq!(bases.size(), directory.bases.bytes());
         VisibilityScene {
+            depth_runs: plan.depth_runs,
             hierarchy: plan.tree.map(|tree| {
                 HierarchyState::new(
                     device,

@@ -39,6 +39,7 @@ fn layout(source: DrawCountGraphSource) -> DrawCountGraphLayout {
         entries: 4,
         runs: 1,
         source_bins: 4,
+        source_depth_bytes: 0,
         maximum_commands: 4,
         params_stride: 256,
         stage_stride: 256,
@@ -124,4 +125,25 @@ fn draw_count_graph_rejects_unpaired_roles_and_disabled_payloads() {
     assert!(DrawCountGraphLayout::default()
         .validate(config(), MeshLodGraphState::Disabled)
         .is_ok());
+}
+
+#[test]
+fn clustered_prefix_requires_exact_tail_size_and_rejects_lod_or_out_of_range() {
+    let run = DrawCountGraphLayout::DEPTH_RUN_BYTES;
+    let mut graph = layout(DrawCountGraphSource::Visibility);
+    let verify = |v: &DrawCountGraphLayout| v.validate(config(), MeshLodGraphState::Disabled);
+    let base = graph.source_args.as_ref().unwrap().logical_bytes;
+    graph.source_depth_bytes = run;
+    assert!(verify(&graph).is_err());
+    graph.source_args.as_mut().unwrap().logical_bytes = base + run;
+    verify(&graph).unwrap();
+    for size in [run - 20, 5 * run, u64::MAX] {
+        graph.source_depth_bytes = size;
+        graph.source_args.as_mut().unwrap().logical_bytes = base.saturating_add(size);
+        assert!(verify(&graph).is_err());
+    }
+    graph.source = Some(DrawCountGraphSource::MeshLod);
+    graph.source_depth_bytes = run;
+    graph.source_args.as_mut().unwrap().logical_bytes = base + run;
+    assert!(graph.validate(config(), MeshLodGraphState::Render).is_err());
 }

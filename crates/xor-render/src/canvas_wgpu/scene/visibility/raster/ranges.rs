@@ -74,3 +74,24 @@ impl VisibilityScene {
         pass.multi_draw_indexed_indirect(&self.args, offset, count);
     }
 }
+
+impl VisibilityScene {
+    /// 帧间复用与新建必须给 Count 提供同一尾区长度。
+    pub(in crate::canvas_wgpu::scene) fn depth_argument_bytes(&self) -> u64 {
+        self.depth_runs.len() as u64 * super::super::catalog::depth::DepthRun::ARGS_BYTES
+    }
+
+    /// 深度预写与主图共用实际可见引用和可见性版本的预算凭证。
+    pub(in crate::canvas_wgpu::scene) fn draw_depth_clusters(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        view: usize,
+        offset: u64,
+        uploads: &mut FrameUploads<'_>,
+    ) {
+        const N: usize = super::super::catalog::depth::PARTS;
+        self.retain_draw_resources(uploads);
+        pass.set_bind_group(3, &self.draw_bindings, &[0]);
+        pass.multi_draw_indexed_indirect(&self.args, offset + (view * N * 20) as u64, N as u32);
+    }
+}

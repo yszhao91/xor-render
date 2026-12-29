@@ -1,7 +1,7 @@
 //! 预算准入前只准备CPU批次/动态偏移/扫描选择器及空间树；拒绝时无GPU创建。
-use super::super::super::{MAX_VIEWPORTS, bounds::SceneBounds, mesh::SceneMesh};
-use super::super::IndirectIndexMode;
+use super::super::super::{bounds::SceneBounds, mesh::SceneMesh, MAX_VIEWPORTS};
 use super::super::hierarchy::SpatialTree;
+use super::super::IndirectIndexMode;
 use super::layout::VisibilityLayout;
 use crate::canvas_wgpu::CanvasRenderError;
 
@@ -11,6 +11,7 @@ pub(in crate::canvas_wgpu::scene) struct VisibilityMeshPlan {
     /// 原mapped-at-creation初始化不占FrameUploads暂存；不能把GPU容量误算为Copy payload。
     pub(in crate::canvas_wgpu::scene) staging_bytes: u64,
     pub(super) layout: VisibilityLayout,
+    pub(super) depth_runs: Vec<super::depth::DepthRun>,
     pub(super) catalog: Vec<[u32; 8]>,
     pub(super) bases: Vec<u8>,
     pub(super) stages: Vec<u8>,
@@ -34,8 +35,11 @@ impl AdmittedVisibilityMeshPlan {
     /// 配对未来真正Args分配；Count不以同容量冒充同版本资源。
     pub(in crate::canvas_wgpu::scene) fn draw_count_args_lease(
         &self,
-    ) -> &crate::canvas_wgpu::resource_budget::ResourceLease {
-        &self.leases.directory.args
+    ) -> (&crate::canvas_wgpu::resource_budget::ResourceLease, u64) {
+        (
+            &self.leases.directory.args,
+            self.plan.depth_runs.len() as u64 * super::depth::DepthRun::ARGS_BYTES,
+        )
     }
 }
 
@@ -70,7 +74,7 @@ impl VisibilityMeshPlan {
         spatial: bool,
         index_mode: IndirectIndexMode,
     ) -> Result<Self, CanvasRenderError> {
-        let layout = VisibilityLayout::new_with_mode(
+        let mut layout = VisibilityLayout::new_with_mode(
             limits,
             mesh.instances.len() as u64,
             mesh.base_bins.len() as u64,
@@ -112,6 +116,19 @@ impl VisibilityMeshPlan {
         if catalog.is_empty() {
             catalog.push([0; 8]);
         }
+        let depth_runs = super::depth::append(
+            mesh,
+            &mut layout,
+            &mut catalog,
+            budget - capacity_bytes,
+            limits,
+        );
+        let capacity_bytes = layout.capacity_bytes(
+            limits,
+            tree.as_ref().map_or(0, SpatialTree::gpu_bytes),
+            tree.as_ref().map_or(0, SpatialTree::stats_bytes),
+            budget,
+        )?;
         let mut bases = vec![0_u8; layout.sizes[3] as usize];
         if !index_mode.global_first_instance() {
             for view in 0..MAX_VIEWPORTS {
@@ -132,6 +149,7 @@ impl VisibilityMeshPlan {
             capacity_bytes,
             staging_bytes: 0,
             layout,
+            depth_runs,
             catalog,
             bases,
             stages,

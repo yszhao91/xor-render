@@ -80,9 +80,30 @@ impl GpuVisibility {
             ));
         }
         phases.push((scatter, scene.candidates, 0, GpuKernelPhase::ScatterVisible));
-        phases.push((arguments, scene.bins, 0, GpuKernelPhase::WriteArguments));
+        // 只有 GlobalFirstInstance 可产生分簇尾区。无分簇时继续使用不绑定 Hi-Z 的原参数管线。
+        let depth_args =
+            query
+                .filter(|_| !scene.depth_runs.is_empty())
+                .and_then(|(_, programs)| {
+                    if scene.hierarchy.is_some() {
+                        programs.spatial_args.as_ref()
+                    } else {
+                        Some(&programs.cluster_args)
+                    }
+                });
+        phases.push((
+            depth_args.unwrap_or(arguments),
+            scene.bins,
+            0,
+            GpuKernelPhase::WriteArguments,
+        ));
         let mut work = RenderWorkStats::default();
         for (pipeline, items, level, phase) in phases {
+            let reads_depth = matches!(
+                phase,
+                GpuKernelPhase::CullScan | GpuKernelPhase::TraverseHierarchy
+            ) || (phase == GpuKernelPhase::WriteArguments
+                && depth_args.is_some());
             let timestamp = timer
                 .as_deref_mut()
                 .and_then(|timer| timer.begin_kernel(encoder, phase, view, level as u32));
@@ -100,13 +121,8 @@ impl GpuVisibility {
                         (level as u64 * self.uniform_stride) as u32,
                     ],
                 );
-                if matches!(
-                    phase,
-                    GpuKernelPhase::CullScan | GpuKernelPhase::TraverseHierarchy
-                ) {
-                    if let Some((binding, _)) = query {
-                        pass.set_bind_group(1, &binding.group, &[]);
-                    }
+                if let Some((binding, _)) = query.filter(|_| reads_depth) {
+                    pass.set_bind_group(1, &binding.group, &[]);
                 }
                 let (x, y) = super::execution::dispatch(items, limit);
                 pass.dispatch_workgroups(x, y, 1);
@@ -116,13 +132,7 @@ impl GpuVisibility {
             }
             work.compute_dispatches += 1;
             work.pipeline_bind_calls += 1;
-            work.resource_bind_calls += 1 + u32::from(
-                query.is_some()
-                    && matches!(
-                        phase,
-                        GpuKernelPhase::CullScan | GpuKernelPhase::TraverseHierarchy
-                    ),
-            );
+            work.resource_bind_calls += 1 + u32::from(query.is_some() && reads_depth);
         }
         work.visibility_candidates = u64::from(scene.candidates);
         work

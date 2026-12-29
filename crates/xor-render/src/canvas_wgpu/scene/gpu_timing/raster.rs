@@ -151,6 +151,11 @@ impl RasterStudy {
         self.begin(p, family);
     }
 
+    /// 预写在主图着色之外单独查询，不能把二次提交的顶点和片元漏出工作量报表。
+    pub(in crate::canvas_wgpu::scene) fn clustered_depth(&mut self, p: &mut wgpu::RenderPass<'_>) {
+        self.begin(p, 3);
+    }
+
     fn begin(&mut self, p: &mut wgpu::RenderPass<'_>, family: usize) {
         if self.open && self.groups.last() == Some(&family) {
             return;
@@ -242,8 +247,15 @@ impl RasterStudy {
             }
             drop(bytes);
             mapped.unmap();
-            for (kind, [vs, primitives, rasterized, fs]) in
-                ["wind", "terrain", "other", "depth", "glass"].into_iter().zip(sums).take(if pass=="ScreenSurface" && detailed() {5} else {3})
+            let kinds = if pass == "ScreenSurface" && detailed() {
+                5
+            } else if pass == "HdrForward" && groups.contains(&3) {
+                4
+            } else {
+                3
+            };
+            for (kind, [vs, primitives, rasterized, fs]) in ["wind", "terrain", "other", "depth", "glass"]
+                .into_iter().zip(sums).take(kinds)
             {
                 eprintln!("[RasterStats] frame={frame} pass={pass} kind={kind} vs={vs} primitives={primitives} rasterized={rasterized} fs={fs}{scope}");
             }

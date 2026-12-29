@@ -28,6 +28,7 @@ pub(super) fn matches_current(
         && value.entries == catalog.command_count
         && value.runs == catalog.run_count
         && value.source_bins == catalog.bin_count
+        && value.source_depth_bytes == layout.source_depth_bytes
         && value.maximum_commands == catalog.max_count
         && value.params_stride == layout.params_stride
         && value.stage_stride == layout.scan_stage_stride
@@ -91,6 +92,7 @@ pub(super) fn layout(
         entries: catalog.command_count,
         runs: catalog.run_count,
         source_bins: catalog.bin_count,
+        source_depth_bytes: layout.source_depth_bytes,
         maximum_commands: catalog.max_count,
         params_stride: layout.params_stride,
         stage_stride: layout.scan_stage_stride,

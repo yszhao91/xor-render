@@ -4,7 +4,7 @@ fn debug_tool_color(color: vec3<f32>) -> vec3<f32> {
     if debug_view_mode() == 0u { return color; }
     // 工具保持显示色与作者曝光/曲线；数据模式统一不保留Bloom光晕。
     return display_transform(clamp_hdr_storage(color * HDR_STORAGE_SCALE) / HDR_STORAGE_SCALE, scene.shadow_params.w,
-        (scene.depth_grid.w & 8u) != 0u);
+        (scene.depth_grid.w >> 3u) & 3u);
 }
 fn debug_surface_color(input: SceneOutput, material: MaterialParams, sampled: vec4<f32>,
     normal: vec3<f32>, sampled_pbr: vec4<f32>, occlusion: f32) -> vec3<f32> {

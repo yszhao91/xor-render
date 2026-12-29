@@ -127,7 +127,12 @@ impl SceneRenderer {
                 weather,
                 shader_frame: shader_frame(view.camera, simulation_time_seconds),
                 shadow_params: [
-                    if self.config.shadows_enabled() {
+                    if self.config.shadows_enabled()
+                        && self.lighting.has_directional_shadow()
+                        && (self.indirect_index_mode
+                            != super::visibility::IndirectIndexMode::GlobalFirstInstance
+                            || !self.mesh.indirect_runs.shadows.is_empty())
+                    {
                         1.0
                     } else {
                         0.0
@@ -140,10 +145,8 @@ impl SceneRenderer {
             if view.profile != crate::canvas::RenderCanvasProfile::Cad
                 && self.config.debug_view != crate::production::DebugViewMode::Lit
             {
-                params.depth_grid[3] = self.config.debug_view as u32
-                    | (u32::from(
-                        self.config.tonemap == crate::production::TonemapOperator::Reinhard,
-                    ) << 3);
+                params.depth_grid[3] =
+                    self.config.debug_view as u32 | ((self.config.tonemap as u32) << 3);
                 params.shadow_params[3] = self.config.exposure_ev;
             }
             uploads.write(

@@ -59,7 +59,11 @@ pub(in crate::canvas_wgpu::scene::pipeline) fn render_pipeline_with_constants(
         vec![Some(wgpu::ColorTargetState {
             format,
             blend,
-            write_mask: wgpu::ColorWrites::ALL,
+            write_mask: if fragment_entry == Some("fs_cluster_depth") {
+                wgpu::ColorWrites::empty()
+            } else {
+                wgpu::ColorWrites::ALL
+            },
         })]
     });
     // 测试进程遇到驱动原生异常时，保留最后一个实际PSO边界。

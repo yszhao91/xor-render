@@ -34,6 +34,7 @@ fn count(source: DrawCountGraphSource) -> DrawCountGraphLayout {
         entries: 4,
         runs: 1,
         source_bins: 4,
+        source_depth_bytes: 0,
         maximum_commands: 4,
         params_stride: 256,
         stage_stride: 256,

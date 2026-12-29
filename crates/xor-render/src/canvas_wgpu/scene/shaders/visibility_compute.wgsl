@@ -155,6 +155,10 @@ fn write_arguments(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_wo
         args[dst] = Args(bin.index_count, count, bin.first_index, 0, first_instance);
         // 表面和可交换边线共享稳定引用段；各自的 index 范围与间接参数独立。
         args[dst + params.counts.y] = Args(bin.reserved.y, count, bin.reserved.x, 0, first_instance);
+        // 仅普通可见性版本拥有追加的深度命令。原始颜色、阴影与线框的地址都保持不动。
+        if !SHADOW_CASTERS && GLOBAL_FIRST_INSTANCE && bin.reserved.w != 0u {
+            depth_arguments(bin.reserved.zw, count, first_instance);
+        }
     }
 }
 
@@ -179,4 +183,27 @@ fn scatter_visible(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_wo
     let offset = global_count(draw + 1u) - global_count(bin.first) - 1u;
     // 保持批次内来源先后；不存在原子追加导致的重叠表面随机覆盖。
     visible[params.counts.w + bin.first + offset] = draw;
+}
+
+// 目录尾行以 8 个字存储世界包围盒和物理索引范围。每个视口有独立的 32 条深度命令。
+// 与原始主图共享同一可见实例段。分簇只决定提前建立深度的部分，不裁掉正式着色命令。
+fn cluster_center(row: Bin) -> vec3f {
+    return bitcast<vec3f>(vec3u(row.first, row.end, row.first_index));
+}
+fn depth_arguments(address: vec2u, count: u32, first_instance: u32) {
+    let start = cluster_center(bins[address.x]);
+    let finish = cluster_center(bins[address.x + 31u]);
+    // 透视按 clip.w 测距，正交使用反向 Z。
+    let delta = params.view_projection * vec4f(finish - start, 0.0);
+    let reverse = select((delta.w < 0.0), (delta.z > 0.0), delta.w == 0.0);
+    for (var i=0u; i<32u; i++) {
+        let row = bins[address.x + select(i, 31u-i, reverse)];
+        let center = cluster_center(row);
+        let extent = bitcast<vec3f>(row.reserved.xyz);
+        let guard = 0.00001 * (1.0 + length(abs(center) + extent));
+        let bound = Bounds(vec4f(center, 1.0), vec4f(extent, guard));
+        let live = count > 0u && in_frustum(bound) && occlusion_visible(bound);
+        args[address.y + params.counts.z*32u + i] =
+            Args(row.reserved.w, select(0u, count, live), row.index_count, 0, first_instance);
+    }
 }

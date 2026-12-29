@@ -1,6 +1,6 @@
 //! 只借原future参数写；不扫描稳态完整材质表或重新解释作者JSON。
 use super::{SceneUpdatePlan, UpdateKind};
-use crate::canvas_wgpu::scene::{SceneRenderer, environment::sheen_demand};
+use crate::canvas_wgpu::scene::{environment::sheen_demand, SceneRenderer};
 impl SceneUpdatePlan {
     /// 原绑定族与当前/未来mesh同版；数值写不改变声明类型或绑定key。
     pub(in crate::canvas_wgpu) fn main_layer_demand(
@@ -17,6 +17,14 @@ impl SceneUpdatePlan {
             ao,
             probes,
             style,
+        )
+        .with_depth_runs(
+            !current.lod_enabled
+                && current
+                    .visibility
+                    .as_ref()
+                    .and_then(|gpu| gpu.scene.as_ref())
+                    .is_some_and(|scene| !scene.depth_runs.is_empty()),
         )
     }
     pub(in crate::canvas_wgpu::scene) fn sheen_draw_count(&self, current: &SceneRenderer) -> usize {

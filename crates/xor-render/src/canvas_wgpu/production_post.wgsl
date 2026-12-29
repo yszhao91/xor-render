@@ -91,13 +91,11 @@ fn tonemapped_color(uv: vec2<f32>) -> vec3<f32> {
     let hdr = textureSample(source_texture, linear_sampler, isolated_uv).rgb;
     // 数据沿真实HDR存储单位还原，不加曝光、Bloom或显示曲线。
     if params.options.w != 0u { return clamp(hdr / HDR_STORAGE_SCALE, vec3<f32>(0.0), vec3<f32>(1.0)); }
-    let bloom = textureSample(bloom_texture, linear_sampler, isolated_uv).rgb;
-    let exposed = ((hdr + bloom * params.exposure_bloom.w) / HDR_STORAGE_SCALE) * exp2(params.exposure_bloom.x);
-    var mapped = aces(exposed);
-    if params.options.x == 1u {
-        mapped = exposed / (vec3<f32>(1.0) + exposed);
+    var combined = hdr;
+    if params.exposure_bloom.w != 0.0 {
+        combined += textureSampleLevel(bloom_texture, linear_sampler, isolated_uv, 0.0).rgb * params.exposure_bloom.w;
     }
-    return mapped;
+    return display_transform(combined / HDR_STORAGE_SCALE, params.exposure_bloom.x, params.options.x);
 }
 
 @fragment

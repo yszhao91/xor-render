@@ -12,6 +12,7 @@ pub(in crate::canvas_wgpu) use demand::MainLayerDemand;
 #[cfg_attr(test, derive(Clone))]
 pub(super) struct MainLayerFamily {
     shader: wgpu::ShaderModule,
+    depth_only: Option<wgpu::RenderPipeline>,
     pub material_layout: wgpu::BindGroupLayout,
     pub lighting_layout: wgpu::BindGroupLayout,
     surface: SurfacePipelines,
@@ -51,6 +52,7 @@ impl MainLayerStage {
             })
             .sum::<u32>()
             * if self.legacy { 8 } else { 4 }
+            + u32::from(self.new[0] && self.visible)
     }
 }
 impl super::ScenePipelines {

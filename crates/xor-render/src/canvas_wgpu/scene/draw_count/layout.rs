@@ -4,12 +4,12 @@ mod checks;
 
 pub(in crate::canvas_wgpu::scene) use abi::{DrawCountParams, DrawCountScanStage};
 
+use super::catalog::CatalogShape;
 #[cfg(test)]
 use super::DrawCountCatalog;
-use super::catalog::CatalogShape;
 use crate::canvas_wgpu::{
+    scene::{visibility::scan::ScanLayout, MAX_VIEWPORTS},
     CanvasRenderError,
-    scene::{MAX_VIEWPORTS, visibility::scan::ScanLayout},
 };
 use checks::{add, check, mul, overflow};
 
@@ -23,6 +23,8 @@ pub(in crate::canvas_wgpu::scene) struct DrawCountLayout {
     pub(in crate::canvas_wgpu::scene) stage_count: u32,
     /// 实际source factory必须来自同B producer；这项只验证，不重复收费。
     pub(in crate::canvas_wgpu::scene) source_args_bytes: u64,
+    /// 同一分配中的可选深度命令，单位 B。只在普通可见性域存在。
+    pub(in crate::canvas_wgpu::scene) source_depth_bytes: u64,
 }
 
 impl DrawCountLayout {
@@ -135,6 +137,7 @@ impl DrawCountLayout {
             scan_stage_stride,
             stage_count,
             source_args_bytes,
+            source_depth_bytes: 0,
         })
     }
 }
