@@ -25,6 +25,38 @@ impl SurfacePipelines {
             legacy,
             sample_count,
             0,
+            false,
+        )
+    }
+
+    pub(in crate::canvas_wgpu::scene) fn has_slot(&self, slot: u8) -> bool {
+        self.primary[usize::from(slot)].is_some()
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "沿用同一布局与受预算约束的槽掩码"
+    )]
+    pub(in crate::canvas_wgpu::scene::pipeline) fn for_layer(
+        device: &wgpu::Device,
+        shader: &wgpu::ShaderModule,
+        layout: &wgpu::PipelineLayout,
+        visible: bool,
+        legacy: bool,
+        sample_count: u32,
+        basic: bool,
+        mask: u8,
+    ) -> Self {
+        Self::create_slots(
+            device,
+            shader,
+            layout,
+            mask,
+            visible,
+            legacy,
+            sample_count,
+            0,
+            basic,
         )
     }
 
@@ -88,6 +120,7 @@ impl SurfacePipelines {
             self.disabled.is_some(),
             sample_count,
             contour_mask,
+            false,
         )
     }
 
@@ -111,6 +144,7 @@ impl SurfacePipelines {
             legacy,
             sample_count,
             0,
+            false,
         )
     }
 
@@ -127,6 +161,7 @@ impl SurfacePipelines {
         legacy: bool,
         sample_count: u32,
         contour_mask: u8,
+        basic: bool,
     ) -> Self {
         let create = |ambient| {
             std::array::from_fn(|index| {
@@ -141,6 +176,7 @@ impl SurfacePipelines {
                             ambient,
                             transparent: false,
                             contour_mask,
+                            basic,
                             sample_count,
                         },
                     )
@@ -212,6 +248,7 @@ pub(in crate::canvas_wgpu::scene::pipeline) struct RasterVariant {
     pub ambient: Option<bool>,
     pub transparent: bool,
     pub contour_mask: u8,
+    pub basic: bool,
     pub sample_count: u32,
 }
 
@@ -233,5 +270,6 @@ pub(in crate::canvas_wgpu::scene::pipeline) fn create_variant(
         variant.transparent,
         variant.sample_count,
         variant.contour_mask,
+        variant.basic,
     )
 }

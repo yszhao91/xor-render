@@ -20,7 +20,31 @@ fn shader_specialization_preserves_material_rows_and_all_view_features() {
                     let source = crate::canvas_wgpu::scene::fog::source::finalize(&source);
                     let product = specialize(source.clone(), true, false);
                     assert!(!product.contains("let direct_only ="));
-                    let source = specialize(source, true, true);
+                    let mut source = product;
+                    if full {
+                        receiver::specialize(&mut source);
+                        let body = source
+                            .split_once("fn fs_scene(")
+                            .unwrap()
+                            .1
+                            .split_once("\n}")
+                            .unwrap()
+                            .0;
+                        assert_eq!(body.matches("evaluate_light(").count(), 1);
+                        assert!(body.contains("if dry_receiver"));
+                    }
+                    vertex::narrow(&mut source);
+                    for name in ["BasicInput", "BasicOutput"] {
+                        let fields = source
+                            .split_once(&format!("struct {name} {{"))
+                            .unwrap()
+                            .1
+                            .split_once('}')
+                            .unwrap()
+                            .0;
+                        assert!(!fields.contains("tangent:") && !fields.contains("uv:"));
+                        assert!(fields.contains("color:") && fields.contains("normal:"));
+                    }
                     assert_eq!(source.contains("let direct_only ="), full);
                     let module = wgpu::naga::front::wgsl::parse_str(&source)
                         .unwrap_or_else(|error| panic!("{}", error.emit_to_string(&source)));

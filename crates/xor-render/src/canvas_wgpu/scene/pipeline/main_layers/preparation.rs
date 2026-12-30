@@ -3,6 +3,33 @@ use super::super::{bindings::layout, EnvironmentPipelineFlavor, ScenePipelines};
 use super::*;
 use crate::canvas_wgpu::CanvasRenderError;
 impl ScenePipelines {
+    pub(in crate::canvas_wgpu::scene) fn publish_main_layers(
+        &mut self,
+        c: Option<MainLayerCandidate>,
+    ) {
+        if let Some(c) = c {
+            for (slot, part) in self.main_layers.iter_mut().zip(c.0) {
+                match part {
+                    Some(MainLayerPart::Family(f)) => {
+                        assert!(slot.is_none());
+                        *slot = Some(f);
+                    }
+                    Some(MainLayerPart::Slots(parts)) => {
+                        let f = slot.as_mut().unwrap();
+                        let [direct, visible] = *parts;
+                        if let Some(v) = direct {
+                            f.surface.publish_missing(v);
+                        }
+                        if let Some(v) = visible {
+                            f.visible.as_mut().unwrap().publish_missing(v);
+                        }
+                    }
+                    Some(MainLayerPart::Blend(b)) => slot.as_mut().unwrap().transparent = Some(*b),
+                    None => {}
+                }
+            }
+        }
+    }
     pub(in crate::canvas_wgpu::scene) fn stage_main_layers(
         &self,
         device: &wgpu::Device,
@@ -27,14 +54,16 @@ impl ScenePipelines {
                     .as_ref()
                     .is_none_or(|f| f.transparent.is_none());
         }
-        let untextured = self.requests_untextured(d);
+        let basic_slots = self.missing_basic(d);
+        let untextured = basic_slots != [0; 2];
         Ok(
             (untextured || new.iter().chain(&blend).any(|v| *v)).then_some(MainLayerStage {
                 new,
                 blend,
                 visible: self.visible.is_some(),
                 legacy: self.environment_flavor == EnvironmentPipelineFlavor::LegacyModes,
-                untextured,
+                basic_slots,
+                basic_depth: untextured && self.visible.is_some() && self.main_layers[0].is_none(),
             }),
         )
     }
@@ -60,6 +89,41 @@ impl MainLayerStage {
                     self.legacy,
                     p.surface_sample_count(),
                 ))));
+            }
+            let basic =
+                k == 0 && super::untextured::narrow_vertices(p.specializes_default_optics());
+            if k == 0 {
+                if let Some(f) = p.main_layers[0].as_ref() {
+                    // 只编译新增槽。管线布局借用已发布资源，未获准的槽在绘制端仍走完整通用材质。
+                    let slots = std::array::from_fn(|index| {
+                        let mask = self.basic_slots[index];
+                        if mask == 0 {
+                            return None;
+                        }
+                        let draw = (index == 1).then(|| {
+                            crate::canvas_wgpu::scene::visibility::raster::draw_layout(device)
+                        });
+                        let pl = pipeline_layout(
+                            device,
+                            p,
+                            0,
+                            &f.material_layout,
+                            &f.lighting_layout,
+                            draw.as_ref(),
+                        );
+                        Some(SurfacePipelines::for_layer(
+                            device,
+                            &f.shader,
+                            &pl,
+                            index == 1,
+                            self.legacy,
+                            p.surface_sample_count(),
+                            basic,
+                            mask,
+                        ))
+                    });
+                    return Some(MainLayerPart::Slots(Box::new(slots)));
+                }
             }
             let source = if k == 0 {
                 super::untextured::compose(
@@ -117,13 +181,15 @@ impl MainLayerStage {
                     k & 64 != 0,
                 );
             let pl = pipeline_layout(device, p, k, &material_layout, &lighting_layout, None);
-            let surface = SurfacePipelines::new(
+            let surface = SurfacePipelines::for_layer(
                 device,
                 &shader,
                 &pl,
                 false,
                 self.legacy,
                 p.surface_sample_count(),
+                basic,
+                if k == 0 { self.basic_slots[0] } else { 15 },
             );
             let mut depth_only = None;
             let visible = (self.visible && k & 4 == 0).then(|| {
@@ -145,7 +211,7 @@ impl MainLayerStage {
                         &pl,
                         "vs_scene_visible",
                         Some("fs_cluster_depth"),
-                        &passes::vertex_buffers(device),
+                        &passes::surface_buffers(device, basic),
                         Some(crate::canvas_wgpu::scene::targets::HDR_FORMAT),
                         Some(passes::camera_depth_state(true)),
                         raster::primitive(false, false),
@@ -154,13 +220,15 @@ impl MainLayerStage {
                         p.surface_sample_count(),
                     ));
                 }
-                SurfacePipelines::new(
+                SurfacePipelines::for_layer(
                     device,
                     &shader,
                     &pl,
                     true,
                     self.legacy,
                     p.surface_sample_count(),
+                    basic,
+                    if k == 0 { self.basic_slots[1] } else { 15 },
                 )
             });
             let transparent = self.blend[k].then(|| {

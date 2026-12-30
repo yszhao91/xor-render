@@ -18,4 +18,6 @@ pub(in crate::canvas_wgpu::scene) use render_pipeline::render_pipeline;
 pub(in crate::canvas_wgpu::scene) use scene::scene_pipeline;
 pub(in crate::canvas_wgpu::scene) use shadow::shadow_pipeline;
 use shadow_depth::shadow_depth_state;
-pub(in crate::canvas_wgpu::scene) use vertex_layout::{position_layout, vertex_buffers};
+pub(in crate::canvas_wgpu::scene) use vertex_layout::{
+    position_layout, surface_buffers, vertex_buffers,
+};

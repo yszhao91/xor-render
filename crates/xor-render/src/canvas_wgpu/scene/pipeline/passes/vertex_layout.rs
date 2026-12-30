@@ -40,3 +40,20 @@ pub(in crate::canvas_wgpu::scene) fn position_layout() -> wgpu::VertexBufferLayo
         }],
     }
 }
+
+/// 只声明位置、法线、颜色。保留原 72 B 跨距与实例槽，避免复制网格和破坏属性偏移。
+pub(in crate::canvas_wgpu::scene) fn surface_buffers(
+    device: &wgpu::Device,
+    basic: bool,
+) -> Vec<wgpu::VertexBufferLayout<'static>> {
+    const BASIC: [wgpu::VertexAttribute; 3] = [
+        SceneVertex::ATTRIBUTES[0],
+        SceneVertex::ATTRIBUTES[1],
+        SceneVertex::ATTRIBUTES[3],
+    ];
+    let mut buffers = vertex_buffers(device);
+    if basic {
+        buffers[0].attributes = &BASIC;
+    }
+    buffers
+}

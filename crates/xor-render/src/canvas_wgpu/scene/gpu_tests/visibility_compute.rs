@@ -81,7 +81,7 @@ fn frustum_compute_outputs_exact_counts_and_original_references_at_dispatch_boun
         assert_eq!(
             work.compute_dispatches,
             2 * (if count <= 64 {
-                3
+                1
             } else if count <= 4096 {
                 4
             } else if count <= 262144 {
@@ -115,7 +115,7 @@ fn frustum_compute_outputs_exact_counts_and_original_references_at_dispatch_boun
             let edge = read_buffer(&device, &queue, args, view * 40 + 20, 20);
             assert_eq!(
                 edge,
-                vec![60, expected.len() as u32, 36, 0, 0],
+                vec![12 * 2, expected.len() as u32, 36, 0, 0],
                 "边线使用独立 index ABI 并共享可见实例：N={count} view={view}"
             );
             if expected.is_empty() {

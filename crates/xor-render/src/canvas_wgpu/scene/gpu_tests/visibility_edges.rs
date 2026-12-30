@@ -67,7 +67,8 @@ fn visible_edges_and_highlight_delta_match_direct_images_without_hidden_work() {
                 "没有高亮不能提交整场景线"
             );
         } else {
-            assert_eq!(direct.diagnostics().work.submitted_lines, 257 * 30);
+            // 内建立方体只提交十二条模型棱，面内对角线及硬法线拆点不增加边数。
+            assert_eq!(direct.diagnostics().work.submitted_lines, 257 * 12);
         }
     }
     // 全选同色可交换；单选混色走来源有序入口，悬停/清除也不重新装配几何。

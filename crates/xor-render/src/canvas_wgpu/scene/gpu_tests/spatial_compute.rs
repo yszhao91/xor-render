@@ -205,7 +205,7 @@ fn spatial_request_degrades_to_real_linear_path_at_seven_storage_buffers() {
         .degradations
         .iter()
         .any(|reason| reason.contains("空间遍历")));
-    assert_eq!(d.work.compute_dispatches, 3);
+    assert_eq!(d.work.compute_dispatches, 1);
     assert!(d.work.indirect_indexed_draw_calls > 0);
     assert_eq!(d.scene_buffer_memory.spatial_capacity_bytes, 0);
 }

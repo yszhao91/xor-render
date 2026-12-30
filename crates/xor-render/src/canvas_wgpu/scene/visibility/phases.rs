@@ -1,4 +1,4 @@
-//! 实际分派与 kernel 计时；每阶段独立 pass，禁止用局部屏障代替设备依赖。
+//! 实际分派与 kernel 计时；单组可共享屏障，跨组依赖仍分开编码。
 use super::{GpuVisibility, VisibilityScene};
 use crate::canvas_wgpu::scene::gpu_timing::GpuFrameTimer;
 use crate::production::{GpuKernelPhase, RenderWorkStats};
@@ -21,6 +21,10 @@ impl GpuVisibility {
             &super::super::occlusion_consumer::OcclusionQueryPrograms,
         )>,
     ) -> RenderWorkStats {
+        let fused = self.compute.fuse_small
+            && scene.hierarchy.is_none()
+            && query.is_none()
+            && fits_group(scene.candidates, scene.bins);
         let mut phases = Vec::new();
         let (scan, scatter, arguments) = if let Some(hierarchy) = &scene.hierarchy {
             let pipelines = self.hierarchy_compute.as_ref().expect("空间设备管线");
@@ -63,7 +67,11 @@ impl GpuVisibility {
                 query.map_or(&self.compute.cull, |(_, p)| &p.flat),
                 scene.candidates,
                 0,
-                GpuKernelPhase::CullScan,
+                if fused {
+                    GpuKernelPhase::CullScatterArguments
+                } else {
+                    GpuKernelPhase::CullScan
+                },
             ));
             (
                 &self.compute.scan,
@@ -71,15 +79,6 @@ impl GpuVisibility {
                 &self.compute.arguments,
             )
         };
-        for level in 1..scene.scan.count {
-            phases.push((
-                scan,
-                scene.scan.levels[level][1],
-                level,
-                GpuKernelPhase::ScanLevels,
-            ));
-        }
-        phases.push((scatter, scene.candidates, 0, GpuKernelPhase::ScatterVisible));
         // 只有 GlobalFirstInstance 可产生分簇尾区。无分簇时继续使用不绑定 Hi-Z 的原参数管线。
         let depth_args =
             query
@@ -91,12 +90,23 @@ impl GpuVisibility {
                         Some(&programs.cluster_args)
                     }
                 });
-        phases.push((
-            depth_args.unwrap_or(arguments),
-            scene.bins,
-            0,
-            GpuKernelPhase::WriteArguments,
-        ));
+        if !fused {
+            for level in 1..scene.scan.count {
+                phases.push((
+                    scan,
+                    scene.scan.levels[level][1],
+                    level,
+                    GpuKernelPhase::ScanLevels,
+                ));
+            }
+            phases.push((scatter, scene.candidates, 0, GpuKernelPhase::ScatterVisible));
+            phases.push((
+                depth_args.unwrap_or(arguments),
+                scene.bins,
+                0,
+                GpuKernelPhase::WriteArguments,
+            ));
+        }
         let mut work = RenderWorkStats::default();
         for (pipeline, items, level, phase) in phases {
             let reads_depth = matches!(
@@ -137,4 +147,15 @@ impl GpuVisibility {
         work.visibility_candidates = u64::from(scene.candidates);
         work
     }
+}
+
+// 线性可见性入口提前排除了空目录，两个上限必须同时满足。
+fn fits_group(candidates: u32, bins: u32) -> bool {
+    (1..=64).contains(&candidates) && (1..=64).contains(&bins)
+}
+
+#[test]
+fn fusion_never_crosses_a_workgroup() {
+    assert!(fits_group(1, 1) && fits_group(64, 64) && fits_group(64, 1));
+    assert!(!fits_group(65, 1) && !fits_group(1, 65) && !fits_group(0, 1));
 }

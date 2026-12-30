@@ -1,5 +1,6 @@
 //! 实际帧计数与延迟时间戳回读合同。
 use super::*;
+mod vertex_fetch;
 #[test]
 #[ignore = "真实 GPU 专项：cargo test -p xor-render --features wgpu-backend gpu_tests -- --ignored --nocapture"]
 fn actual_pass_stats_and_delayed_gpu_samples_follow_encoded_frames() {
@@ -26,17 +27,31 @@ fn actual_pass_stats_and_delayed_gpu_samples_follow_encoded_frames() {
     render_frame(&mut renderer, &device, &queue);
     let first = renderer.diagnostics().clone();
     assert_eq!(first.frame_index, 1);
-    assert_eq!(first.cpu_pass_timings.len(), 8);
+    let sequence = first
+        .cpu_pass_timings
+        .iter()
+        .map(|t| t.pass)
+        .collect::<Vec<_>>();
     assert_eq!(
-        first.cpu_pass_timings[1].pass,
-        ProductionPass::LocalLightTiles
+        sequence,
+        [
+            ProductionPass::SceneUpload,
+            ProductionPass::GpuVisibility,
+            ProductionPass::LocalLightTiles,
+            ProductionPass::ShadowMap,
+            ProductionPass::HdrForward,
+            ProductionPass::BloomExtract,
+            ProductionPass::BloomBlurHorizontal,
+            ProductionPass::BloomBlurVertical,
+            ProductionPass::Tonemap,
+        ]
     );
-    assert_eq!(first.cpu_pass_timings[1].work.compute_dispatches, 0);
-    assert_eq!(first.cpu_pass_timings[0].work.compute_dispatches, 3);
+    assert_eq!(first.cpu_pass_timings[2].work.compute_dispatches, 0);
+    assert_eq!(first.cpu_pass_timings[1].work.compute_dispatches, 1);
     assert_eq!(first.work.indirect_indexed_draw_calls, 2);
     assert!(first.gpu_samples.is_empty());
-    assert_eq!(first.uploaded_instance_bytes, 176);
-    assert_eq!(first.cpu_pass_timings[0].work.draw_calls, 0);
+    assert_eq!(first.uploaded_instance_bytes, 112 + 16 + 16 + 48);
+    assert_eq!(first.cpu_pass_timings[1].work.draw_calls, 0);
     // HDR: sky + 表面 + 边线；Bloom 三次 + Tonemap，不包含无投影物的 draw。
     assert_eq!(first.draw_calls, 7);
     assert_eq!(first.triangles, 5); // CPU 只知道直接绘制的全屏三角，间接表面数未回读。
@@ -47,23 +62,15 @@ fn actual_pass_stats_and_delayed_gpu_samples_follow_encoded_frames() {
     assert_eq!(second.frame_index, 2);
     assert_eq!(second.scene_upload_bytes(), 0);
     assert_eq!(second.draw_calls, 6);
-    assert_eq!(second.work.compute_dispatches, 3); // 纯线框仍消费 GPU 可见段。
+    assert_eq!(second.work.compute_dispatches, 1); // 纯线框仍消费 GPU 可见段。
     assert_eq!(second.triangles, 5);
     assert_eq!(second.gpu_samples.len(), 1);
     let gpu = &second.gpu_samples[0];
     assert_eq!(gpu.frame_index, 1);
-    assert_eq!(gpu.kernels.len(), 3);
+    assert_eq!(gpu.kernels.len(), 1);
     assert_eq!(
         gpu.kernels[0].phase,
-        crate::production::GpuKernelPhase::CullScan
-    );
-    assert_eq!(
-        gpu.kernels[1].phase,
-        crate::production::GpuKernelPhase::ScatterVisible
-    );
-    assert_eq!(
-        gpu.kernels[2].phase,
-        crate::production::GpuKernelPhase::WriteArguments
+        crate::production::GpuKernelPhase::CullScatterArguments
     );
     assert!(gpu
         .kernels

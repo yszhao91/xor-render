@@ -63,8 +63,9 @@ impl SceneRenderer {
         } else if glass {
             self.pipelines.glass_surface(k & 3)
         } else {
-            if let Some(surface) = self.pipelines.untextured_surface(visible).filter(|_| {
-                k == 0
+            if let Some(surface) = self.pipelines.untextured_surface(visible).filter(|slots| {
+                slots.has_slot(raster)
+                    && k == 0
                     && (default_optics || !self.pipelines.specializes_default_optics())
                     && key.untextured_builtin()
             }) {

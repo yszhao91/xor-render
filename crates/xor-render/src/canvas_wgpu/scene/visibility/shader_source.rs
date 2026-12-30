@@ -1,10 +1,15 @@
-//! 线性/空间实际Compute共用对象32B定义，不在消费者复制身份ABI。
+//! 线性/空间实际Compute共用对象48B定义，不在消费者复制身份ABI。
 pub(in crate::canvas_wgpu::scene) fn source(spatial: bool) -> String {
     source_with_occlusion(spatial, false)
 }
 pub(in crate::canvas_wgpu::scene) fn source_with_occlusion(spatial: bool, query: bool) -> String {
     [
         include_str!("../shaders/object_metadata.wgsl"),
+        if spatial || query {
+            "const FUSE_SMALL = false;"
+        } else {
+            "override FUSE_SMALL: bool = false;"
+        },
         include_str!("../shaders/visibility_compute.wgsl"),
         &include_str!("../shaders/hlod_cut.wgsl")
             .replace("HLOD_RESERVED", "reserved")

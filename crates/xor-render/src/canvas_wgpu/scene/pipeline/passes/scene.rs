@@ -1,7 +1,7 @@
 //! 主表面变体沿同一反向相机深度；透明排序/Blend状态保持原合同。
 use super::super::super::targets::HDR_FORMAT;
 use super::render_pipeline::render_pipeline_with_constants;
-use super::{camera_depth_state, vertex_buffers};
+use super::{camera_depth_state, surface_buffers};
 
 #[allow(clippy::too_many_arguments)]
 pub(in crate::canvas_wgpu::scene) fn scene_pipeline(
@@ -15,6 +15,7 @@ pub(in crate::canvas_wgpu::scene) fn scene_pipeline(
     transparent: bool,
     sample_count: u32,
     contour_mask: u8,
+    basic: bool,
 ) -> wgpu::RenderPipeline {
     // 透明只测试相机反向深度，禁止写深度阻断后续透明层。
     let depth = camera_depth_state(!transparent);
@@ -30,7 +31,7 @@ pub(in crate::canvas_wgpu::scene) fn scene_pipeline(
             "vs_scene"
         },
         Some("fs_scene"),
-        &vertex_buffers(device),
+        &surface_buffers(device, basic),
         Some(HDR_FORMAT),
         Some(depth),
         primitive,

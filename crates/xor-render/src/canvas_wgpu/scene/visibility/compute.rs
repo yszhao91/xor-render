@@ -1,6 +1,7 @@
 //! 剔除与局部扫描、逐级块和扫描、有序散射及独立参数生成的实际 Compute 管线。
 use crate::canvas_wgpu::initialization::timing::CreationTiming;
 pub(in crate::canvas_wgpu::scene) struct VisibilityCompute {
+    pub(super) fuse_small: bool,
     pub(in crate::canvas_wgpu::scene) layout: wgpu::BindGroupLayout,
     pub(in crate::canvas_wgpu::scene) scatter: wgpu::ComputePipeline,
     pub(in crate::canvas_wgpu::scene) scan: wgpu::ComputePipeline,
@@ -31,6 +32,10 @@ impl VisibilityCompute {
         shadow: bool,
         mut timing: Option<&mut CreationTiming>,
     ) -> Self {
+        // 仅常规线性主图共享原剔除 PSO。阴影、层级、Hi-Z 继续用原阶段合同。
+        let fuse_small = !shadow
+            && !(cfg!(debug_assertions)
+                && std::env::var_os("XOR_RENDER_SPLIT_SMALL").is_some_and(|v| v == "1"));
         let layout = CreationTiming::factory(
             timing.as_deref_mut(),
             "visibility",
@@ -83,7 +88,10 @@ impl VisibilityCompute {
                 entry,
                 || {
                     let mut constants = vec![("SHADOW_CASTERS", if shadow { 1.0 } else { 0.0 })];
-                    if entry == "write_arguments" {
+                    if entry == "cull_scan" {
+                        constants.push(("FUSE_SMALL", f64::from(u8::from(fuse_small))));
+                    }
+                    if entry == "write_arguments" || (entry == "cull_scan" && fuse_small) {
                         constants.extend_from_slice(index_mode.constants());
                     }
                     device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
@@ -92,7 +100,7 @@ impl VisibilityCompute {
                         module: &shader,
                         entry_point: Some(entry),
                         compilation_options: wgpu::PipelineCompilationOptions {
-                            // 只有参数生成改变地址；扫描/散射的真实可见来源布局保持不变。
+                            // 融合入口也生成参数，必须携带同一 first_instance 模式。
                             constants: &constants,
                             ..Default::default()
                         },
@@ -102,6 +110,7 @@ impl VisibilityCompute {
             )
         };
         Self {
+            fuse_small,
             scatter: pipeline("scatter_visible", timing.as_deref_mut()),
             scan: pipeline("scan_levels", timing.as_deref_mut()),
             cull: pipeline("cull_scan", timing.as_deref_mut()),

@@ -52,6 +52,8 @@ pub enum GpuKernelPhase {
     DrawCountClassify,
     DrawCountScanLevels,
     DrawCountScatter,
+    /// 单工作组一次完成剔除、前缀、有序散射和间接命令写入。
+    CullScatterArguments,
 }
 
 #[cfg(feature = "wgpu-backend")]
@@ -79,6 +81,7 @@ impl GpuKernelPhase {
             Self::ClearSpatialFlags
             | Self::TraverseHierarchy
             | Self::ScanFlags
+            | Self::CullScatterArguments
             | Self::CullScan
             | Self::ScanLevels
             | Self::ScatterVisible

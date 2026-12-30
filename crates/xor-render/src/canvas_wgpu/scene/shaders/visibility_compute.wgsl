@@ -114,6 +114,16 @@ fn cull_scan(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgrou
     let draw = linear_id(id, groups);
     let sum = inclusive_scan(visibility_flag(draw), local);
     if draw < params.counts.x { prefix[draw] = sum; }
+    // 只有一个工作组时，所有 lane（包括尾部）在同一个屏障相遇。
+    // 有序散射和间接命令只读同一份前缀，写各自的输出，无需设备级二次同步。
+    // FXC 不能证明运行期计数一致。屏障只受编译期常量控制，所有线程均先同步。
+    if FUSE_SMALL {
+        storageBarrier();
+        if params.counts.x <= 64u && params.counts.y <= 64u {
+            scatter_draw(draw);
+            emit_bin(draw);
+        }
+    }
 }
 
 // 每块尾部已有完整块和；更高层只扫描这些块和，不让单线程串行遍历全部候选。
@@ -145,7 +155,10 @@ fn global_count(end: u32) -> u32 {
 
 @compute @workgroup_size(64)
 fn write_arguments(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {
-    let draw = linear_id(id, groups);
+    emit_bin(linear_id(id, groups));
+}
+
+fn emit_bin(draw: u32) {
     if draw < params.counts.y {
         let bin = bins[draw];
         let dst = params.counts.z * params.counts.y * 2u + draw;
@@ -165,7 +178,10 @@ fn write_arguments(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_wo
 // N 规模搬运不承载 B 规模参数分支；两个独立 pass 都只读已完成的扫描结果。
 @compute @workgroup_size(64)
 fn scatter_visible(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {
-    let draw = linear_id(id, groups);
+    scatter_draw(linear_id(id, groups));
+}
+
+fn scatter_draw(draw: u32) {
     if draw >= params.counts.x { return; }
     var previous = 0u;
     if draw % 64u != 0u { previous = prefix[draw - 1u]; }

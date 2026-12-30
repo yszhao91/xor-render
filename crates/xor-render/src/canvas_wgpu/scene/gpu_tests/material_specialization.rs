@@ -174,3 +174,55 @@ fn default_optics_switches_match_generic_and_failed_full_keeps_old_class() {
         }
     }
 }
+
+#[test]
+#[ignore = "真实 GPU：补齐缺槽的事务性与预算不足的等质量回退"]
+fn basic_raster_slots_grow_on_demand() {
+    let (device, queue) = device(false);
+    let (mut scene, assets) = fixture(6);
+    let make = |limit| {
+        let mut r = WgpuCanvasRenderer::with_config(
+            &device,
+            FORMAT,
+            1,
+            ProductionRendererConfig {
+                scene_optional_pipeline_limit: limit,
+                ..config()
+            },
+        );
+        r.set_assets(&assets);
+        r
+    };
+    let mut reference = make(0);
+    let mut limited = make(1);
+    let mut actual = make(64);
+    let mask = |r: &WgpuCanvasRenderer| {
+        r.scene
+            .pipelines
+            .untextured_surface(false)
+            .unwrap()
+            .prepared_mask()
+    };
+    for change in 0..3 {
+        scene.objects[0].material.inline_surface.double_sided = change == 1;
+        reference.set_scene(&scene);
+        actual.set_scene(&scene);
+        limited.set_scene(&scene);
+        if change == 1 {
+            actual.scene.test_fail_program_identity = true;
+            assert!(super::local_lighting_support::encode(&mut actual, &device, &queue).is_err());
+            assert_eq!(mask(&actual).count_ones(), 1);
+        }
+        let expected = capture(&mut reference, &device, &queue);
+        assert_eq!(capture(&mut actual, &device, &queue), expected);
+        assert_eq!(capture(&mut limited, &device, &queue), expected);
+        assert_eq!(mask(&limited).count_ones(), 1);
+        assert_eq!(mask(&actual).count_ones(), if change == 0 { 1 } else { 2 });
+        if change == 2 {
+            assert_eq!(
+                actual.diagnostics().scene_programs.frame_created_pipelines,
+                0
+            );
+        }
+    }
+}

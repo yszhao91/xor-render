@@ -24,12 +24,14 @@ pub(in crate::canvas_wgpu::scene) struct MainLayerStage {
     blend: [bool; 512],
     visible: bool,
     legacy: bool,
-    untextured: bool,
+    basic_slots: [u8; 2],
+    basic_depth: bool,
 }
 pub(in crate::canvas_wgpu::scene) struct MainLayerCandidate([Option<MainLayerPart>; 512]);
 enum MainLayerPart {
     Family(Box<MainLayerFamily>),
     Blend(Box<TransparentPipelines>),
+    Slots(Box<[Option<SurfacePipelines>; 2]>),
 }
 pub(in crate::canvas_wgpu::scene) fn key(
     material: &super::super::materials::MaterialBindingKey,
@@ -45,14 +47,18 @@ pub(in crate::canvas_wgpu::scene) fn key(
 }
 impl MainLayerStage {
     pub(in crate::canvas_wgpu::scene) fn pipeline_count(&self) -> u32 {
-        (0..512)
+        (1..512)
             .map(|i| {
                 u32::from(self.new[i]) * (1 + u32::from(self.visible && i & 4 == 0))
                     + u32::from(self.blend[i])
             })
             .sum::<u32>()
             * if self.legacy { 8 } else { 4 }
-            + u32::from(self.new[0] && self.visible)
+            + if self.new[0] {
+                self.untextured_count()
+            } else {
+                0
+            }
     }
 }
 impl super::ScenePipelines {
@@ -105,32 +111,22 @@ impl super::ScenePipelines {
             .expect("本次实际Main Blend族已联合准入")
     }
     pub(in crate::canvas_wgpu::scene) fn main_layer_pipeline_count(&self) -> u32 {
+        let copies = if self.environment_flavor == super::EnvironmentPipelineFlavor::LegacyModes {
+            2
+        } else {
+            1
+        };
         self.main_layers
             .iter()
             .flatten()
-            .map(|v| 1 + u32::from(v.visible.is_some()) + u32::from(v.transparent.is_some()))
-            .sum::<u32>()
-            * if self.environment_flavor == super::EnvironmentPipelineFlavor::LegacyModes {
-                8
-            } else {
-                4
-            }
-    }
-    pub(in crate::canvas_wgpu::scene) fn publish_main_layers(
-        &mut self,
-        c: Option<MainLayerCandidate>,
-    ) {
-        if let Some(c) = c {
-            for (slot, part) in self.main_layers.iter_mut().zip(c.0) {
-                match part {
-                    Some(MainLayerPart::Family(f)) => {
-                        assert!(slot.is_none());
-                        *slot = Some(f);
-                    }
-                    Some(MainLayerPart::Blend(b)) => slot.as_mut().unwrap().transparent = Some(*b),
-                    None => {}
-                }
-            }
-        }
+            .map(|f| {
+                let slots = f.surface.prepared_mask().count_ones()
+                    + f.visible
+                        .as_ref()
+                        .map_or(0, |v| v.prepared_mask().count_ones())
+                    + 4 * u32::from(f.transparent.is_some());
+                copies * slots + u32::from(f.depth_only.is_some())
+            })
+            .sum()
     }
 }

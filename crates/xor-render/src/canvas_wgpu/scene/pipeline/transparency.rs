@@ -1,5 +1,5 @@
 //! 标准alpha覆盖的独立PSO；不复用写深度的不透明变体或无序间接实例。
-use super::raster::{RasterVariant, create_variant};
+use super::raster::{create_variant, RasterVariant};
 use crate::canvas_scene::EnvironmentMode;
 
 impl super::ScenePipelines {
@@ -96,6 +96,7 @@ impl TransparentPipelines {
                             ambient,
                             transparent: true,
                             contour_mask: 0,
+                            basic: false,
                             sample_count,
                         },
                     )
