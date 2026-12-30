@@ -163,8 +163,15 @@ fn global_count(end: u32) -> u32 {
 }
 
 @compute @workgroup_size(64)
-fn write_arguments(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {
-    emit_bin(linear_id(id, groups));
+fn write_arguments(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>,
+    @builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) lane: u32) {
+    let batch = group.x + group.y * groups.x;
+    let first = (params.counts.y + 63u) / 64u;
+    if batch < first {
+        emit_bin(linear_id(id, groups));
+    } else if !SHADOW_CASTERS && GLOBAL_FIRST_INSTANCE && params.levels[1].w != 0u {
+        order_instances(params.levels[1].w - 1u + batch - first, lane);
+    }
 }
 
 fn emit_bin(draw: u32) {

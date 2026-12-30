@@ -21,6 +21,11 @@ struct SceneInput {
 // 必须在入口读取 builtin 再传入标量；Naga/DX12 才能补偿 first_instance。
 // 直接把整个输入结构传给辅助函数会丢失该补偿（实际跨批次图像回归覆盖）。
 fn load_instance(_input: SceneInput, instance_slot: u32) -> SceneInstanceData {
+    return storage_instance(instance_slot, false);
+}
+
+// 已通过主图 GPU 筛选的索引可复用同版身份校验。所有物理长度检查仍在读取前完成。
+fn storage_instance(instance_slot: u32, checked_by_visibility: bool) -> SceneInstanceData {
     var invalid: SceneInstanceData;
     if instance_slot >= arrayLength(&draw_object_refs) { return invalid; }
     let reference = draw_object_refs[instance_slot];
@@ -28,7 +33,7 @@ fn load_instance(_input: SceneInput, instance_slot: u32) -> SceneInstanceData {
         || reference.x >= arrayLength(&object_transforms)
         || reference.x >= arrayLength(&object_appearances) { return invalid; }
     let object_info = object_metadata[reference.x];
-    if !object_meta_valid(object_info, reference) { return invalid; }
+    if !checked_by_visibility && !object_meta_valid(object_info, reference) { return invalid; }
     let identity = object_info.identity;
     let transform = object_transforms[reference.x];
     return SceneInstanceData(transform.model_0, transform.model_1, transform.model_2,

@@ -12,6 +12,7 @@ pub(in crate::canvas_wgpu::scene) struct VisibilityMeshPlan {
     pub(in crate::canvas_wgpu::scene) staging_bytes: u64,
     pub(super) layout: VisibilityLayout,
     pub(super) depth_runs: Vec<super::depth::DepthRun>,
+    pub(super) order_instances: std::ops::Range<u32>,
     pub(super) catalog: Vec<[u32; 8]>,
     pub(super) bases: Vec<u8>,
     pub(super) stages: Vec<u8>,
@@ -129,6 +130,15 @@ impl VisibilityMeshPlan {
             tree.as_ref().map_or(0, SpatialTree::stats_bytes),
             budget,
         )?;
+        let order_instances = if layout.index_mode.global_first_instance() {
+            super::order::select(
+                mesh,
+                layout.bins,
+                limits.max_compute_workgroups_per_dimension,
+            )
+        } else {
+            0..0
+        };
         let mut bases = vec![0_u8; layout.sizes[3] as usize];
         if !index_mode.global_first_instance() {
             for view in 0..MAX_VIEWPORTS {
@@ -150,6 +160,7 @@ impl VisibilityMeshPlan {
             staging_bytes: 0,
             layout,
             depth_runs,
+            order_instances,
             catalog,
             bases,
             stages,

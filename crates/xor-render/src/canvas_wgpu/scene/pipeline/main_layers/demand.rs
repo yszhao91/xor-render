@@ -46,6 +46,18 @@ impl MainLayerDemand {
         self.contour_slots
     }
 
+    /// 必需 Direct 与可选特化分开计费。仅在所有消费者都已具备同手性间接绘制时延迟。
+    pub(in crate::canvas_wgpu::scene) fn required_direct_mask(&self, visible: bool) -> u8 {
+        if self.indirect_only
+            && visible
+            && !(cfg!(debug_assertions) && std::env::var_os("XOR_RENDER_PRELOAD_DIRECT").is_some())
+        {
+            self.direct_surface_mask & !self.visible_surface_mask
+        } else {
+            self.direct_surface_mask
+        }
+    }
+
     /// 原未来目录的保守需求，不代表实际已创建槽或另一个预算。
     pub(in crate::canvas_wgpu::scene) fn direct_surface_mask(&self) -> u8 {
         self.direct_surface_mask

@@ -75,3 +75,59 @@ fn ordered_compaction_preserves_coplanar_material_coverage_across_blocks() {
         assert_eq!(gpu.diagnostics().work.indirect_indexed_draw_calls, 1);
     }
 }
+
+#[test]
+#[ignore = "真实 GPU：双投影分离区间重排、共面顺序与非整除尾部"]
+fn ordered_indirect_bands_preserve_ids_and_color() {
+    use super::cascaded_shadows::fixture as f;
+    use crate::canvas_scene::CanvasLayerMask;
+    let ctx = f::context(false);
+    let (mut scene, assets) = f::scene();
+    let requests = f::requests(&scene);
+    for (n, layered) in [(256, true), (256, false), (255, true)] {
+        scene.objects = (0..n)
+            .map(|i| {
+                let mut b = CanvasSceneObject::new(format!("part-{i}"), CanvasSceneShape::Cube);
+                b.layers = CanvasLayerMask::from_bits(3);
+                b.position = [
+                    0.,
+                    0.,
+                    if layered {
+                        -12. + (i / 64) as f32 * 6.
+                    } else {
+                        0.
+                    },
+                ];
+                b.cast_shadows = false;
+                b.material.inline_surface.unlit = true;
+                b.material.inline_surface.base_color = [(i % 5) as f32 / 5., 0.3, 0.5, 1.0];
+                b
+            })
+            .collect();
+        let mut config = super::data_layers::fixture::config();
+        config.gpu_mesh_lod = false;
+        let mut gpu = f::renderer(&ctx, &scene, &assets, config);
+        config.gpu_visibility = false;
+        config.gpu_multi_draw = false;
+        let mut direct = f::renderer(&ctx, &scene, &assets, config);
+        let actual = f::draw(&mut gpu, &ctx, &requests);
+        let baseline = f::draw(&mut direct, &ctx, &requests);
+        f::equal("组内重排保持 HDR 及输出", &actual, &baseline);
+        let (_, visible, bins, count) = gpu.scene.visibility.as_ref().unwrap().test_outputs();
+        assert_eq!((bins, count), (1, n));
+        let indices = f::words(&ctx, visible, "band-indices");
+        let expected: Vec<_> = (0..n)
+            .map(|i| {
+                if layered && n == 256 {
+                    (3 - i / 64) * 64 + i % 64
+                } else {
+                    i
+                }
+            })
+            .collect();
+        for view in 0..2 {
+            let begin = view * n as usize;
+            assert_eq!(&indices[begin..begin + n as usize], expected.as_slice());
+        }
+    }
+}

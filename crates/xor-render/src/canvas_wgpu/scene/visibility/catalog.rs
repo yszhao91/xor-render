@@ -13,6 +13,7 @@ pub(in crate::canvas_wgpu::scene) mod depth;
 #[cfg(test)]
 mod indirect_tests;
 mod layout;
+mod order;
 mod plan;
 #[cfg(test)]
 mod test_buffers;
@@ -25,6 +26,7 @@ pub(in crate::canvas_wgpu::scene) use plan::AdmittedVisibilityMeshPlan as Visibi
 
 pub(in crate::canvas_wgpu::scene) struct VisibilityScene {
     pub(in crate::canvas_wgpu::scene) hierarchy: Option<super::hierarchy::HierarchyState>,
+    pub(super) order_instances: std::ops::Range<u32>,
     pub(super) previous: super::reuse::VisibilityHistory,
     pub(super) scan: super::scan::ScanLayout,
     pub(super) scratch: wgpu::Buffer,

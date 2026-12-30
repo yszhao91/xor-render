@@ -102,7 +102,12 @@ impl GpuVisibility {
             phases.push((scatter, scene.candidates, 0, GpuKernelPhase::ScatterVisible));
             phases.push((
                 depth_args.unwrap_or(arguments),
-                scene.bins,
+                // 同一 dispatch 的尾部工作组仅访问已经散射完成的 visible，不依赖同阶段的 args。
+                if !scene.order_instances.is_empty() {
+                    (scene.bins.div_ceil(64) + scene.order_instances.len() as u32) * 64
+                } else {
+                    scene.bins
+                },
                 0,
                 GpuKernelPhase::WriteArguments,
             ));

@@ -20,6 +20,7 @@ pub(in crate::canvas_wgpu::scene) fn source_with_occlusion(spatial: bool, query:
             "const LOCAL_PREFIX = true;"
         },
         include_str!("../shaders/visibility_compute.wgsl"),
+        include_str!("../shaders/instance_order.wgsl"),
         &include_str!("../shaders/hlod_cut.wgsl")
             .replace("HLOD_RESERVED", "reserved")
             .replace("HLOD_FIRST_RECORD", "params.counts.y"),

@@ -60,7 +60,11 @@ impl SceneRenderer {
                 demand.required_visible_surface,
                 demand.main_layers.visible_surface_mask(),
             )?,
-            direct: self.stage_required_direct_surface(demand.main_layers.direct_surface_mask())?,
+            direct: self.stage_required_direct_surface(
+                demand
+                    .main_layers
+                    .required_direct_mask(demand.required_visible_surface),
+            )?,
         })
     }
 

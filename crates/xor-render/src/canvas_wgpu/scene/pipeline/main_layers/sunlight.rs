@@ -106,6 +106,25 @@ fn independent(mut source: String, experiment: &str, neutral: bool) -> String {
     }
     source.push('\n');
     let entry = include_str!("sunlight.wgsl");
+    // 只有当前可见引用流进入该专用 VS。线性、空间和 LOD 的生产者均在写入前
+    // 核对代际、域、层和隐藏政策。其余入口、直接绘制与独立诊断保留原检查。
+    let checked;
+    let entry = if experiment.is_empty()
+        && !(cfg!(debug_assertions) && std::env::var_os("XOR_RENDER_VERTEX_RECHECK").is_some())
+    {
+        checked = entry
+            .replace(
+                "load_instance(expand_BasicInput(vertex),draw)",
+                "storage_instance(draw,true)",
+            )
+            .replace(
+                "i.valid == 0u || !main_visible(i.layers,i.shadow_flags,scene.light_counts.z)",
+                "i.valid == 0u",
+            );
+        &checked
+    } else {
+        entry
+    };
     // 只由当前已提交几何与实例共同证明，旧路径和隔离入口按原有接口复测。
     let white = neutral && matches!(experiment, "" | "route" | "global_prefix");
     if white {

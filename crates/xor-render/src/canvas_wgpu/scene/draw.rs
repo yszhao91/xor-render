@@ -8,6 +8,7 @@ use crate::canvas_scene::CanvasDisplayStyle;
 use crate::canvas_wgpu::uploads::FrameUploads;
 use crate::canvas_wgpu::views::FrameViewsPlan;
 use crate::production::RenderWorkStats;
+mod depth_store;
 
 impl SceneRenderer {
     pub(super) fn draw_hdr(
@@ -65,7 +66,7 @@ impl SceneRenderer {
                     } else {
                         wgpu::LoadOp::Clear(CAMERA_DEPTH_CLEAR)
                     },
-                    store: wgpu::StoreOp::Store,
+                    store: self.hdr_depth_store(targets),
                 }),
                 stencil_ops: None,
             }),

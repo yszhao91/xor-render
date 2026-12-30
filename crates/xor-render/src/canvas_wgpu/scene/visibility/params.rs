@@ -12,6 +12,15 @@ pub(super) struct CullParams {
 }
 
 impl CullParams {
+    fn scan_and_order(scene: &super::VisibilityScene) -> [[u32; 4]; super::scan::MAX_LEVELS] {
+        let mut levels = scene.scan.levels;
+        // 仅主图普通筛选使用。0 表示原有二维分派，非零时尾组数来自同目录的一维分派。
+        if !scene.order_instances.is_empty() {
+            levels[1][3] = scene.order_instances.start + 1;
+        }
+        levels
+    }
+
     pub(super) fn for_view(
         scene: &super::VisibilityScene,
         view: crate::canvas_wgpu::views::FrameView,
@@ -24,7 +33,7 @@ impl CullParams {
                 view.output_slot,
                 view.output_slot * scene.candidates,
             ],
-            scene.scan.levels,
+            Self::scan_and_order(scene),
             view.cull_mask,
         );
         super::distance::write_view_lanes(&mut params.levels, view);
@@ -98,7 +107,7 @@ impl GpuVisibility {
         let params = CullParams::new(
             matrix,
             [scene.candidates, scene.bins, view, view * scene.candidates],
-            scene.scan.levels,
+            CullParams::scan_and_order(scene),
             cull_mask,
         );
         uploads.retain_resource(self.params_lease.clone());
