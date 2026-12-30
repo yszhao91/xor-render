@@ -1,5 +1,6 @@
 //! 单采样、无纹理、无环境的不透明间接绘制。保留原布局、光栅掩码、原子发布与预算。
 mod receiver;
+mod uniforms;
 use super::super::{EnvironmentPipelineFlavor, ScenePipelines};
 use super::{preparation::pipeline_layout, MainLayerDemand, MainLayerStage, SurfacePipelines};
 use crate::canvas_wgpu::scene::{mesh::SceneBatch, visibility};

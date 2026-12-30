@@ -4,6 +4,10 @@ pub(super) fn specialize(source: &mut String) {
     if !cfg!(debug_assertions) {
         return;
     }
+    // 混合材质的逐像素回归拒绝了薄片折叠。默认不改写生产 WGSL。
+    if let Ok(mode) = std::env::var("XOR_RENDER_SUN_COST") {
+        super::uniforms::specialize(source, &mode);
+    }
     let mode = std::env::var("XOR_RENDER_HDR_STUDY").unwrap_or_default();
     if mode.is_empty() && std::env::var_os("XOR_RENDER_FIELD_READS").is_none() {
         return;

@@ -1,5 +1,6 @@
 //! 在同一 Naga 模块上生成浏览器 GLSL 和独立驱动统计用 SPIR-V。只在测试时导出。
 use super::*;
+mod throughput;
 use std::path::Path;
 use wgpu::naga::{
     self,

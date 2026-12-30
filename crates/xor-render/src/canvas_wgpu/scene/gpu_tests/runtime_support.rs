@@ -15,6 +15,15 @@ pub(in crate::canvas_wgpu::scene) fn device_with_limits(
     timestamps: bool,
     limits: Option<wgpu::Limits>,
 ) -> (wgpu::Device, wgpu::Queue) {
+    device_with_optional_features(timestamps, limits, wgpu::Features::empty())
+}
+
+/// 计时与流水线统计分别发命令，允许无硬件统计支持的后端明确报告未测。
+pub(in crate::canvas_wgpu::scene) fn device_with_optional_features(
+    timestamps: bool,
+    limits: Option<wgpu::Limits>,
+    optional: wgpu::Features,
+) -> (wgpu::Device, wgpu::Queue) {
     let backend = match std::env::var("XOR_RENDER_TEST_BACKEND").as_deref() {
         Ok("vulkan") => wgpu::Backends::VULKAN,
         Ok("dx12") => wgpu::Backends::DX12,
@@ -47,7 +56,7 @@ pub(in crate::canvas_wgpu::scene) fn device_with_limits(
         adapter.get_info().backend
     );
     pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-        required_features: features,
+        required_features: features | (adapter.features() & optional),
         required_limits: limits.unwrap_or_default(),
         ..Default::default()
     }))
