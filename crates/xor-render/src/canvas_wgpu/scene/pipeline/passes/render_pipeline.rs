@@ -59,7 +59,12 @@ pub(in crate::canvas_wgpu::scene::pipeline) fn render_pipeline_with_constants(
         vec![Some(wgpu::ColorTargetState {
             format,
             blend,
-            write_mask: if fragment_entry == Some("fs_cluster_depth") {
+            write_mask: if fragment_entry == Some("fs_cluster_depth")
+                || (cfg!(debug_assertions)
+                    && fragment_entry == Some("fs_scene")
+                    && vertex_entry == "vs_scene_visible"
+                    && std::env::var_os("XOR_RENDER_HDR_STUDY").is_some_and(|v| v == "depth"))
+            {
                 wgpu::ColorWrites::empty()
             } else {
                 wgpu::ColorWrites::ALL

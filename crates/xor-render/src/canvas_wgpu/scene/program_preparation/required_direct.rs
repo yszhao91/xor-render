@@ -1,9 +1,6 @@
 //! 本次未来冷目录的Direct缺槽候选；原checked和最后identity边界共同发布。
 use super::{
-    super::{
-        pipeline::{raster::SurfacePipelines, ScenePipelines},
-        SceneRenderer,
-    },
+    super::{pipeline::raster::SurfacePipelines, SceneRenderer},
     budget::DirectReceipt,
 };
 use crate::canvas_wgpu::CanvasRenderError;
@@ -15,16 +12,16 @@ impl RequiredDirectStage {
     pub(super) fn prepare(
         &mut self,
         device: &wgpu::Device,
-        scene: &ScenePipelines,
+        scene: &super::required_programs::RequiredInputs<'_>,
     ) -> SurfacePipelines {
         let started = web_time::Instant::now();
         let candidate = scene.surface.prepare_missing(
             device,
-            &scene.shader,
-            &scene.scene_layout,
+            scene.shader,
+            scene.scene_layout,
             self.receipt.mask,
             false,
-            scene.surface_sample_count(),
+            scene.samples,
         );
         self.receipt.cpu_ns = super::super::elapsed_ns(started);
         candidate

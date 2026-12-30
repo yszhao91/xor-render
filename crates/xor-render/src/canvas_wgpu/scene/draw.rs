@@ -8,6 +8,7 @@ use crate::canvas_scene::CanvasDisplayStyle;
 use crate::canvas_wgpu::uploads::FrameUploads;
 use crate::canvas_wgpu::views::FrameViewsPlan;
 use crate::production::RenderWorkStats;
+mod background;
 mod depth_store;
 
 impl SceneRenderer {
@@ -42,13 +43,14 @@ impl SceneRenderer {
             self.diagnostics.frame_index,
             "HdrForward",
         );
+        let background = self.solid_background(targets, views, prefilled);
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Xor HDR Forward PBR pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: targets.hdr_attachment(),
                 resolve_target: targets.hdr_resolve_target(),
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    load: wgpu::LoadOp::Clear(background.unwrap_or(wgpu::Color::TRANSPARENT)),
                     // Resolve保留1×HDR输出，多采样颜色本体无后续消费者。
                     store: if targets.scene_sample_count() > 1 && !self.glass.active {
                         wgpu::StoreOp::Discard
@@ -101,7 +103,7 @@ impl SceneRenderer {
                 && views.views().len() == 1
                 && profile != RenderCanvasProfile::Cad
                 && style != CanvasDisplayStyle::Wireframe;
-            if !late_sky {
+            if !late_sky && background.is_none() {
                 work += self.draw_background(&mut pass, uploads, view, prefilled);
             }
             if self.mesh.indices.is_empty() {
@@ -241,58 +243,6 @@ impl SceneRenderer {
             drop(pass);
             stats.finish(encoder);
         }
-        work
-    }
-
-    fn draw_background<'a>(
-        &'a self,
-        pass: &mut wgpu::RenderPass<'a>,
-        uploads: &mut FrameUploads<'_>,
-        view: &crate::canvas_wgpu::views::FrameView,
-        depth_test: bool,
-    ) -> RenderWorkStats {
-        let mut work = RenderWorkStats::default();
-        let slot = view.output_slot as usize;
-        let profile = view.profile;
-        let clouds = self.cloud_composite();
-        // CAD 视口由 xor-ui Canvas 提供稳定的中性底色；天空渐变只属于场景与游戏域。
-        pass.set_pipeline(if profile == RenderCanvasProfile::Cad {
-            &self.pipelines.cad_background
-        } else if let Some((pipeline, _)) = clouds {
-            pipeline
-        } else if self.moon_bindings.is_some() {
-            &self.pipelines.moon.as_ref().expect("已准入月面管线").gpu
-        } else {
-            &self.pipelines.sky
-        });
-        self.light_binding(slot).retain_resources(uploads);
-        pass.set_bind_group(
-            0,
-            self.light_binding(slot).gpu(),
-            &[self.view_uniforms.offset(view.output_slot)],
-        );
-        work.resource_bind_calls += 1;
-        if profile != RenderCanvasProfile::Cad {
-            if let Some((_, group)) = clouds {
-                if let Some(moon) = &self.moon_bindings {
-                    moon.bind(pass, uploads);
-                    work.resource_bind_calls += 1;
-                    pass.set_bind_group(2, group, &[]);
-                } else {
-                    pass.set_bind_group(1, group, &[]);
-                }
-                work.resource_bind_calls += 1;
-            } else if let Some(moon) = &self.moon_bindings {
-                moon.bind(pass, uploads);
-                work.resource_bind_calls += 1;
-            } else if let Some(sky) = &self.sky_bindings {
-                sky.bind(pass, uploads);
-                work.resource_bind_calls += 1;
-            }
-        }
-        pass.draw(if depth_test { 3..6 } else { 0..3 }, 0..1);
-        work.pipeline_bind_calls += 1;
-        work.fullscreen();
         work
     }
 }

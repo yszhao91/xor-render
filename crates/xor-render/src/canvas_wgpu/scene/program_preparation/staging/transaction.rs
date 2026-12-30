@@ -262,6 +262,8 @@ impl SceneRenderer {
             let author = author_stage
                 .map(|s| s.prepare(device, &self.pipelines, author_capacity, local_raster))
                 .transpose()?;
+            let (required, main_layers) =
+                super::pair::prepare(device, &self.pipelines, &mut required, main_stage)?;
             Ok::<SceneProgramPlan, CanvasRenderError>(SceneProgramPlan {
                 feedback_face: feedback
                     .then(|| parent_scene::pipeline::feedback::create(device, &self.pipelines)),
@@ -272,7 +274,7 @@ impl SceneRenderer {
                         .contours
                         .prepare(device, &self.pipelines, contour_slots)
                 }),
-                required: required.prepare(device, &self.pipelines),
+                required,
                 wind: wind_stage.map(|s| s.prepare(device, &self.pipelines)),
                 wind_surface: wind_surface
                     .map(|s| s.prepare(device, &self.pipelines))
@@ -281,7 +283,7 @@ impl SceneRenderer {
                 probe_cook: probe_stage
                     .map(|s| s.prepare(device, probe_capacity.expect("六程序数量先获准"))),
                 author,
-                main_layers: main_stage.map(|stage| stage.prepare(device, &self.pipelines)),
+                main_layers,
                 local_shadows,
                 sheen: sheen_stage.map(|stage| stage.prepare(device)),
                 screen_ao: ao_stage.map(|stage| stage.prepare(device)),

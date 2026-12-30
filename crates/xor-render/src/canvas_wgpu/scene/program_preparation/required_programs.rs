@@ -26,6 +26,30 @@ pub(super) struct RequiredProgramStage {
     direct: Option<RequiredDirectStage>,
 }
 
+/// 并发工厂只借用只读 GPU 句柄，不把带有阴影光栅缓存的整个 ScenePipelines 发到工作线程。
+pub(super) struct RequiredInputs<'a> {
+    pub(super) surface: &'a SurfacePipelines,
+    pub(super) visible: Option<&'a super::super::visibility::raster::VisiblePipelines>,
+    pub(super) shader: &'a wgpu::ShaderModule,
+    pub(super) scene_layout: &'a wgpu::PipelineLayout,
+    pub(super) samples: u32,
+    pub(super) legacy: bool,
+}
+
+impl<'a> From<&'a ScenePipelines> for RequiredInputs<'a> {
+    fn from(scene: &'a ScenePipelines) -> Self {
+        Self {
+            surface: &scene.surface,
+            visible: scene.visible.as_ref(),
+            shader: &scene.shader,
+            scene_layout: &scene.scene_layout,
+            samples: scene.surface_sample_count(),
+            legacy: scene.environment_flavor
+                == super::super::environment::EnvironmentPipelineFlavor::LegacyModes,
+        }
+    }
+}
+
 impl RequiredProgramStage {
     pub(super) fn is_empty(&self) -> bool {
         self.visible.is_none() && self.direct.is_none()
@@ -34,7 +58,7 @@ impl RequiredProgramStage {
     pub(super) fn prepare(
         &mut self,
         device: &wgpu::Device,
-        scene: &ScenePipelines,
+        scene: &RequiredInputs<'_>,
     ) -> RequiredPrograms {
         RequiredPrograms {
             surface: self

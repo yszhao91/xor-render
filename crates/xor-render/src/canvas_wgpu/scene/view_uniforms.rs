@@ -55,6 +55,8 @@ impl ViewUniformLayout {
 #[derive(Clone, Debug)]
 pub(super) struct ViewUniforms {
     /// 与同槽 SceneParams 同步写入。资格随视图、天气与灯光逐帧更新。
+    /// 同槽 SceneParams 的作者清屏色，线性 RGB 与独立 alpha。
+    pub(super) clear: [[f32; 4]; MAX_VIEWPORTS],
     pub(super) sun_only: [bool; MAX_VIEWPORTS],
     buffer: wgpu::Buffer,
     layout: ViewUniformLayout,
@@ -79,6 +81,7 @@ impl ViewUniforms {
             mapped_at_creation: false,
         });
         Self {
+            clear: [[0.; 4]; MAX_VIEWPORTS],
             sun_only: [false; MAX_VIEWPORTS],
             buffer,
             layout,

@@ -150,6 +150,7 @@ impl SceneRenderer {
                 params.shadow_params[3] = self.config.exposure_ev;
             }
             // 只有明确禁用环境的视图才可裁掉天气。此时 WeatherUniform::new 返回全零。
+            self.view_uniforms.clear[slot] = params.canvas_clear_color;
             self.view_uniforms.sun_only[slot] = self.environment.mode()
                 == crate::canvas_scene::EnvironmentMode::Disabled
                 && environment.mode == crate::canvas_scene::EnvironmentMode::Disabled

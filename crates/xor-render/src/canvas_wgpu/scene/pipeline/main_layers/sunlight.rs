@@ -1,4 +1,5 @@
 //! 单采样、无纹理、无环境的不透明间接绘制。保留原布局、光栅掩码、原子发布与预算。
+mod receiver;
 use super::super::{EnvironmentPipelineFlavor, ScenePipelines};
 use super::{preparation::pipeline_layout, MainLayerDemand, MainLayerStage, SurfacePipelines};
 use crate::canvas_wgpu::scene::{mesh::SceneBatch, visibility};
@@ -131,6 +132,9 @@ fn independent(mut source: String, experiment: &str, neutral: bool) -> String {
         source.push_str(&without_rgb(entry));
     } else {
         source.push_str(entry);
+    }
+    if experiment.is_empty() {
+        receiver::specialize(&mut source);
     }
     if cfg!(debug_assertions) {
         match experiment {

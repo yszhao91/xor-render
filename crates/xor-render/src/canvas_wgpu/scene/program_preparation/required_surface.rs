@@ -13,21 +13,18 @@ impl RequiredSurfaceStage {
     pub(super) fn prepare(
         &mut self,
         device: &wgpu::Device,
-        scene: &super::super::pipeline::ScenePipelines,
+        scene: &super::required_programs::RequiredInputs<'_>,
     ) -> SurfacePipelines {
-        let visible = scene.visible.as_ref().expect("原Visible能力已冻结");
+        let visible = scene.visible.expect("原Visible能力已冻结");
         let started = web_time::Instant::now();
-        let empty = SurfacePipelines::empty(
-            scene.environment_flavor
-                == super::super::environment::EnvironmentPipelineFlavor::LegacyModes,
-        );
+        let empty = SurfacePipelines::empty(scene.legacy);
         let surface = visible.surface.as_ref().unwrap_or(&empty).prepare_missing(
             device,
-            &scene.shader,
+            scene.shader,
             &visible.surface_layout,
             self.mask,
             true,
-            scene.surface_sample_count(),
+            scene.samples,
         );
         self.receipt.cpu_ns = super::super::elapsed_ns(started);
         surface
