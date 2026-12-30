@@ -34,6 +34,7 @@ pub struct WgpuCanvasRenderer {
     pub(super) gpu_context: Option<std::sync::Arc<xor_gpu::GpuContext>>,
     /// 持久场景含程序目录与资源状态；堆持有避免原生宿主在构造/错误返回中叠加大栈副本。
     pub(super) scene: Box<SceneRenderer>,
+    pub(super) guides: super::guides::Guides,
     pub(super) camera: OrbitCamera,
     pub(super) interaction: SceneInteractionController,
     pub(super) view_interactions: super::view_interaction::ViewInteractions,

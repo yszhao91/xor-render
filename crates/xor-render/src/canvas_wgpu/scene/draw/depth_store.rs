@@ -16,8 +16,13 @@ fn needs_depth(pass: &ProductionPass) -> bool {
 
 impl SceneRenderer {
     /// 屏幕空间共享、显式读回及玻璃都要求原生深度保留。平铺设备可跳过无用写回。
-    pub(super) fn hdr_depth_store(&self, targets: &FrameTargets) -> wgpu::StoreOp {
-        let keep = self.glass.active
+    pub(super) fn hdr_depth_store(
+        &self,
+        targets: &FrameTargets,
+        guide_depth: bool,
+    ) -> wgpu::StoreOp {
+        let keep = guide_depth
+            || self.glass.active
             || self.graph.auxiliary_outputs_layout().shared_main_depth
             || targets
                 .depth

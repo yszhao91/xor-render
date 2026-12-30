@@ -29,6 +29,7 @@ mod camera;
 mod device_context;
 mod error;
 mod frame;
+mod guides;
 pub use error::CanvasRenderError;
 mod framing;
 mod interaction;

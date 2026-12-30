@@ -25,6 +25,7 @@ mod frame_stats;
 mod geometry_budget;
 mod geometry_paging;
 mod gltf_static_uv0;
+mod guides;
 mod hdr_background;
 mod hdr_numerics;
 mod hdr_probe;

@@ -153,3 +153,11 @@ impl SceneRenderer {
             .retain_resources(uploads);
     }
 }
+
+impl SceneRenderer {
+    /// 同帧显示层只借主图深度，不请求辅助输出或建立深度副本。
+    pub(in crate::canvas_wgpu) fn guide_depth(&self) -> Option<(&wgpu::TextureView, bool)> {
+        let frame = self.targets.as_ref()?;
+        Some((&frame.depth, frame.scene_sample_count() > 1))
+    }
+}

@@ -82,11 +82,13 @@ pub(crate) fn validate_inverse_rays(inverse: Mat4) -> Result<(), &'static str> {
         };
         // 相机固定WebGPU Reverse-Z；作者near/far仍按正眼深度递增。
         let (near, far) = (point(1.0), point(0.0));
-        let length = (far - near).length();
+        // 网格导数和投影弦仍使用 f32 平方距离。即使 CPU 范数支持重标定，
+        // 相机发布也须保证同一段的平方长度在 GPU 可表示域内。
+        let squared = (far - near).length_squared();
         if ![near.x, near.y, near.z].into_iter().all(f32::is_finite)
             || ![far.x, far.y, far.z].into_iter().all(f32::is_finite)
-            || !length.is_finite()
-            || length <= 0.0
+            || !squared.is_finite()
+            || squared <= 0.0
         {
             return Err("相机近远平面射线必须有限且非退化");
         }

@@ -21,7 +21,18 @@ impl SceneInteractionController {
             return;
         };
         let current = [input.normalized_x, input.normalized_y];
-        let Some(amount) = drag_amount(*camera, object, active, current, aspect_ratio) else {
+        let value = match self.guide_layout {
+            Some(g) => g.amount(
+                object,
+                active.axis,
+                active.mode,
+                active.start,
+                current,
+                active.last_amount,
+            ),
+            None => drag_amount(*camera, object, active, current, aspect_ratio),
+        };
+        let Some(amount) = value else {
             return;
         };
         if (amount - active.last_amount).abs() <= 1.0e-5 {

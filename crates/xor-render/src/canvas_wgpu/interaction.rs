@@ -44,7 +44,7 @@ mod object_drag;
 mod projection;
 mod selection;
 mod state;
-use eligibility::eligible;
+pub(super) use eligibility::eligible;
 pub(super) use eligibility::{target_eligible, target_geometry_eligible};
 use math::{distance, subtract};
 pub(super) use state::SceneInteractionController;

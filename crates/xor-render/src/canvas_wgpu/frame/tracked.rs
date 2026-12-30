@@ -93,7 +93,7 @@ impl WgpuCanvasRenderer {
             self.scene.effect_config(),
             self.temporal_sample_ordinal,
         )?
-        .with_interaction_highlights(self.interaction_highlights)
+        .with_editor_display(self.interaction_highlights, self.guides.grid_active())
         .with_scene_post_depth(
             self.scene_snapshot
                 .environment

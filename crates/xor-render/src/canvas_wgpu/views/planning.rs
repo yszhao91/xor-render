@@ -41,6 +41,8 @@ pub(in crate::canvas_wgpu) struct FrameViewsPlan {
     requests: Vec<RenderCanvasRequest>,
     pub(super) views: Vec<FrameView>,
     independent: bool,
+    /// 只有已启用世界网格的编辑视口才延长主深度寿命。
+    pub(in crate::canvas_wgpu) guide_depth: bool,
 }
 
 impl FrameViewsPlan {
@@ -109,6 +111,7 @@ impl FrameViewsPlan {
             requests: Vec::with_capacity(requests.len().min(16)),
             views: Vec::with_capacity(requests.len().min(16)),
             independent,
+            guide_depth: false,
         };
         for request in requests.iter().filter(|r| renderable(r)) {
             let Some(rect) = request.rect.clipped(host_extent[0], host_extent[1]) else {

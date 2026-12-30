@@ -127,6 +127,7 @@ impl WgpuCanvasRenderer {
                     interaction_mode: CanvasInteractionMode::Navigate,
                     display_style: CanvasDisplayStyle::default(),
                     interaction_highlights: true,
+                    guides: Default::default(),
                     scene_dirty: true,
                     lighting_dirty: true,
                     temporal_shading_dirty: true,

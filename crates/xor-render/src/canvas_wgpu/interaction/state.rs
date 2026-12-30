@@ -31,6 +31,9 @@ pub(super) struct ActiveObjectDrag {
 
 #[derive(Debug, Default)]
 pub(in crate::canvas_wgpu) struct SceneInteractionController {
+    pub(in crate::canvas_wgpu) guide_height: Option<f32>,
+    /// 拖动期间固定起点比例，防止预览写回改变透视深度导致递归漂移。
+    pub(super) guide_layout: Option<crate::canvas_wgpu::guides::layout::Layout>,
     pub(super) active_gizmo: Option<ActiveGizmo>,
     pub(super) active_selection: Option<ActiveSelection>,
     pub(super) active_object_drag: Option<ActiveObjectDrag>,

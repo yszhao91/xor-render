@@ -68,7 +68,7 @@ impl SceneRenderer {
                     } else {
                         wgpu::LoadOp::Clear(CAMERA_DEPTH_CLEAR)
                     },
-                    store: self.hdr_depth_store(targets),
+                    store: self.hdr_depth_store(targets, views.guide_depth),
                 }),
                 stencil_ops: None,
             }),

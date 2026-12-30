@@ -21,7 +21,20 @@ impl SceneInteractionController {
                 .iter()
                 .find(|object| object.selected && eligible(scene, object, camera.mask()))
             {
-                if let Some(axis) = pick_gizmo(*camera, selected, pointer, aspect_ratio) {
+                self.guide_layout = self.guide_height.and_then(|h| {
+                    crate::canvas_wgpu::guides::layout::Layout::new(
+                        *camera,
+                        selected,
+                        aspect_ratio,
+                        h,
+                    )
+                });
+                let hit = if self.guide_height.is_some() {
+                    self.guide_layout.and_then(|g| g.hit(gizmo_mode, pointer))
+                } else {
+                    pick_gizmo(*camera, selected, pointer, aspect_ratio)
+                };
+                if let Some(axis) = hit {
                     self.active_gizmo = Some(ActiveGizmo {
                         object_id: selected.id.clone(),
                         mode: gizmo_mode,

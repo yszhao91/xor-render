@@ -73,7 +73,7 @@ impl WgpuCanvasRenderer {
             self.scene.effect_config(),
             self.temporal_sample_ordinal,
         )?
-        .with_interaction_highlights(self.interaction_highlights)
+        .with_editor_display(self.interaction_highlights, self.guides.grid_active())
         .with_scene_post_depth(
             self.scene_snapshot
                 .environment
@@ -242,6 +242,7 @@ impl WgpuCanvasRenderer {
             )
             .await
         }?;
+        self.encode_guides(&mut target, views);
         // 已成功编码的同encoder中消费；原上传完成守卫也保护这些附件后续读命令。
         if let Some(consumer) = consumer {
             let outputs = self.scene.borrow_surface_outputs(

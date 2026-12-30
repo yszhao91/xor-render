@@ -108,11 +108,17 @@ impl WgpuCanvasRenderer {
             ),
             super::interaction::PointerGeometry::Pixels,
         );
+        let guide = self
+            .guides
+            .mode
+            .filter(|_| request.profile == RenderCanvasProfile::Scene3D);
+        let height = guide.map(|_| request.rect.height as f32);
         if request.view_camera.is_none() {
+            self.interaction.guide_height = height;
             return Ok(self.interaction.handle_inputs_with_geometry(
                 &mut self.camera,
                 &self.scene_snapshot,
-                (self.gizmo_mode, self.interaction_mode),
+                (guide.unwrap_or(self.gizmo_mode), self.interaction_mode),
                 inputs,
                 geometry,
             ));
@@ -146,6 +152,7 @@ impl WgpuCanvasRenderer {
             ));
         }
         let entry = self.view_interactions.entry(request)?;
+        entry.interaction.guide_height = height;
         let cancelled = std::mem::take(&mut entry.pending_cancel);
         let mut outcome = if request.profile == RenderCanvasProfile::Game {
             // Game从不导航创作相机，不开始选择或Gizmo事务。
@@ -154,7 +161,7 @@ impl WgpuCanvasRenderer {
             entry.interaction.handle_inputs_with_geometry(
                 &mut entry.navigation,
                 &self.scene_snapshot,
-                (self.gizmo_mode, self.interaction_mode),
+                (guide.unwrap_or(self.gizmo_mode), self.interaction_mode),
                 inputs,
                 geometry,
             )
