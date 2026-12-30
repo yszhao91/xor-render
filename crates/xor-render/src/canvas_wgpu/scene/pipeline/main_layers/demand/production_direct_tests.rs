@@ -181,3 +181,28 @@ fn mixed_cad_game_does_not_add_editor_only_gizmo_slot_to_visible_surface() {
         }
     }
 }
+
+#[test]
+fn opaque_sun_does_not_inherit_masked_raster_slots() {
+    let mut a = CanvasSceneObject::new("opaque", CanvasSceneShape::Cube);
+    a.material.use_inline = true;
+    let mut b = CanvasSceneObject::new("cutout", CanvasSceneShape::Cube);
+    b.material.use_inline = true;
+    b.material.inline_surface.double_sided = true;
+    b.material.inline_surface.alpha_mode = RenderAlphaMode::Mask;
+    let mesh = build_scene(
+        &CanvasSceneSnapshot {
+            objects: vec![a, b],
+            ..Default::default()
+        },
+        CanvasGizmoMode::Hidden,
+        &PrimitiveMeshes::new(),
+        &HashMap::new(),
+        &CompiledMaterialLibrary::default(),
+        true,
+    );
+    let demand = MainLayerDemand::cold(&mesh, RenderCanvasProfile::Game);
+    assert_eq!(demand.direct_surface_mask(), 5);
+    assert_eq!(demand.sun_mask, 1);
+    assert_eq!(demand.with_local_shadows(true).sun_mask, 0);
+}

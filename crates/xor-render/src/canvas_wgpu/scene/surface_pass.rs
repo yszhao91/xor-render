@@ -106,6 +106,7 @@ impl SceneRenderer {
                     self.view_uniforms.sun_only[view.output_slot as usize]
                         && routes.indirect()
                         && self.main_layer_key(&batch.material_key, view.profile, false) == 0,
+                    self.mesh.neutral_rgb(),
                     batch,
                     raster,
                 )

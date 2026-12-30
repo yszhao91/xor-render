@@ -79,6 +79,9 @@ pub(in crate::canvas_wgpu::scene) struct SceneMesh {
     pub(in crate::canvas_wgpu::scene) edge_batches: Vec<SceneEdgeBatch>,
     /// 普通/悬停/选中边线的实例计数；Delta 只更新变化绘制项。
     pub(in crate::canvas_wgpu::scene) edge_tones: [u32; 3],
+    /// 冷几何证明与实例增量分开。任何未知或非白输入均保留颜色。
+    pub(in crate::canvas_wgpu::scene) white_vertices: bool,
+    pub(in crate::canvas_wgpu::scene) tinted_instances: usize,
     pub(in crate::canvas_wgpu::scene) visible_objects: u32,
     pub(in crate::canvas_wgpu::scene) shadow_casters: u32,
     /// 实际保留对象的非默认投影政策数；冷装配/热Delta维护，稳态O(1)。

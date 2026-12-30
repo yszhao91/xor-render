@@ -10,6 +10,15 @@ pub(in crate::canvas_wgpu::scene) fn source_with_occlusion(spatial: bool, query:
         } else {
             "override FUSE_SMALL: bool = false;"
         },
+        // 同一设备的诊断基线沿用上版全局前缀，不增加运行期 PSO。
+        if cfg!(debug_assertions)
+            && std::env::var("XOR_RENDER_SUN_STUDY")
+                .is_ok_and(|v| matches!(v.as_str(), "original" | "global_prefix"))
+        {
+            "const LOCAL_PREFIX = false;"
+        } else {
+            "const LOCAL_PREFIX = true;"
+        },
         include_str!("../shaders/visibility_compute.wgsl"),
         &include_str!("../shaders/hlod_cut.wgsl")
             .replace("HLOD_RESERVED", "reserved")

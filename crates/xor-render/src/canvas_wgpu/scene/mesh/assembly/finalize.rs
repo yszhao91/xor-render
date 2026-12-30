@@ -47,6 +47,14 @@ pub(super) fn finish(
         }
     }
     output.has_always_shaded = output.batches.iter().any(|batch| batch.always_shaded);
+    // 源顶点已齐备，分页可能释放原始顶点。动态几何和共享地形不作此承诺。
+    output.white_vertices = !output.vertices.is_empty()
+        && output.skinning.actors.is_empty()
+        && output.dynamic_draw_bounds.is_empty()
+        && output.terrain_grids.is_empty()
+        && output.gizmo_instances.is_empty()
+        && output.instance_objects.iter().all(Option::is_some)
+        && output.vertices.iter().all(|v| v.color[..3] == [1.0; 3]);
     output.main_layer_demands = [
         crate::canvas_wgpu::scene::pipeline::MainLayerDemand::cold(
             output,

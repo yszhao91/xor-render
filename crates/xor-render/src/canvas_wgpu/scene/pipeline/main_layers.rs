@@ -14,7 +14,7 @@ pub(in crate::canvas_wgpu) use demand::MainLayerDemand;
 pub(super) struct MainLayerFamily {
     shader: wgpu::ShaderModule,
     depth_only: Option<wgpu::RenderPipeline>,
-    sun: Option<SurfacePipelines>,
+    sun: [Option<SurfacePipelines>; 2],
     pub material_layout: wgpu::BindGroupLayout,
     pub lighting_layout: wgpu::BindGroupLayout,
     surface: SurfacePipelines,
@@ -29,12 +29,13 @@ pub(in crate::canvas_wgpu::scene) struct MainLayerStage {
     basic_slots: [u8; 2],
     basic_depth: bool,
     sun_slots: u8,
+    neutral_rgb: bool,
 }
 pub(in crate::canvas_wgpu::scene) struct MainLayerCandidate([Option<MainLayerPart>; 512]);
 enum MainLayerPart {
     Family(Box<MainLayerFamily>),
     Blend(Box<TransparentPipelines>),
-    Slots(Box<[Option<SurfacePipelines>; 3]>),
+    Slots(bool, Box<[Option<SurfacePipelines>; 3]>),
 }
 pub(in crate::canvas_wgpu::scene) fn key(
     material: &super::super::materials::MaterialBindingKey,
@@ -130,7 +131,11 @@ impl super::ScenePipelines {
                     + 4 * u32::from(f.transparent.is_some());
                 copies * slots
                     + u32::from(f.depth_only.is_some())
-                    + f.sun.as_ref().map_or(0, |v| v.prepared_mask().count_ones())
+                    + f.sun
+                        .iter()
+                        .flatten()
+                        .map(|v| v.prepared_mask().count_ones())
+                        .sum::<u32>()
             })
             .sum()
     }

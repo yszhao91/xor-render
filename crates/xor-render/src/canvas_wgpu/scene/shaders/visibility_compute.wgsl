@@ -118,7 +118,14 @@ fn cull_scan(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgrou
     // 有序散射和间接命令只读同一份前缀，写各自的输出，无需设备级二次同步。
     // FXC 不能证明运行期计数一致。屏障只受编译期常量控制，所有线程均先同步。
     if FUSE_SMALL {
-        storageBarrier();
+        // 最后一次扫描屏障后每线程只读自己的槽。复用原共享数组发布包含式前缀，
+        // 单组散射和两类参数都不再从全局内存回读。跨组仍写上面的 prefix。
+        if LOCAL_PREFIX {
+            sums[local] = sum;
+            workgroupBarrier();
+        } else {
+            storageBarrier();
+        }
         if params.counts.x <= 64u && params.counts.y <= 64u {
             scatter_draw(draw);
             emit_bin(draw);
@@ -143,6 +150,8 @@ fn scan_levels(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgr
 fn global_count(end: u32) -> u32 {
     if end == 0u { return 0u; }
     var index = end - 1u;
+    // 只有融合 cull_scan 启用该编译常量，调用点已验证单组范围。
+    if FUSE_SMALL && LOCAL_PREFIX { return sums[index]; }
     var count = prefix[index];
     for (var level = 1u; level < 6u; level += 1u) {
         index /= 64u;
@@ -184,8 +193,13 @@ fn scatter_visible(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_wo
 fn scatter_draw(draw: u32) {
     if draw >= params.counts.x { return; }
     var previous = 0u;
-    if draw % 64u != 0u { previous = prefix[draw - 1u]; }
-    if prefix[draw] == previous { return; }
+    if FUSE_SMALL && LOCAL_PREFIX {
+        if draw > 0u { previous = sums[draw - 1u]; }
+        if sums[draw] == previous { return; }
+    } else {
+        if draw % 64u != 0u { previous = prefix[draw - 1u]; }
+        if prefix[draw] == previous { return; }
+    }
     var lo = 0u;
     var hi = params.counts.y;
     loop {

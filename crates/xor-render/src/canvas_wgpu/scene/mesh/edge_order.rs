@@ -5,6 +5,7 @@ use super::{SceneInstance, SceneMesh};
 impl SceneMesh {
     pub(in crate::canvas_wgpu::scene) fn register_edge_tone(&mut self, instance: &SceneInstance) {
         self.edge_tones[edge_tone(instance)] += 1;
+        self.tinted_instances += usize::from(instance.tint[..3] != [1.0; 3]);
     }
 
     pub(in crate::canvas_wgpu::scene) fn replace_instance(
@@ -13,6 +14,8 @@ impl SceneMesh {
         instance: SceneInstance,
     ) {
         if self.instance_objects[draw].is_some() {
+            self.tinted_instances -= usize::from(self.instances[draw].tint[..3] != [1.0; 3]);
+            self.tinted_instances += usize::from(instance.tint[..3] != [1.0; 3]);
             let old = edge_tone(&self.instances[draw]);
             let next = edge_tone(&instance);
             if old != next {
@@ -21,6 +24,11 @@ impl SceneMesh {
             }
         }
         self.instances[draw] = instance;
+    }
+
+    /// 白色常量只替代 RGB 的乘法单位元。材质参数行仍保留原色和发光。
+    pub(in crate::canvas_wgpu::scene) fn neutral_rgb(&self) -> bool {
+        self.white_vertices && self.tinted_instances == 0 && self.edge_tones[2] == 0
     }
 
     /// 与高亮 Fragment 判据一致；Delta 已维护计数，稳定帧不扫描实例集合。
@@ -81,10 +89,14 @@ mod tests {
         }
         .with_interaction(true, false);
         mesh.replace_instance(0, selected);
+        assert_eq!(mesh.tinted_instances, 1);
+        assert!(!mesh.neutral_rgb());
         assert_eq!(mesh.edge_tones, [2, 0, 1]);
         assert!(mesh.has_highlight_edges());
         assert!(!mesh.edges_share_tone());
         mesh.replace_instance(0, selected);
+        assert_eq!(mesh.tinted_instances, 1);
+        assert!(!mesh.neutral_rgb());
         assert_eq!(mesh.edge_tones, [2, 0, 1]);
         assert!(mesh.has_highlight_edges());
         mesh.replace_instance(0, original);

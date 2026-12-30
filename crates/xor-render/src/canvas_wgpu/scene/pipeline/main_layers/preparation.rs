@@ -14,14 +14,14 @@ impl ScenePipelines {
                         assert!(slot.is_none());
                         *slot = Some(f);
                     }
-                    Some(MainLayerPart::Slots(parts)) => {
+                    Some(MainLayerPart::Slots(neutral, parts)) => {
                         let f = slot.as_mut().unwrap();
                         let [direct, visible, sun] = *parts;
                         if let Some(v) = sun {
-                            if let Some(old) = &mut f.sun {
+                            if let Some(old) = &mut f.sun[usize::from(neutral)] {
                                 old.publish_missing(v);
                             } else {
-                                f.sun = Some(v);
+                                f.sun[usize::from(neutral)] = Some(v);
                             }
                         }
                         if let Some(v) = direct {
@@ -72,6 +72,7 @@ impl ScenePipelines {
                 legacy: self.environment_flavor == EnvironmentPipelineFlavor::LegacyModes,
                 basic_slots,
                 sun_slots,
+                neutral_rgb: d.neutral_rgb,
                 basic_depth: untextured && self.visible.is_some() && self.main_layers[0].is_none(),
             }),
         )
@@ -139,7 +140,7 @@ impl MainLayerStage {
                             mask,
                         ))
                     });
-                    return Some(MainLayerPart::Slots(Box::new(slots)));
+                    return Some(MainLayerPart::Slots(self.neutral_rgb, Box::new(slots)));
                 }
             }
             let source = if k == 0 {
@@ -260,11 +261,12 @@ impl MainLayerStage {
             Some(MainLayerPart::Family(Box::new(MainLayerFamily {
                 shader,
                 depth_only,
-                sun: if k == 0 {
+                sun: std::array::from_fn(|idx| {
+                    if k != 0 || idx != usize::from(self.neutral_rgb) {
+                        return None;
+                    }
                     self.sun_pipelines(device, p, &material_layout, &lighting_layout)
-                } else {
-                    None
-                },
+                }),
                 material_layout,
                 lighting_layout,
                 surface,

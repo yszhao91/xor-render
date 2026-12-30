@@ -11,6 +11,9 @@ pub(in crate::canvas_wgpu) struct MainLayerDemand {
     pub(super) sheen: bool,
     direct_surface_mask: u8,
     visible_surface_mask: u8,
+    /// 仅归并可进入独立直射 PSO 的批次，避免蒙版、透明和非默认光学污染槽位。
+    pub(super) sun_mask: u8,
+    pub(super) neutral_rgb: bool,
     contour_slots: u32,
     /// 基础无贴图消费者；不与Alpha、IOR或参数行值等同。
     pub(super) untextured: bool,
@@ -25,6 +28,8 @@ impl Default for MainLayerDemand {
             sheen: false,
             direct_surface_mask: 0,
             visible_surface_mask: 0,
+            sun_mask: 0,
+            neutral_rgb: false,
             contour_slots: 0,
             untextured: false,
             untextured_default: false,
@@ -65,6 +70,7 @@ impl MainLayerDemand {
         let mut result = self;
         result.untextured = false; // 实际局部阴影由原32位照明族消费，不能预热未使用的0族。
         result.untextured_default = false;
+        result.sun_mask = 0;
         result.contour_slots = 0; // LocalShadow材质族暂保原LineList，不误用基础PSO。
         for i in (0..32)
             .chain(64..96)
@@ -111,6 +117,9 @@ impl MainLayerDemand {
                 && b.material_key.untextured_builtin()
                 && b.material.surface.alpha_mode != RenderAlphaMode::Blend
                 && !b.primitive.is_authored_line();
+            if k == 0 && super::sunlight::eligible_batch(b) {
+                value.sun_mask |= hand;
+            }
             value.untextured |= untextured;
             value.untextured_default |= untextured && b.default_optics();
             value.families[k] = true;
@@ -132,6 +141,7 @@ impl MainLayerDemand {
         style: crate::canvas_scene::CanvasDisplayStyle,
     ) -> Self {
         let mut value = Self::default();
+        value.neutral_rgb = mesh.neutral_rgb();
         for view in views.views() {
             let source =
                 &mesh.main_layer_demands[usize::from(view.profile == RenderCanvasProfile::Game)];
@@ -157,6 +167,9 @@ impl MainLayerDemand {
             value.direct_surface_mask |= source.direct_surface_mask;
             if view.profile != RenderCanvasProfile::Cad {
                 value.visible_surface_mask |= source.direct_surface_mask;
+                if offset == 0 && !probes {
+                    value.sun_mask |= source.sun_mask;
+                }
             }
             if view.profile == RenderCanvasProfile::Cad
                 && style == crate::canvas_scene::CanvasDisplayStyle::ShadedEdges
