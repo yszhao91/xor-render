@@ -100,14 +100,25 @@ impl SceneRenderer {
             {
                 continue;
             }
-            let surfaces = self.main_surface_for(
-                &batch.material_key,
-                batch.default_optics(),
-                view.profile,
-                routes.indirect(),
-                false,
-                raster,
-            );
+            let surfaces = self
+                .pipelines
+                .sun_surface(
+                    self.view_uniforms.sun_only[view.output_slot as usize]
+                        && routes.indirect()
+                        && self.main_layer_key(&batch.material_key, view.profile, false) == 0,
+                    batch,
+                    raster,
+                )
+                .unwrap_or_else(|| {
+                    self.main_surface_for(
+                        &batch.material_key,
+                        batch.default_optics(),
+                        view.profile,
+                        routes.indirect(),
+                        false,
+                        raster,
+                    )
+                });
             bindings.pipeline(
                 pass,
                 surfaces.get(

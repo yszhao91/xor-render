@@ -38,7 +38,12 @@ fn actual_author_contours_shade_in_surface_and_remove_strict_depth_rejections_wi
     };
     renderer.set_scene(&scene);
     warm(&mut renderer, &context, &request, "contour-blank");
-    let blank = probe::capture(&renderer, &context, &request, CanvasDisplayStyle::Wireframe);
+    let blank = probe::capture(
+        &mut renderer,
+        &context,
+        &request,
+        CanvasDisplayStyle::Wireframe,
+    );
     let asset = data.asset();
     let object = super::fixture::source_object(&data.base, asset.key.clone());
     scene.objects.push(object);
@@ -53,10 +58,20 @@ fn actual_author_contours_shade_in_surface_and_remove_strict_depth_rejections_wi
         renderer.scene.pipelines.contours.prepared() != 0,
         "须真实装配Contour PSO，不能旧路线假过"
     );
-    let surface = probe::capture(&renderer, &context, &request, CanvasDisplayStyle::Shaded);
-    let line = probe::capture(&renderer, &context, &request, CanvasDisplayStyle::Wireframe);
+    let surface = probe::capture(
+        &mut renderer,
+        &context,
+        &request,
+        CanvasDisplayStyle::Shaded,
+    );
+    let line = probe::capture(
+        &mut renderer,
+        &context,
+        &request,
+        CanvasDisplayStyle::Wireframe,
+    );
     let combined = probe::capture(
-        &renderer,
+        &mut renderer,
         &context,
         &request,
         CanvasDisplayStyle::ShadedEdges,
@@ -65,11 +80,16 @@ fn actual_author_contours_shade_in_surface_and_remove_strict_depth_rejections_wi
     // 两类正式边槽共用同一个原始线深度测量 PSO，保证每个被覆盖像素均能写出深度。
     let raw = std::mem::replace(&mut renderer.scene.pipelines.edges, measurement.clone());
     let original = std::mem::replace(&mut renderer.scene.pipelines.owner_edges, measurement);
-    let measured = probe::capture(&renderer, &context, &request, CanvasDisplayStyle::Wireframe);
+    let measured = probe::capture(
+        &mut renderer,
+        &context,
+        &request,
+        CanvasDisplayStyle::Wireframe,
+    );
     renderer.scene.pipelines.edges = raw;
     renderer.scene.pipelines.owner_edges = original;
     let restored = probe::capture(
-        &renderer,
+        &mut renderer,
         &context,
         &request,
         CanvasDisplayStyle::ShadedEdges,

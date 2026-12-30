@@ -226,3 +226,5 @@ fn basic_raster_slots_grow_on_demand() {
         }
     }
 }
+
+mod sunlight;

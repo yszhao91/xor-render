@@ -42,7 +42,12 @@ fn actual_coplanar_surface_edges_recover_roundoff_and_preserve_occlusion() {
     };
     renderer.set_scene(&empty);
     fixture::warm(&mut renderer, &context, &request, "coplanar-warm-blank");
-    let blank = probe::capture(&renderer, &context, &request, CanvasDisplayStyle::Wireframe);
+    let blank = probe::capture(
+        &mut renderer,
+        &context,
+        &request,
+        CanvasDisplayStyle::Wireframe,
+    );
     assert_eq!(blank.hdr.len(), 64 * 64 * 8);
     let (asset, occluder_asset, occluder_asset_key) = fixture::assets(&input);
     let object = fixture::source_object(&input, asset.key.clone());
@@ -57,23 +62,43 @@ fn actual_coplanar_surface_edges_recover_roundoff_and_preserve_occlusion() {
     renderer.set_scene(&source);
     renderer.set_display_style(CanvasDisplayStyle::ShadedEdges);
     fixture::warm(&mut renderer, &context, &request, "coplanar-warm-source");
-    let surface = probe::capture(&renderer, &context, &request, CanvasDisplayStyle::Shaded);
-    let line = probe::capture(&renderer, &context, &request, CanvasDisplayStyle::Wireframe);
+    let surface = probe::capture(
+        &mut renderer,
+        &context,
+        &request,
+        CanvasDisplayStyle::Shaded,
+    );
+    let line = probe::capture(
+        &mut renderer,
+        &context,
+        &request,
+        CanvasDisplayStyle::Wireframe,
+    );
     let combined = probe::capture(
-        &renderer,
+        &mut renderer,
         &context,
         &request,
         CanvasDisplayStyle::ShadedEdges,
     );
     let baseline_pipeline = probe::line_depth_pipeline(&renderer, context.device(), "fs_edge");
     let original = std::mem::replace(&mut renderer.scene.pipelines.owner_edges, baseline_pipeline);
-    let baseline = probe::capture(&renderer, &context, &request, CanvasDisplayStyle::Wireframe);
+    let baseline = probe::capture(
+        &mut renderer,
+        &context,
+        &request,
+        CanvasDisplayStyle::Wireframe,
+    );
     let owner_pipeline = probe::line_depth_pipeline(&renderer, context.device(), "fs_edge_owner");
     renderer.scene.pipelines.owner_edges = owner_pipeline;
-    let owner_depth = probe::capture(&renderer, &context, &request, CanvasDisplayStyle::Wireframe);
+    let owner_depth = probe::capture(
+        &mut renderer,
+        &context,
+        &request,
+        CanvasDisplayStyle::Wireframe,
+    );
     renderer.scene.pipelines.owner_edges = original;
     let unchanged = probe::capture(
-        &renderer,
+        &mut renderer,
         &context,
         &request,
         CanvasDisplayStyle::ShadedEdges,
@@ -90,10 +115,14 @@ fn actual_coplanar_surface_edges_recover_roundoff_and_preserve_occlusion() {
         &request,
         "coplanar-warm-occlusion-control",
     );
-    let occlusion_surface =
-        probe::capture(&renderer, &context, &request, CanvasDisplayStyle::Shaded);
+    let occlusion_surface = probe::capture(
+        &mut renderer,
+        &context,
+        &request,
+        CanvasDisplayStyle::Shaded,
+    );
     let occlusion_combined = probe::capture(
-        &renderer,
+        &mut renderer,
         &context,
         &request,
         CanvasDisplayStyle::ShadedEdges,
@@ -130,13 +159,12 @@ fn actual_coplanar_surface_edges_recover_roundoff_and_preserve_occlusion() {
         line.hdr, owner_depth.hdr,
         "owner平面深度不能改变线颜色或覆盖"
     );
-    assert!(
-        line.depth
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .all(|b| f32::from_le_bytes(*b) == 0.)
-    );
+    assert!(line
+        .depth
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .all(|b| f32::from_le_bytes(*b) == 0.));
     let views = super::view_plan::resolve(&renderer, std::slice::from_ref(&request), [64, 64]);
     evidence::classify_depths(evidence::DepthInputs {
         blank: &blank,

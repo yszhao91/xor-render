@@ -16,7 +16,14 @@ impl ScenePipelines {
                     }
                     Some(MainLayerPart::Slots(parts)) => {
                         let f = slot.as_mut().unwrap();
-                        let [direct, visible] = *parts;
+                        let [direct, visible, sun] = *parts;
+                        if let Some(v) = sun {
+                            if let Some(old) = &mut f.sun {
+                                old.publish_missing(v);
+                            } else {
+                                f.sun = Some(v);
+                            }
+                        }
                         if let Some(v) = direct {
                             f.surface.publish_missing(v);
                         }
@@ -55,7 +62,8 @@ impl ScenePipelines {
                     .is_none_or(|f| f.transparent.is_none());
         }
         let basic_slots = self.missing_basic(d);
-        let untextured = basic_slots != [0; 2];
+        let sun_slots = self.missing_sun(d);
+        let untextured = basic_slots != [0; 2] || sun_slots != 0;
         Ok(
             (untextured || new.iter().chain(&blend).any(|v| *v)).then_some(MainLayerStage {
                 new,
@@ -63,6 +71,7 @@ impl ScenePipelines {
                 visible: self.visible.is_some(),
                 legacy: self.environment_flavor == EnvironmentPipelineFlavor::LegacyModes,
                 basic_slots,
+                sun_slots,
                 basic_depth: untextured && self.visible.is_some() && self.main_layers[0].is_none(),
             }),
         )
@@ -96,6 +105,14 @@ impl MainLayerStage {
                 if let Some(f) = p.main_layers[0].as_ref() {
                     // 只编译新增槽。管线布局借用已发布资源，未获准的槽在绘制端仍走完整通用材质。
                     let slots = std::array::from_fn(|index| {
+                        if index == 2 {
+                            return self.sun_pipelines(
+                                device,
+                                p,
+                                &f.material_layout,
+                                &f.lighting_layout,
+                            );
+                        }
                         let mask = self.basic_slots[index];
                         if mask == 0 {
                             return None;
@@ -243,6 +260,11 @@ impl MainLayerStage {
             Some(MainLayerPart::Family(Box::new(MainLayerFamily {
                 shader,
                 depth_only,
+                sun: if k == 0 {
+                    self.sun_pipelines(device, p, &material_layout, &lighting_layout)
+                } else {
+                    None
+                },
                 material_layout,
                 lighting_layout,
                 surface,

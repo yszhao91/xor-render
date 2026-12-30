@@ -28,14 +28,13 @@ fn texture(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::Texture 
 }
 
 pub(super) fn capture(
-    renderer: &WgpuCanvasRenderer,
+    renderer: &mut WgpuCanvasRenderer,
     context: &xor_gpu::GpuContext,
     request: &RenderCanvasRequest,
     style: CanvasDisplayStyle,
 ) -> Capture {
     let device = context.device();
     let queue = context.queue();
-    let scene = &renderer.scene;
     let hdr = texture(device, wgpu::TextureFormat::Rgba16Float);
     let depth = texture(device, wgpu::TextureFormat::Depth32Float);
     let mut targets = FrameTargets::new_probe_targets(device, 64, 64);
@@ -43,6 +42,7 @@ pub(super) fn capture(
     targets.depth = depth.create_view(&Default::default());
     let views = super::super::view_plan::resolve(renderer, std::slice::from_ref(request), [64, 64]);
     assert_eq!(views.views().len(), 1);
+    let scene = &mut renderer.scene;
     let mut pool = FrameUploadPool::new(device, 65536, 8);
     let mut uploads = pool.begin(device).unwrap();
     uploads

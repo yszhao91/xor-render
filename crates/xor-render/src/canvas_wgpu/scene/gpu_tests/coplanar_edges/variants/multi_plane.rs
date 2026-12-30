@@ -47,7 +47,7 @@ fn actual_gpu_owner_edges_support_two_orthogonal_faces_in_one_submesh() {
         "orthogonal-owner-warm-blank",
     );
     let blank = probe::capture(
-        &renderer,
+        &mut renderer,
         &context,
         &render_request,
         CanvasDisplayStyle::Wireframe,

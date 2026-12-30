@@ -18,7 +18,7 @@ impl SceneRenderer {
     }
     /// 主图、两类阴影与M1实际深度共享本批已经固定的整数层掩码。
     pub(super) fn write_scene_params(
-        &self,
+        &mut self,
         encoder: &mut wgpu::CommandEncoder,
         uploads: &mut FrameUploads<'_>,
         views: &FrameViewsPlan,
@@ -149,6 +149,14 @@ impl SceneRenderer {
                     self.config.debug_view as u32 | ((self.config.tonemap as u32) << 3);
                 params.shadow_params[3] = self.config.exposure_ev;
             }
+            // 只有明确禁用环境的视图才可裁掉天气。此时 WeatherUniform::new 返回全零。
+            self.view_uniforms.sun_only[slot] = self.environment.mode()
+                == crate::canvas_scene::EnvironmentMode::Disabled
+                && environment.mode == crate::canvas_scene::EnvironmentMode::Disabled
+                && params.light_counts[..2] == [0, 0]
+                && params.shadow_params[0] == 0.0
+                && params.depth_grid[3] == 0
+                && (params.fog_density_height[0] <= 0.0 || params.fog_color_opacity[3] <= 0.0);
             uploads.write(
                 encoder,
                 self.view_uniforms.buffer(),

@@ -68,6 +68,7 @@ impl MainLayerStage {
         (self.basic_slots[0].count_ones() + self.basic_slots[1].count_ones())
             * if self.legacy { 2 } else { 1 }
             + u32::from(self.basic_depth)
+            + self.sun_slots.count_ones()
     }
 
     pub(in crate::canvas_wgpu::scene) fn admit_untextured(&mut self, accepted: bool) {

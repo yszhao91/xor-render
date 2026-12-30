@@ -1,7 +1,7 @@
 //! 逐视图Uniform的真实Buffer与原始收费凭证；动态偏移按获准设备计算。
 use super::{MAX_VIEWPORTS, SCENE_PARAMS_SIZE};
 use crate::canvas_wgpu::{
-    CanvasRenderError, resource_budget::ResourceLease, uploads::FrameUploads,
+    resource_budget::ResourceLease, uploads::FrameUploads, CanvasRenderError,
 };
 #[cfg(test)]
 mod tests;
@@ -54,6 +54,8 @@ impl ViewUniformLayout {
 /// 每次克隆保留真实句柄及同一票据；不得导出可独立长期持有的裸Buffer。
 #[derive(Clone, Debug)]
 pub(super) struct ViewUniforms {
+    /// 与同槽 SceneParams 同步写入。资格随视图、天气与灯光逐帧更新。
+    pub(super) sun_only: [bool; MAX_VIEWPORTS],
     buffer: wgpu::Buffer,
     layout: ViewUniformLayout,
     lease: ResourceLease,
@@ -77,6 +79,7 @@ impl ViewUniforms {
             mapped_at_creation: false,
         });
         Self {
+            sun_only: [false; MAX_VIEWPORTS],
             buffer,
             layout,
             lease,

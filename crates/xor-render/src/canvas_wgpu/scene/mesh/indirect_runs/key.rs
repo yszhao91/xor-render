@@ -10,5 +10,6 @@ pub(super) fn compatible(left: &SceneBatch, right: &SceneBatch) -> bool {
         && left.mirrored == right.mirrored
         && left.double_sided == right.double_sided
         && left.material.surface.alpha_mode == right.material.surface.alpha_mode
+        && left.material.surface.mask_coverage == right.material.surface.mask_coverage
         && left.always_shaded == right.always_shaded
 }
