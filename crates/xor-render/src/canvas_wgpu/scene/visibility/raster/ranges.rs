@@ -21,6 +21,8 @@ impl VisibilityScene {
         assert_eq!(plan.source_kind, DrawCountSourceKind::Visible);
         assert_eq!(plan.catalog.bin_count, self.bins);
         assert!(self.index_mode.global_first_instance());
+        // 新的压缩命令和计数缓冲区尚未被写入，禁止沿用旧目录的回执。
+        self.previous.invalidate_count();
         self.draw_count = Some(GpuDrawCount::create(
             program,
             &self.args,

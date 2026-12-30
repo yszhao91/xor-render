@@ -5,13 +5,32 @@ use crate::canvas_wgpu::{uploads::FrameUploads, views::FrameViewsPlan};
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct CullParams {
+pub(super) struct CullParams {
     view_projection: [[f32; 4]; 4],
     counts: [u32; 4],
     levels: [[u32; 4]; super::scan::MAX_LEVELS],
 }
 
 impl CullParams {
+    pub(super) fn for_view(
+        scene: &super::VisibilityScene,
+        view: crate::canvas_wgpu::views::FrameView,
+    ) -> Self {
+        let mut params = Self::new(
+            super::super::view_params::columns(view.cull_view_projection()),
+            [
+                scene.candidates,
+                scene.bins,
+                view.output_slot,
+                view.output_slot * scene.candidates,
+            ],
+            scene.scan.levels,
+            view.cull_mask,
+        );
+        super::distance::write_view_lanes(&mut params.levels, view);
+        params
+    }
+
     fn new(
         matrix: [[f32; 4]; 4],
         counts: [u32; 4],
@@ -44,18 +63,7 @@ impl GpuVisibility {
             if view.profile == RenderCanvasProfile::Cad {
                 continue;
             }
-            let mut params = CullParams::new(
-                super::super::view_params::columns(view.cull_view_projection()),
-                [
-                    scene.candidates,
-                    scene.bins,
-                    view.output_slot,
-                    view.output_slot * scene.candidates,
-                ],
-                scene.scan.levels,
-                view.cull_mask,
-            );
-            super::distance::write_view_lanes(&mut params.levels, *view);
+            let params = CullParams::for_view(scene, *view);
             uploads.retain_resource(self.params_lease.clone());
             uploads.write(
                 encoder,

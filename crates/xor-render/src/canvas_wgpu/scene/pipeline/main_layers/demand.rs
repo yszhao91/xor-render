@@ -14,6 +14,8 @@ pub(in crate::canvas_wgpu) struct MainLayerDemand {
     /// 仅归并可进入独立直射 PSO 的批次，避免蒙版、透明和非默认光学污染槽位。
     pub(super) sun_mask: u8,
     pub(super) neutral_rgb: bool,
+    pub(super) depth_runs: bool,
+    pub(super) indirect_only: bool,
     contour_slots: u32,
     /// 基础无贴图消费者；不与Alpha、IOR或参数行值等同。
     pub(super) untextured: bool,
@@ -30,6 +32,8 @@ impl Default for MainLayerDemand {
             visible_surface_mask: 0,
             sun_mask: 0,
             neutral_rgb: false,
+            depth_runs: false,
+            indirect_only: false,
             contour_slots: 0,
             untextured: false,
             untextured_default: false,
@@ -52,10 +56,26 @@ impl MainLayerDemand {
         self.visible_surface_mask
     }
 
-    /// 只有已经发布的普通可见性目录需要分簇时，才追加同布局的可选深度程序。
+    /// 只有未来目录已确认，并且所有视口都走间接路径，才延后直接变体。
+    pub(in crate::canvas_wgpu::scene) fn with_visibility_directory(
+        mut self,
+        views: &FrameViewsPlan,
+        depth_bytes: Option<u64>,
+    ) -> Self {
+        self.indirect_only = depth_bytes.is_some()
+            && !views.views().is_empty()
+            && views
+                .views()
+                .iter()
+                .all(|v| v.profile != RenderCanvasProfile::Cad);
+        self.with_depth_runs(depth_bytes.is_some_and(|n| n != 0))
+    }
+
+    /// 只有与本帧配对的普通可见性目录需要分簇时，才追加同布局的可选深度程序。
     /// 贴图仍由原主图采样，不能把贴图批次路由到无贴图颜色程序。
     pub(in crate::canvas_wgpu::scene) fn with_depth_runs(mut self, has_runs: bool) -> Self {
         if has_runs && self.families[0] && self.visible_surface_mask != 0 {
+            self.depth_runs = true;
             self.untextured = true;
             self.untextured_default = true;
         }

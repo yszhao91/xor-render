@@ -12,6 +12,7 @@ mod memory;
 mod params;
 mod phases;
 pub(super) mod raster;
+mod reuse;
 pub(super) mod scan;
 pub(super) mod shader_source;
 #[cfg(test)]

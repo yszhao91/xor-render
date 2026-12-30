@@ -210,3 +210,73 @@ fn wind_shadow_scissor_matches_fresh_depth_after_direction_reversal() {
         .work;
     assert_eq!(work.visibility_candidates, 0, "已缓存的层仍在派发筛选");
 }
+
+#[test]
+#[ignore = "真实 GPU：双视口静态筛选复用、取消和相机层变化"]
+fn submitted_visibility_reuses_only_identical_inputs() {
+    // Attributes 夹具的存储槽上限为零。这里要求真实生产 MDI 和八个 Storage 槽。
+    let context = f::context(false);
+    let (scene, assets) = f::scene();
+    let mut requests = f::requests(&scene);
+    let mut renderer = f::renderer(
+        &context,
+        &scene,
+        &assets,
+        f::config(DirectionalShadowMode::Cascades2, true),
+    );
+    let dispatches = |r: &WgpuCanvasRenderer| {
+        r.diagnostics()
+            .cpu_pass_timings
+            .iter()
+            .find(|t| t.pass == crate::production::ProductionPass::GpuVisibility)
+            .expect("帧图仍声明主可见性依赖")
+            .work
+            .compute_dispatches
+    };
+    let cold = render_frame(&mut renderer, &context, &requests);
+    assert!(dispatches(&renderer) > 0);
+    let hot = render_frame(&mut renderer, &context, &requests);
+    assert_eq!(dispatches(&renderer), 0);
+    f::equal("静态复用保持完整双视口", &cold, &hot);
+
+    let old = requests[0].view_camera.unwrap();
+    requests[0].view_camera.as_mut().unwrap().camera.cull_mask =
+        crate::canvas_scene::CanvasLayerMask::from_bits(1 << 31);
+    let texture = support::texture(context.device(), runtime_support::FORMAT, f::EXTENT);
+    let view = texture.create_view(&Default::default());
+    let mut cancelled = context.create_frame_encoder(Some("cancel visibility"));
+    renderer
+        .render_frame(
+            &mut cancelled,
+            WgpuCanvasAttachments {
+                color_view: &view,
+                resolve_target: None,
+                format: runtime_support::FORMAT,
+                width: f::EXTENT[0],
+                height: f::EXTENT[1],
+                sample_count: 1,
+            },
+            &requests,
+        )
+        .unwrap();
+    assert!(dispatches(&renderer) > 0);
+    drop(cancelled);
+    let moved = render_frame(&mut renderer, &context, &requests);
+    assert!(dispatches(&renderer) > 0);
+    assert_ne!(moved.output, cold.output);
+    let repeated = render_frame(&mut renderer, &context, &requests);
+    assert_eq!(dispatches(&renderer), 0);
+    f::equal("提交后才能复用变更的掩码", &moved, &repeated);
+    requests[0].view_camera = Some(old);
+    let restored = render_frame(&mut renderer, &context, &requests);
+    assert!(dispatches(&renderer) > 0);
+    f::equal("切回时恢复冷图", &cold, &restored);
+
+    requests[1].view_camera.as_mut().unwrap().camera.position[0] += 1.0;
+    let shifted = render_frame(&mut renderer, &context, &requests);
+    assert!(dispatches(&renderer) > 0);
+    assert_ne!(shifted.output, cold.output);
+    let steady = render_frame(&mut renderer, &context, &requests);
+    assert_eq!(dispatches(&renderer), 0);
+    f::equal("相机停止后可复用新视锥", &shifted, &steady);
+}

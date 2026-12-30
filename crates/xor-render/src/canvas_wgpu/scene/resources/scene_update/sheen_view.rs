@@ -18,13 +18,11 @@ impl SceneUpdatePlan {
             probes,
             style,
         )
-        .with_depth_runs(
-            !current.lod_enabled
-                && current
-                    .visibility
-                    .as_ref()
-                    .and_then(|gpu| gpu.scene.as_ref())
-                    .is_some_and(|scene| !scene.depth_runs.is_empty()),
+        .with_visibility_directory(
+            views,
+            self.draw_count_args_lease(current)
+                .filter(|_| !current.lod_enabled)
+                .map(|(_, bytes)| bytes),
         )
     }
     pub(in crate::canvas_wgpu::scene) fn sheen_draw_count(&self, current: &SceneRenderer) -> usize {

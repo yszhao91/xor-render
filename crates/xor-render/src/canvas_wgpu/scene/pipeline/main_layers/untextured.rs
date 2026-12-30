@@ -30,6 +30,13 @@ impl super::super::ScenePipelines {
         } else {
             [d.direct_surface_mask(), d.visible_surface_mask()]
         };
+        if !eager
+            && d.indirect_only
+            && self.visible.is_some()
+            && !(cfg!(debug_assertions) && std::env::var_os("XOR_RENDER_PRELOAD_ROUTES").is_some())
+        {
+            slots[0] = 0;
+        }
         if self.visible.is_none() {
             slots[1] = 0;
         }

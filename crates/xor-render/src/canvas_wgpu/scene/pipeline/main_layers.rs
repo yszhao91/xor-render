@@ -2,6 +2,7 @@
 pub(super) mod bindings;
 pub(in crate::canvas_wgpu::scene) use bindings::controlled_material_layout;
 pub(in crate::canvas_wgpu::scene) use bindings::material_layout as surface_material_layout;
+mod cluster;
 mod demand;
 mod limits;
 pub(super) mod preparation;
@@ -35,7 +36,11 @@ pub(in crate::canvas_wgpu::scene) struct MainLayerCandidate([Option<MainLayerPar
 enum MainLayerPart {
     Family(Box<MainLayerFamily>),
     Blend(Box<TransparentPipelines>),
-    Slots(bool, Box<[Option<SurfacePipelines>; 3]>),
+    Slots(
+        bool,
+        Box<[Option<SurfacePipelines>; 3]>,
+        Option<wgpu::RenderPipeline>,
+    ),
 }
 pub(in crate::canvas_wgpu::scene) fn key(
     material: &super::super::materials::MaterialBindingKey,

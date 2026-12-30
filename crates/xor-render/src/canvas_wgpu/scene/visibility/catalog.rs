@@ -25,6 +25,7 @@ pub(in crate::canvas_wgpu::scene) use plan::AdmittedVisibilityMeshPlan as Visibi
 
 pub(in crate::canvas_wgpu::scene) struct VisibilityScene {
     pub(in crate::canvas_wgpu::scene) hierarchy: Option<super::hierarchy::HierarchyState>,
+    pub(super) previous: super::reuse::VisibilityHistory,
     pub(super) scan: super::scan::ScanLayout,
     pub(super) scratch: wgpu::Buffer,
     pub(super) scan_stages: wgpu::Buffer,

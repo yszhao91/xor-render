@@ -10,6 +10,10 @@ use std::sync::{
 pub(in crate::canvas_wgpu) struct UploadTicket(Arc<AtomicBool>);
 
 impl UploadTicket {
+    pub(in crate::canvas_wgpu) fn is_submitted(&self) -> bool {
+        self.0.load(Ordering::Acquire)
+    }
+
     /// 仅由已核对 Context 的共同帧参与者在 Queue::submit 成功后调用，不能当成执行完成。
     pub(in crate::canvas_wgpu) fn submitted(self, _receipt: &xor_gpu::GpuFrameSubmission) {
         self.0.store(true, Ordering::Release);
@@ -31,6 +35,11 @@ impl FrameUploads<'_> {
     pub(in crate::canvas_wgpu) fn track_submission(&mut self, ticket: UploadTicket) {
         let start = first_unconfirmed(self.pool.pending.iter().map(|p| p.submission.as_ref()));
         self.tracked = Some((ticket, start));
+    }
+
+    /// 只读当前帧的信号，避免把已编码但尚未提交的 GPU 输出作为缓存来源。
+    pub(in crate::canvas_wgpu) fn recording_ticket(&self) -> Option<UploadTicket> {
+        self.tracked.as_ref().map(|(ticket, _)| ticket.clone())
     }
 
     pub(super) fn replay_log(&self) -> &[PendingUploads] {

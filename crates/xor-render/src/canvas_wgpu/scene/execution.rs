@@ -125,6 +125,8 @@ impl SceneRenderer {
             self.mesh.edges_share_tone(),
             self.mesh.has_highlight_edges(),
         );
+        // 只复用已经成功提交的筛选及间接参数，照常执行主图与所有像素计算。
+        let needs_visibility = needs_visibility && !self.reuse_visibility(uploads, views);
         if let Some(visibility) = self.visibility.as_ref().filter(|_| needs_visibility) {
             visibility.write_params(target.encoder, uploads, views);
         }

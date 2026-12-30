@@ -175,6 +175,13 @@ impl SceneRenderer {
                 probes.enabled(),
                 inputs.display_style,
             )
+            .with_visibility_directory(
+                inputs.views,
+                scene
+                    .draw_count_args_lease()
+                    .filter(|_| !self.lod_enabled)
+                    .map(|(_, bytes)| bytes),
+            )
             .with_local_shadows(local_shadows.needs_program());
         let staging_bytes_total = [
             self.frame_uniform_staging_bytes(inputs.views),

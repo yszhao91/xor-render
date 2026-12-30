@@ -14,8 +14,12 @@ impl ScenePipelines {
                         assert!(slot.is_none());
                         *slot = Some(f);
                     }
-                    Some(MainLayerPart::Slots(neutral, parts)) => {
+                    Some(MainLayerPart::Slots(neutral, parts, depth)) => {
                         let f = slot.as_mut().unwrap();
+                        if depth.is_some() {
+                            debug_assert!(f.depth_only.is_none());
+                            f.depth_only = depth;
+                        }
                         let [direct, visible, sun] = *parts;
                         if let Some(v) = sun {
                             if let Some(old) = &mut f.sun[usize::from(neutral)] {
@@ -63,7 +67,17 @@ impl ScenePipelines {
         }
         let basic_slots = self.missing_basic(d);
         let sun_slots = self.missing_sun(d);
-        let untextured = basic_slots != [0; 2] || sun_slots != 0;
+        let basic_depth = self.visible.is_some()
+            && self.requests_untextured(d)
+            && (d.depth_runs
+                || (cfg!(debug_assertions)
+                    && std::env::var_os("XOR_RENDER_PRELOAD_ROUTES").is_some())
+                || (cfg!(debug_assertions)
+                    && std::env::var_os("XOR_RENDER_EAGER_BASIC").is_some_and(|v| v == "1")))
+            && self.main_layers[0]
+                .as_ref()
+                .is_none_or(|f| f.depth_only.is_none());
+        let untextured = basic_depth || basic_slots != [0; 2] || sun_slots != 0;
         Ok(
             (untextured || new.iter().chain(&blend).any(|v| *v)).then_some(MainLayerStage {
                 new,
@@ -73,7 +87,7 @@ impl ScenePipelines {
                 basic_slots,
                 sun_slots,
                 neutral_rgb: d.neutral_rgb,
-                basic_depth: untextured && self.visible.is_some() && self.main_layers[0].is_none(),
+                basic_depth,
             }),
         )
     }
@@ -140,7 +154,14 @@ impl MainLayerStage {
                             mask,
                         ))
                     });
-                    return Some(MainLayerPart::Slots(self.neutral_rgb, Box::new(slots)));
+                    let depth = self
+                        .basic_depth
+                        .then(|| super::cluster::append(device, p, f, basic));
+                    return Some(MainLayerPart::Slots(
+                        self.neutral_rgb,
+                        Box::new(slots),
+                        depth,
+                    ));
                 }
             }
             let source = if k == 0 {
@@ -220,23 +241,8 @@ impl MainLayerStage {
                     &lighting_layout,
                     Some(&draw),
                 );
-                if k == 0 {
-                    use crate::canvas_wgpu::scene::pipeline::{passes, raster};
-                    depth_only = Some(passes::render_pipeline(
-                        device,
-                        "Xor clustered opaque depth",
-                        &shader,
-                        &pl,
-                        "vs_scene_visible",
-                        Some("fs_cluster_depth"),
-                        &passes::surface_buffers(device, basic),
-                        Some(crate::canvas_wgpu::scene::targets::HDR_FORMAT),
-                        Some(passes::camera_depth_state(true)),
-                        raster::primitive(false, false),
-                        None,
-                        None,
-                        p.surface_sample_count(),
-                    ));
+                if k == 0 && self.basic_depth {
+                    depth_only = Some(super::cluster::create(device, p, &shader, &pl, basic));
                 }
                 SurfacePipelines::for_layer(
                     device,

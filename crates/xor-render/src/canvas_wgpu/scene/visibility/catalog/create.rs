@@ -68,6 +68,7 @@ impl AdmittedVisibilityMeshPlan {
         });
         debug_assert_eq!(bases.size(), directory.bases.bytes());
         VisibilityScene {
+            previous: Default::default(),
             depth_runs: plan.depth_runs,
             hierarchy: plan.tree.map(|tree| {
                 HierarchyState::new(
