@@ -57,12 +57,12 @@ fn visibility_times_cosine(ndotv: f32, ndotl: f32, roughness: f32) -> f32 {
     let a2 = alpha * alpha;
     let v = sqrt(ndotv * ndotv * (1.0 - a2) + a2);
     let l = sqrt(ndotl * ndotl * (1.0 - a2) + a2);
-    if ndotv >= ndotl {
-        let ratio = ndotl / ndotv;
-        return 0.5 * ratio / (ratio * v + l);
-    }
-    let ratio = ndotv / ndotl;
-    return 0.5 / (v + ratio * l);
+    // 调用方已排除零余弦。先选小/大比值，再选择权重，保留两侧原有乘加顺序。
+    let ratio = min(ndotv,ndotl) / max(ndotv,ndotl);
+    let front = ndotv >= ndotl;
+    let lv = select(v,ratio * v,front);
+    let vl = select(ratio * l,l,front);
+    return select(0.5,0.5 * ratio,front) / (lv + vl);
 }
 
 fn fresnel_schlick(cos_theta: f32, f0: vec3<f32>) -> vec3<f32> {

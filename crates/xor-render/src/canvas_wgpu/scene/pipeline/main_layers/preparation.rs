@@ -1,7 +1,9 @@
 //! 有限配方先整体准入，再checked创建并整体发布；没有Draw期间PSO expect补建。
-use super::super::{bindings::layout, EnvironmentPipelineFlavor, ScenePipelines};
+use super::super::{EnvironmentPipelineFlavor, ScenePipelines};
 use super::*;
+mod layout;
 use crate::canvas_wgpu::CanvasRenderError;
+pub(in crate::canvas_wgpu::scene::pipeline) use layout::pipeline_layout;
 impl ScenePipelines {
     pub(in crate::canvas_wgpu::scene) fn publish_main_layers(
         &mut self,
@@ -126,6 +128,7 @@ impl MainLayerStage {
                                 p,
                                 &f.material_layout,
                                 &f.lighting_layout,
+                                None,
                             );
                         }
                         let mask = self.basic_slots[index];
@@ -164,7 +167,7 @@ impl MainLayerStage {
                     ));
                 }
             }
-            let source = if k == 0 {
+            let mut source = if k == 0 {
                 super::untextured::compose(
                     p.builtin_source
                         .as_ref()
@@ -196,6 +199,7 @@ impl MainLayerStage {
                     p.scene_msaa,
                 )
             };
+            let joined = k == 0 && self.join_sun(&mut source);
             let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some(if k == 0 {
                     "Xor untextured builtin main family"
@@ -265,14 +269,20 @@ impl MainLayerStage {
                 )
             });
             Some(MainLayerPart::Family(Box::new(MainLayerFamily {
-                shader,
                 depth_only,
                 sun: std::array::from_fn(|idx| {
                     if k != 0 || idx != usize::from(self.neutral_rgb) {
                         return None;
                     }
-                    self.sun_pipelines(device, p, &material_layout, &lighting_layout)
+                    self.sun_pipelines(
+                        device,
+                        p,
+                        &material_layout,
+                        &lighting_layout,
+                        joined.then_some(&shader),
+                    )
                 }),
+                shader,
                 material_layout,
                 lighting_layout,
                 surface,
@@ -281,24 +291,4 @@ impl MainLayerStage {
             })))
         }))
     }
-}
-pub(in crate::canvas_wgpu::scene::pipeline) fn pipeline_layout(
-    device: &wgpu::Device,
-    p: &ScenePipelines,
-    k: usize,
-    material: &wgpu::BindGroupLayout,
-    lighting: &wgpu::BindGroupLayout,
-    draw: Option<&wgpu::BindGroupLayout>,
-) -> wgpu::PipelineLayout {
-    let background = (k & 4 != 0).then(|| super::super::glass::bindings::background_layout(device));
-    let fourth = background.as_ref().or(draw);
-    let wind_layout =
-        (k & 256 != 0).then(|| super::super::bindings::uniform_layout_with_wind(device, true));
-    let mut groups = vec![
-        wind_layout.as_ref().unwrap_or(&p.uniform_layout),
-        material,
-        lighting,
-    ];
-    groups.extend(fourth);
-    layout(device, "Xor joint surface-layers main layout", &groups)
 }

@@ -2,6 +2,8 @@
 use super::super::{device, image::save, visibility::read_buffer};
 use wgpu::{util::DeviceExt, *};
 
+mod shared;
+
 const SIZE: Extent3d = Extent3d {
     width: 1920,
     height: 1080,
@@ -23,9 +25,13 @@ fn target(d: &Device, format: TextureFormat) -> Texture {
 }
 
 fn pipeline(d: &Device, stride: u64, discard: bool) -> RenderPipeline {
+    make_pipeline(d, stride, discard, include_str!("vertex_fetch.wgsl"))
+}
+
+fn make_pipeline(d: &Device, stride: u64, discard: bool, src: &str) -> RenderPipeline {
     let module = d.create_shader_module(ShaderModuleDescriptor {
         label: None,
-        source: ShaderSource::Wgsl(include_str!("vertex_fetch.wgsl").into()),
+        source: ShaderSource::Wgsl(src.into()),
     });
     let mut attributes = vertex_attr_array![0=>Float32x3,1=>Float32x3,3=>Float32x4];
     if stride == 72 {

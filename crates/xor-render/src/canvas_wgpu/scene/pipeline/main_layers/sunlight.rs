@@ -65,38 +65,7 @@ impl ScenePipelines {
     }
 }
 
-impl MainLayerStage {
-    pub(super) fn sun_pipelines(
-        &self,
-        device: &wgpu::Device,
-        p: &ScenePipelines,
-        material: &wgpu::BindGroupLayout,
-        lighting: &wgpu::BindGroupLayout,
-    ) -> Option<SurfacePipelines> {
-        if self.sun_slots == 0 {
-            return None;
-        }
-        let source =
-            super::untextured::compose(p.builtin_source.as_ref().unwrap().to_string(), true);
-        let source = independent(source, &study(), self.neutral_rgb);
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("Xor opaque sunlight"),
-            source: wgpu::ShaderSource::Wgsl(source.into()),
-        });
-        let draw = visibility::raster::draw_layout(device);
-        let pl = pipeline_layout(device, p, 0, material, lighting, Some(&draw));
-        Some(SurfacePipelines::for_layer(
-            device,
-            &shader,
-            &pl,
-            true,
-            false,
-            1,
-            true,
-            self.sun_slots,
-        ))
-    }
-}
+mod cold;
 
 /// 入口在编译期独立。完整模块的其它入口不进入此 PSO 的调用图。
 fn independent(mut source: String, experiment: &str, neutral: bool) -> String {
@@ -105,6 +74,11 @@ fn independent(mut source: String, experiment: &str, neutral: bool) -> String {
         assert_eq!(source.matches(&tag).count(), 1);
         source = source.replace(&tag, &format!("fn full_{name}("));
     }
+    append(&mut source, experiment, neutral);
+    source
+}
+
+fn append(source: &mut String, experiment: &str, neutral: bool) {
     source.push('\n');
     let entry = include_str!("sunlight.wgsl");
     // 只有当前可见引用流进入该专用 VS。线性、空间和 LOD 的生产者均在写入前
@@ -134,18 +108,17 @@ fn independent(mut source: String, experiment: &str, neutral: bool) -> String {
         source.push_str(entry);
     }
     if experiment.is_empty() {
-        receiver::specialize(&mut source);
+        receiver::specialize(source);
     }
     if cfg!(debug_assertions) {
         match experiment {
-            "matrix" | "position" | "object" | "vary" | "row" => diagnose(&mut source, experiment),
+            "matrix" | "position" | "object" | "vary" | "row" => diagnose(source, experiment),
             "original" | "white" | "constant" | "zero" | "flat_color" => {
-                interface_control(&mut source, experiment)
+                interface_control(source, experiment)
             }
             _ => {}
         }
     }
-    source
 }
 
 /// 不改变光照、法线、材质行或图元。死代码消除后无需读取顶点色和实例色。
@@ -154,6 +127,11 @@ fn without_rgb(entry: &str) -> String {
         .replace("    @location(2) color: vec3f,", "")
         .replace("v.color = vertex.color.rgb * tint;", "")
         .replace("input.color", "vec3f(1.0)")
+        // 白色插值、白色采样，逐通道结果等于反射率饱和，含作者超出 [0,1] 的情形。
+        .replace(
+            "material_reflectance(vec3f(1.0),material.base_color.rgb,vec3f(1.0))",
+            "physical_reflectance(material.base_color.rgb)",
+        )
 }
 
 /// 固定网格的受控实验。白色、恒定行和恒定光层只在核对输出后用于定位。

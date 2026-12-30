@@ -1,5 +1,6 @@
 //! 原四槽Surface所有者；按需与eager共用单槽工厂，不在RenderPass创建。
 use super::primitive;
+mod joined;
 
 #[cfg_attr(test, derive(Clone))]
 pub(in crate::canvas_wgpu::scene) struct SurfacePipelines {
