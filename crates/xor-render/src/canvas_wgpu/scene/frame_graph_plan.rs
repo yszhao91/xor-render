@@ -71,6 +71,7 @@ impl SceneRenderer {
     pub(in crate::canvas_wgpu) fn plan_joint_frame_graph_with_lod(
         &self,
         environment: &EnvironmentFramePlan,
+        probes: &super::EnvironmentProbePlan,
         occlusion: &SceneOcclusionPlan,
         lod: &super::SceneLodPlan,
         geometry: &std::sync::Arc<[GeometryGraphPage]>,
@@ -82,6 +83,7 @@ impl SceneRenderer {
     ) -> Result<SceneFrameGraphPlan, CanvasRenderError> {
         self.plan_joint_graph_state(
             environment,
+            probes,
             occlusion,
             lod.graph_state(),
             geometry,
@@ -98,6 +100,7 @@ impl SceneRenderer {
     fn plan_joint_graph_state(
         &self,
         environment: &EnvironmentFramePlan,
+        probes: &super::EnvironmentProbePlan,
         occlusion: &SceneOcclusionPlan,
         lod: MeshLodGraphState,
         geometry: &std::sync::Arc<[GeometryGraphPage]>,
@@ -107,9 +110,11 @@ impl SceneRenderer {
         draw_count: &std::sync::Arc<crate::production::DrawCountGraphLayout>,
         auxiliary: &std::sync::Arc<crate::production::AuxiliaryGraphLayout>,
     ) -> Result<SceneFrameGraphPlan, CanvasRenderError> {
-        let environment = self
-            .environment
-            .planned_graph(environment, self.pipelines.environment_flavor)?;
+        let environment = self.environment.planned_graph(
+            environment,
+            self.pipelines.environment_flavor,
+            probes.packet_allocation_id(),
+        )?;
         let mut config = self.config;
         config.gpu_visibility = self.visibility.is_some() || lod == MeshLodGraphState::Render;
         config.gpu_spatial_visibility = self.diagnostics.capabilities.gpu_spatial_visibility;

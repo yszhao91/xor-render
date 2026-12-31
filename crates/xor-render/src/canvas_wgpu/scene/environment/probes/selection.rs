@@ -70,8 +70,15 @@ pub(super) fn global_candidate_pending(
     state: &EnvironmentState,
     plan: &EnvironmentFramePlan,
 ) -> bool {
-    state.stream.candidate.is_some()
-        && !matches!(&plan.action, PlanAction::Bounded(b) if matches!(b.action, CandidateAction::Promote | CandidateAction::Retire))
+    match &plan.action {
+        PlanAction::Bounded(b) => match b.action {
+            // 安装和晋升都在探针的提交之前改变全局派生资源。
+            CandidateAction::Install(_) | CandidateAction::Promote => true,
+            CandidateAction::Retire => false,
+            CandidateAction::Keep => state.stream.candidate.is_some(),
+        },
+        _ => state.stream.candidate.is_some(),
+    }
 }
 pub(super) fn planned_source_bytes(plan: &EnvironmentFramePlan) -> u64 {
     match &plan.action {

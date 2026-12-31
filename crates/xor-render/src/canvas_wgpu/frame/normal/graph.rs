@@ -6,6 +6,7 @@ use std::sync::Arc;
 pub(super) struct GraphInputs<'a> {
     pub scene: &'a SceneUpdatePlan,
     pub environment: &'a EnvironmentFramePlan,
+    pub probes: &'a EnvironmentProbePlan,
     pub occlusion: &'a SceneOcclusionPlan,
     pub lod: &'a SceneLodPlan,
     pub shadows: &'a ShadowFamiliesPlan,
@@ -35,6 +36,7 @@ pub(super) fn prepare(
     )?;
     let graph = renderer.plan_joint_frame_graph_with_lod(
         p.environment,
+        p.probes,
         p.occlusion,
         p.lod,
         p.scene.geometry_layout(renderer),

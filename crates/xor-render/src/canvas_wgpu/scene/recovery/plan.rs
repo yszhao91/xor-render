@@ -156,6 +156,7 @@ impl SceneRenderer {
         )?;
         let graph = self.plan_joint_frame_graph_with_lod(
             &environment,
+            &probes,
             &occlusion,
             &lod,
             scene.geometry_layout(),

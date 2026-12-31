@@ -162,10 +162,11 @@ fn wind_shadow_scissor_matches_fresh_depth_after_direction_reversal() {
     let _ = render_frame(&mut renderer, &context, &requests);
     let _ = render_frame(&mut renderer, &context, &requests);
     // 读取每层实际 Args，检查局部重绘确实在顶点执行前减少了实例。
-    let counts = |renderer: &WgpuCanvasRenderer| {
+    let counts = |renderer: &WgpuCanvasRenderer, path: &str, time: f64| {
         let caster = renderer.scene.shadow_casters.as_ref().unwrap();
         let (args, _, bins, _) = caster.test_outputs();
-        let words = f::words(&context, args, "wind-window-args");
+        let label = format!("wind-window-{time}s-{path}-args");
+        let words = f::words(&context, args, &label);
         (0..caster.graph_layout().route_count)
             .map(|route| {
                 (0..bins)
@@ -194,7 +195,10 @@ fn wind_shadow_scissor_matches_fresh_depth_after_direction_reversal() {
         fresh.set_simulation_time_seconds(t).unwrap();
         let full = render_frame(&mut fresh, &context, &requests);
         assert_eq!(local.output, full.output, "局部重绘与冷图不同");
-        for (active, all) in counts(&renderer).into_iter().zip(counts(&fresh)) {
+        // 同次验收包含两个时刻和两条路径，证据按来源分开且禁止覆盖。
+        let local_counts = counts(&renderer, "local", t);
+        let full_counts = counts(&fresh, "full", t);
+        for (active, all) in local_counts.into_iter().zip(full_counts) {
             assert!(active <= all, "局部更新不能扩大投影实例集");
             culled |= active < all;
         }

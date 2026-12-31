@@ -55,6 +55,11 @@ impl EnvironmentProbePlan {
     pub(in crate::canvas_wgpu) fn enabled(&self) -> bool {
         self.parameters.is_some()
     }
+    /// 本次探针包写时复制会替换全局采样前缀的实际绑定。
+    pub(in crate::canvas_wgpu) fn packet_allocation_id(&self) -> Option<u64> {
+        self.packet_lease.as_ref().map(ResourceLease::id)
+    }
+
     pub(in crate::canvas_wgpu) fn needs_cook_program(&self) -> bool {
         matches!(self.action, CandidateAction::Install { .. }) || self.evaluation_count != 0
     }

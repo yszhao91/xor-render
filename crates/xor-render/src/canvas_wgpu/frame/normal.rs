@@ -154,6 +154,7 @@ pub(super) async fn encode(
         graph::GraphInputs {
             scene: &scene_plan,
             environment: &environment_plan,
+            probes: &probe_plan,
             occlusion: &occlusion_plan,
             lod: &lod_plan,
             shadows: &shadow_plan,

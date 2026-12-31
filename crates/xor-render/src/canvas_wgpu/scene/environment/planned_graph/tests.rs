@@ -51,7 +51,7 @@ fn first_immediate_hdr_projects_the_original_dfg_cook_and_drop_refunds_tickets()
     let plan = state.plan(inputs(&assets, &input)).unwrap();
     assert!(matches!(
         state
-            .planned_graph(&plan, EnvironmentPipelineFlavor::FullBindings)
+            .planned_graph(&plan, EnvironmentPipelineFlavor::FullBindings, None)
             .unwrap(),
         EnvironmentPlannedGraph::Immediate(EnvironmentGraphState::Cook { dfg_required: true })
     ));
@@ -72,7 +72,7 @@ fn bounded_install_projects_visible_bank_parameter_ticket_and_actual_source_batc
     };
     let plan = state.plan(inputs(&assets, &input)).unwrap();
     let graph = match state
-        .planned_graph(&plan, EnvironmentPipelineFlavor::FullBindings)
+        .planned_graph(&plan, EnvironmentPipelineFlavor::FullBindings, None)
         .unwrap()
     {
         EnvironmentPlannedGraph::Bounded(graph) => graph,
@@ -120,7 +120,7 @@ fn authoritative_empty_frame_preserves_rebuild_request_without_compiling_or_leas
         let plan = state.plan(input).unwrap();
         assert!(matches!(
             state
-                .planned_graph(&plan, EnvironmentPipelineFlavor::FullBindings)
+                .planned_graph(&plan, EnvironmentPipelineFlavor::FullBindings, None)
                 .unwrap(),
             EnvironmentPlannedGraph::NoRender
         ));

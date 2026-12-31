@@ -20,6 +20,7 @@ impl EnvironmentState {
     pub(in crate::canvas_wgpu::scene::environment) fn planned_bounded_graph(
         &self,
         plan: Option<&BoundedFramePlan>,
+        probe_packet_allocation_id: Option<u64>,
     ) -> Result<EnvironmentBatchGraphPlan, CanvasRenderError> {
         let mut active = self.hdr.as_ref().map(|value| &value.version);
         if let Some(plan) = plan {
@@ -63,7 +64,8 @@ impl EnvironmentState {
         let mut graph = EnvironmentBatchGraphPlan {
             device_epoch: self.stream.device_epoch,
             active_version_id: active.map_or(0, |version| version.version_id),
-            active_parameters_allocation_id: parameters_id,
+            // Probe提交在全局环境提交之后，包的64B前缀即为最终全局绑定。
+            active_parameters_allocation_id: probe_packet_allocation_id.or(parameters_id),
             candidate_generation: 0,
             batch_id: 0,
             scope: EnvironmentBatchScope::Idle,

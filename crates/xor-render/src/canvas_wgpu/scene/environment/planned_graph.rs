@@ -22,6 +22,7 @@ impl EnvironmentState {
         &self,
         plan: &EnvironmentFramePlan,
         flavor: EnvironmentPipelineFlavor,
+        probe_packet_allocation_id: Option<u64>,
     ) -> Result<EnvironmentPlannedGraph, CanvasRenderError> {
         if matches!(&plan.action, PlanAction::NoRender { .. })
             || matches!(&plan.action, PlanAction::Bounded(bounded) if !bounded.has_views)
@@ -36,12 +37,12 @@ impl EnvironmentState {
         let state = match &plan.action {
             PlanAction::BoundedIdle { .. } => {
                 return self
-                    .planned_bounded_graph(None)
+                    .planned_bounded_graph(None, probe_packet_allocation_id)
                     .map(EnvironmentPlannedGraph::Bounded);
             }
             PlanAction::Bounded(bounded) => {
                 return self
-                    .planned_bounded_graph(Some(bounded))
+                    .planned_bounded_graph(Some(bounded), probe_packet_allocation_id)
                     .map(EnvironmentPlannedGraph::Bounded);
             }
             PlanAction::Legacy { .. } => EnvironmentGraphState::Legacy,
