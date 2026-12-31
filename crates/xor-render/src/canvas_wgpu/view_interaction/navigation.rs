@@ -40,6 +40,16 @@ impl InteractionCamera for ViewNavigation {
     }
 }
 impl NavigableCamera for ViewNavigation {
+    fn guide_orientation(&self) -> (Vec3, Vec3) {
+        let (_, [x, y, z], _) = self.view.light_depth_camera();
+        (Vec3::new(x, y, z), self.view.up())
+    }
+    fn guide_standard_view(&mut self, choice: crate::canvas_scene::CanvasStandardView) -> bool {
+        self.orbit.standard_view(choice);
+        self.refresh();
+        self.reset_gesture();
+        true
+    }
     fn handle_input(&mut self, input: &CanvasPointerInput, aspect: f32) -> bool {
         let changed = self.orbit.handle_input(input, aspect);
         if changed {

@@ -8,6 +8,7 @@ impl SceneInteractionController {
                 object_id: active.object_id,
                 mode: active.mode,
                 axis: active.axis,
+                coupling: active.coupling,
                 phase: CanvasGizmoPhase::Cancel,
                 amount: active.last_amount,
             });
@@ -32,6 +33,7 @@ impl SceneInteractionController {
         outcome.hover_requested =
             !outcome.gizmo_interactions.is_empty() || !outcome.object_drag_interactions.is_empty();
         self.active_selection = None;
+        self.compass_pressed = None;
         self.suppress_next_click = true;
         outcome
     }

@@ -99,6 +99,27 @@ pub struct CanvasObjectDragInteraction {
     pub delta_world: [f32; 3],
 }
 
+/// 同一次手势的附加分量，与主轴一起预览、提交和撤销。
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub enum CanvasGizmoCoupling {
+    #[default]
+    Single,
+    /// 平面移动的另一条正交轴及其累计作者长度。
+    Plane { axis: CanvasGizmoAxis, amount: f32 },
+    /// 三轴使用同一累计比例增量，保留原长宽高比例。
+    UniformScale,
+}
+
+impl CanvasGizmoCoupling {
+    /// 比较手柄身份，排除拖动中变化的累计量。
+    pub fn same_handle(self, other: Self) -> bool {
+        match (self, other) {
+            (Self::Plane { axis: a, .. }, Self::Plane { axis: b, .. }) => a == b,
+            _ => self == other,
+        }
+    }
+}
+
 /// 渲染视口输出给宿主的通用 Gizmo 编辑量。
 #[derive(Debug, Clone, PartialEq)]
 pub struct CanvasGizmoInteraction {
@@ -106,6 +127,7 @@ pub struct CanvasGizmoInteraction {
     pub mode: CanvasGizmoMode,
     pub axis: CanvasGizmoAxis,
     pub phase: CanvasGizmoPhase,
+    pub coupling: CanvasGizmoCoupling,
     /// 相对起点累计值：移动为gizmo_basis声明的作者长度单位，旋转为度、缩放为比例增量。
     pub amount: f32,
 }

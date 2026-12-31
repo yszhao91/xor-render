@@ -47,9 +47,9 @@ pub use environment::{
 pub(crate) use hlod::hlod_author_forest_requires_atomic_membership_and_preserves_legacy_scene;
 pub use hlod::{validate_hlod_groups, CanvasHlodError, CanvasHlodGroup, CanvasHlodSourceProof};
 pub use interaction::{
-    CanvasCameraCommand, CanvasGizmoAxis, CanvasGizmoInteraction, CanvasGizmoMode,
-    CanvasGizmoPhase, CanvasInputOutcome, CanvasInteractionMode, CanvasObjectDragInteraction,
-    CanvasObjectDragPhase, CanvasSelectionRay, CanvasStandardView,
+    CanvasCameraCommand, CanvasGizmoAxis, CanvasGizmoCoupling, CanvasGizmoInteraction,
+    CanvasGizmoMode, CanvasGizmoPhase, CanvasInputOutcome, CanvasInteractionMode,
+    CanvasObjectDragInteraction, CanvasObjectDragPhase, CanvasSelectionRay, CanvasStandardView,
 };
 pub use layers::CanvasLayerMask;
 pub use lightmap::{

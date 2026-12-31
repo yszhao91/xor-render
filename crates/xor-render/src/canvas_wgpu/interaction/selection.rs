@@ -30,15 +30,18 @@ impl SceneInteractionController {
                     )
                 });
                 let hit = if self.guide_height.is_some() {
-                    self.guide_layout.and_then(|g| g.hit(gizmo_mode, pointer))
+                    self.guide_layout
+                        .and_then(|g| g.handle(gizmo_mode, pointer))
                 } else {
                     pick_gizmo(*camera, selected, pointer, aspect_ratio)
+                        .map(|axis| (axis, CanvasGizmoCoupling::Single))
                 };
-                if let Some(axis) = hit {
+                if let Some((axis, coupling)) = hit {
                     self.active_gizmo = Some(ActiveGizmo {
                         object_id: selected.id.clone(),
                         mode: gizmo_mode,
                         axis,
+                        coupling,
                         basis: selected.gizmo_basis,
                         start: pointer,
                         last_amount: 0.0,
@@ -47,6 +50,7 @@ impl SceneInteractionController {
                         object_id: selected.id.clone(),
                         mode: gizmo_mode,
                         axis,
+                        coupling,
                         phase: CanvasGizmoPhase::Begin,
                         amount: 0.0,
                     });

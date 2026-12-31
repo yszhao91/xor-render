@@ -114,8 +114,63 @@ fn editor_guides_production_frames() {
         let game = draw(&mut renderer, &req);
         renderer.set_editor_guides(None, false, false);
         assert!(game.output == draw(&mut renderer, &req).output);
-        check_turn(&mut renderer, top);
+        check_turn(&mut renderer, top.clone());
+        check_new_controls(&mut renderer, top);
     }
+}
+
+fn check_new_controls(renderer: &mut WgpuCanvasRenderer, mut req: RenderCanvasRequest) {
+    use crate::canvas::{CanvasPointerButton, CanvasPointerInput, CanvasPointerPhase as Phase};
+    let event = |phase, x: f32, y: f32| CanvasPointerInput {
+        phase,
+        button: Some(CanvasPointerButton::Left),
+        normalized_x: x / 960.,
+        normalized_y: y / 576.,
+        delta_x: 0.,
+        delta_y: 0.,
+        modifiers: Default::default(),
+    };
+    renderer.set_editor_guides(Some(CanvasGizmoMode::Move), true, true);
+    // 俯视中 +Z 向屏幕下方。只发送 Down/Up，验证事件合并后仍交付末端增量。
+    let result = renderer
+        .handle_view_pointer_inputs(
+            &mut req,
+            &[event(Phase::Down, 510., 318.), event(Phase::Up, 534., 330.)],
+        )
+        .unwrap();
+    let [begin, preview, commit] = result.gizmo_interactions.as_slice() else {
+        panic!("缺少平移事务阶段");
+    };
+    assert_eq!(begin.axis, CanvasGizmoAxis::Z);
+    assert_eq!(preview.phase, CanvasGizmoPhase::Preview);
+    assert_eq!(commit.phase, CanvasGizmoPhase::Commit);
+    let CanvasGizmoCoupling::Plane { axis, amount } = commit.coupling else {
+        panic!("缺少平移第二轴")
+    };
+    assert_eq!(axis, CanvasGizmoAxis::X);
+    assert!((amount - 0.25).abs() < 1.0e-4 && (commit.amount - 0.125).abs() < 1.0e-4);
+
+    let cut = req.view_camera.unwrap().cut_revision;
+    // 俯视时 X 正端仍是右方按钮。Up 后的合成 Click 不再选择实体。
+    let result = renderer
+        .handle_view_pointer_inputs(
+            &mut req,
+            &[
+                event(Phase::Down, 934., 512.),
+                event(Phase::Up, 934., 512.),
+                event(Phase::Click, 934., 512.),
+            ],
+        )
+        .unwrap();
+    assert!(
+        result.camera_changed
+            && !result.selection_requested
+            && result.gizmo_interactions.is_empty()
+    );
+    assert_eq!(req.view_camera.unwrap().cut_revision, cut + 1);
+    let pose = req.view_camera.unwrap().camera;
+    assert!(pose.position[0] > 0. && pose.position[1].abs() < 1.0e-5);
+    assert_eq!(pose.target, Some([0.; 3]));
 }
 
 // 用窗口实际入口拖动俯视图的 Y 环，穿过预览与提交事务。

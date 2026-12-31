@@ -22,27 +22,30 @@ impl SceneInteractionController {
         };
         let current = [input.normalized_x, input.normalized_y];
         let value = match self.guide_layout {
-            Some(g) => g.amount(
+            Some(g) => g.coupled_amount(
                 object,
                 active.axis,
                 active.mode,
-                active.start,
-                current,
+                active.coupling,
+                [active.start, current],
                 active.last_amount,
             ),
-            None => drag_amount(*camera, object, active, current, aspect_ratio),
+            None => drag_amount(*camera, object, active, current, aspect_ratio)
+                .map(|amount| (amount, active.coupling)),
         };
-        let Some(amount) = value else {
+        let Some((amount, coupling)) = value else {
             return;
         };
-        if (amount - active.last_amount).abs() <= 1.0e-5 {
+        if (amount - active.last_amount).abs() <= 1.0e-5 && coupling == active.coupling {
             return;
         }
         active.last_amount = amount;
+        active.coupling = coupling;
         outcome.gizmo_interactions.push(CanvasGizmoInteraction {
             object_id: active.object_id.clone(),
             mode: active.mode,
             axis: active.axis,
+            coupling: active.coupling,
             phase: CanvasGizmoPhase::Preview,
             amount,
         });
@@ -56,6 +59,7 @@ impl SceneInteractionController {
             object_id: active.object_id,
             mode: active.mode,
             axis: active.axis,
+            coupling: active.coupling,
             phase: CanvasGizmoPhase::Commit,
             amount: active.last_amount,
         });

@@ -35,6 +35,7 @@ fn rotated_centimetre_author_axis_picks_and_drags_in_same_display_basis() {
         axis: CanvasGizmoAxis::X,
         basis: object.gizmo_basis,
         start,
+        coupling: Default::default(),
         last_amount: 0.,
     };
     let moved = drag_amount(camera, &object, &active, current, 1.).unwrap();
@@ -60,6 +61,7 @@ fn changing_author_basis_cancels_the_original_gizmo_once() {
             axis: CanvasGizmoAxis::X,
             basis: object.gizmo_basis,
             start: [0.; 2],
+            coupling: Default::default(),
             last_amount: 12.,
         }),
         ..Default::default()

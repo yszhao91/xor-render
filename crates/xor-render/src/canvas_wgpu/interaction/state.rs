@@ -8,6 +8,7 @@ pub(super) struct ActiveGizmo {
     pub(super) basis: crate::canvas_scene::CanvasGizmoBasis,
     pub(super) start: [f32; 2],
     pub(super) last_amount: f32,
+    pub(super) coupling: CanvasGizmoCoupling,
 }
 
 #[derive(Debug, Clone)]
@@ -32,6 +33,9 @@ pub(super) struct ActiveObjectDrag {
 #[derive(Debug, Default)]
 pub(in crate::canvas_wgpu) struct SceneInteractionController {
     pub(in crate::canvas_wgpu) guide_height: Option<f32>,
+    pub(in crate::canvas_wgpu) guide_compass: bool,
+    pub(in crate::canvas_wgpu) guide_camera_cut: bool,
+    pub(super) compass_pressed: Option<crate::canvas_scene::CanvasStandardView>,
     /// 拖动期间固定起点比例，防止预览写回改变透视深度导致递归漂移。
     pub(super) guide_layout: Option<crate::canvas_wgpu::guides::layout::Layout>,
     pub(super) active_gizmo: Option<ActiveGizmo>,

@@ -2,7 +2,7 @@
 use super::*;
 pub(super) type Ink = [f32; 4];
 pub(super) const IVORY: Ink = [0.96, 0.98, 1., 1.];
-const AXIS: [Ink; 3] = [
+pub(super) const AXIS: [Ink; 3] = [
     [1., 0.30, 0.38, 1.],
     [0.35, 0.94, 0.56, 1.],
     [0.26, 0.67, 1., 1.],
@@ -36,50 +36,6 @@ impl Drawing {
             self.line(at(ab[0]), at(ab[1]), 2., color)
         }
     }
-    /// 右下角仅表达方位。正端标明 XYZ，负端为空心点。
-    pub(super) fn compass(&mut self, view: &FrameView) {
-        if view.rect.width < 250 || view.rect.height < 220 {
-            return;
-        }
-        let p = Vec2::new(view.rect.width as f32 - 62., view.rect.height as f32 - 64.);
-        let up = view.camera.up();
-        let (_, [x, y, z], _) = view.camera.light_depth_camera();
-        let f = Vec3::new(x, y, z);
-        let right = f.cross(up).normalize_or_zero();
-        let top = right.cross(f);
-        let dirs = [Vec3::X, Vec3::Y, Vec3::Z].map(|v| Vec2::new(v.dot(right), -v.dot(top)) * 36.);
-        let mut order = [0, 1, 2];
-        let z = [x, y, z];
-        order.sort_by(|&a, &b| z[b].total_cmp(&z[a]));
-        for i in order {
-            let d = dirs[i];
-            if d.length_squared() < 25. {
-                continue;
-            }
-            let mut color = AXIS[i];
-            color[3] = 0.55;
-            self.line(p, p - d, 1.3, color);
-            self.circle(p - d, 4., 1.6, color);
-            self.line(p, p + d, 2.1, AXIS[i]);
-        }
-        self.circle(p, 3., 3., IVORY);
-        for i in order {
-            let q = p + dirs[i];
-            self.circle(q, 9., 10., AXIS[i]);
-            let dark = [0.06, 0.10, 0.18, 1.];
-            match i {
-                0 => {
-                    self.path(q, &[[-3., -4.], [3., 4.]], dark);
-                    self.path(q, &[[3., -4.], [-3., 4.]], dark);
-                }
-                1 => {
-                    self.path(q, &[[-3., -4.], [0., 0.], [3., -4.]], dark);
-                    self.path(q, &[[0., 0.], [0., 4.]], dark);
-                }
-                _ => self.path(q, &[[-3., -4.], [3., -4.], [-3., 4.], [3., 4.]], dark),
-            }
-        }
-    }
     pub(super) fn gizmo(&mut self, g: layout::Layout, mode: CanvasGizmoMode) {
         let p = g.pivot;
         if mode == CanvasGizmoMode::Rotate {
@@ -98,6 +54,26 @@ impl Drawing {
                 }
             }
         } else {
+            if mode == CanvasGizmoMode::Move {
+                for i in g.plane_order() {
+                    let Some(quad) = g.plane(i) else { continue };
+                    let mut color = AXIS[i];
+                    color[3] = 0.24;
+                    for step in 0..5 {
+                        let t = (step as f32 + 0.5) / 5.;
+                        self.line(
+                            quad[0] + (quad[3] - quad[0]) * t,
+                            quad[1] + (quad[2] - quad[1]) * t,
+                            3.,
+                            color,
+                        );
+                    }
+                    color[3] = 0.88;
+                    for j in 0..4 {
+                        self.line(quad[j], quad[(j + 1) % 4], 1.55, color);
+                    }
+                }
+            }
             let mut order = [0usize, 1, 2];
             order.sort_by(|&a, &b| g.depth[a].total_cmp(&g.depth[b]));
             for i in order {
@@ -116,6 +92,10 @@ impl Drawing {
                 }
             }
         }
-        self.circle(p, 5.8, 2.1, IVORY);
+        if mode == CanvasGizmoMode::Scale {
+            self.mark(p, p, [6.5, 3., 0., 0.], IVORY);
+        } else {
+            self.circle(p, 5.8, 2.1, IVORY);
+        }
     }
 }

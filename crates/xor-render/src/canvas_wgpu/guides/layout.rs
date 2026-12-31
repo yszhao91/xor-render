@@ -1,6 +1,8 @@
 //! 只在编辑工具内将作者轴投影到物理像素，绘制、命中和角度计算共用。
 use super::*;
-use crate::canvas_scene::{CanvasGizmoAxis as Axis, CanvasSceneObject};
+use crate::canvas_scene::{
+    CanvasGizmoAxis as Axis, CanvasGizmoCoupling as Coupling, CanvasSceneObject,
+};
 use crate::canvas_wgpu::interaction::InteractionCamera;
 pub(super) const AXES: [Axis; 3] = [Axis::X, Axis::Y, Axis::Z];
 pub(super) const SEGMENTS: usize = 112;
@@ -60,8 +62,104 @@ impl Layout {
             self.depth[a] * cs + self.depth[b] * sn,
         )
     }
-    pub(in crate::canvas_wgpu) fn hit(&self, mode: CanvasGizmoMode, uv: [f32; 2]) -> Option<Axis> {
+    pub(super) fn plane(&self, normal: usize) -> Option<[Vec2; 4]> {
+        let (i, j) = plane_indices(normal);
+        let (u, v) = (self.axes[i], self.axes[j]);
+        if determinant(u, v).abs() < 0.24 * self.radius * self.radius {
+            return None;
+        }
+        Some(
+            [(0.2, 0.2), (0.4, 0.2), (0.4, 0.4), (0.2, 0.4)]
+                .map(|(a, b)| self.pivot + u * a + v * b),
+        )
+    }
+
+    pub(in crate::canvas_wgpu) fn handle(
+        &self,
+        mode: CanvasGizmoMode,
+        uv: [f32; 2],
+    ) -> Option<(Axis, Coupling)> {
         let p = pixels(uv, self.extent);
+        if mode == CanvasGizmoMode::Scale && (p - self.pivot).length_squared() <= 64. {
+            return Some((Axis::X, Coupling::UniformScale));
+        }
+        if mode == CanvasGizmoMode::Move {
+            // 多片重叠时，与绘制一致，优先选择朝向相机的一片。
+            for normal in self.plane_order().into_iter().rev() {
+                let Some(corners) = self.plane(normal) else {
+                    continue;
+                };
+                let (i, j) = plane_indices(normal);
+                let [a, b] = plane_coordinates(
+                    corners[0],
+                    corners[1] - corners[0],
+                    corners[3] - corners[0],
+                    p,
+                );
+                if (0.0..=1.0).contains(&a) && (0.0..=1.0).contains(&b) {
+                    return Some((
+                        AXES[i],
+                        Coupling::Plane {
+                            axis: AXES[j],
+                            amount: 0.,
+                        },
+                    ));
+                }
+            }
+        }
+        self.hit_axis(mode, p).map(|axis| (axis, Coupling::Single))
+    }
+
+    pub(super) fn plane_order(&self) -> [usize; 3] {
+        let score = |n| {
+            let (i, j) = plane_indices(n);
+            self.depth[i] + self.depth[j]
+        };
+        let mut order = [0, 1, 2];
+        order.sort_by(|&a, &b| score(a).total_cmp(&score(b)));
+        order
+    }
+
+    pub(in crate::canvas_wgpu) fn coupled_amount(
+        &self,
+        object: &CanvasSceneObject,
+        axis: Axis,
+        mode: CanvasGizmoMode,
+        coupling: Coupling,
+        drag: [[f32; 2]; 2],
+        last: f32,
+    ) -> Option<(f32, Coupling)> {
+        let [start, end] = drag.map(|uv| pixels(uv, self.extent));
+        match coupling {
+            Coupling::Single => self
+                .amount(object, axis, mode, drag[0], drag[1], last)
+                .map(|amount| (amount, coupling)),
+            Coupling::UniformScale => {
+                let d = end - start;
+                let amount = (d.x - d.y) * std::f32::consts::FRAC_1_SQRT_2 / self.radius;
+                amount.is_finite().then_some((amount, coupling))
+            }
+            Coupling::Plane { axis: other, .. } => {
+                let [a, b] = plane_coordinates(
+                    start,
+                    self.axes[axis_index(axis)],
+                    self.axes[axis_index(other)],
+                    end,
+                );
+                let a = object.gizmo_basis.author_distance(a * self.metres)?;
+                let b = object.gizmo_basis.author_distance(b * self.metres)?;
+                Some((
+                    a,
+                    Coupling::Plane {
+                        axis: other,
+                        amount: b,
+                    },
+                ))
+            }
+        }
+    }
+
+    fn hit_axis(&self, mode: CanvasGizmoMode, p: Vec2) -> Option<Axis> {
         let mut best = 8.0;
         let mut hit = None;
         for (i, axis) in AXES.iter().enumerate() {
@@ -96,7 +194,7 @@ impl Layout {
         current: [f32; 2],
         last: f32,
     ) -> Option<f32> {
-        let i = AXES.iter().position(|a| *a == axis)?;
+        let i = axis_index(axis);
         let from = pixels(start, self.extent) - self.pivot;
         let to = pixels(current, self.extent) - self.pivot;
         let d = self.axes[i];
@@ -129,6 +227,29 @@ impl Layout {
         value.is_finite().then_some(value)
     }
 }
+fn axis_index(axis: Axis) -> usize {
+    match axis {
+        Axis::X => 0,
+        Axis::Y => 1,
+        Axis::Z => 2,
+    }
+}
+
+fn plane_indices(normal: usize) -> (usize, usize) {
+    ((normal + 1) % 3, (normal + 2) % 3)
+}
+
+fn determinant(a: Vec2, b: Vec2) -> f32 {
+    a.x * b.y - a.y * b.x
+}
+
+/// 在已证明不退化的投影平行四边形中反解两轴坐标。
+fn plane_coordinates(origin: Vec2, u: Vec2, v: Vec2, p: Vec2) -> [f32; 2] {
+    let d = determinant(u, v);
+    let r = p - origin;
+    [determinant(r, v) / d, determinant(u, r) / d]
+}
+
 fn pixels([x, y]: [f32; 2], s: Vec2) -> Vec2 {
     Vec2::new(x * s.x, y * s.y)
 }

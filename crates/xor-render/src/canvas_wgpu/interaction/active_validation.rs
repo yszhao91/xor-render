@@ -21,6 +21,7 @@ impl SceneInteractionController {
                 object_id: active.object_id,
                 mode: active.mode,
                 axis: active.axis,
+                coupling: active.coupling,
                 phase: CanvasGizmoPhase::Cancel,
                 amount: active.last_amount,
             });

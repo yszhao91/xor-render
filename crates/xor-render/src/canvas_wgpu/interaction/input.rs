@@ -40,6 +40,9 @@ impl SceneInteractionController {
                 outcome.pointer_pixel_context = None;
                 continue;
             }
+            if self.compass_input(camera, input, aspect_ratio, &mut outcome) {
+                continue;
+            }
             outcome.camera_changed |= camera.handle_input(input, aspect_ratio);
             let workplane = match interaction_mode {
                 CanvasInteractionMode::Workplane { origin, normal } => {
@@ -174,11 +177,18 @@ impl SceneInteractionController {
                 | CanvasPointerPhase::Click
                 | CanvasPointerPhase::DoubleClick => {
                     if self.active_gizmo.is_some() {
+                        if self.guide_height.is_some() {
+                            // 合并输入可能省略最后一条 Move，释放位置仍参与同一次事务。
+                            self.preview_gizmo(camera, scene, input, aspect_ratio, &mut outcome);
+                        }
                         let double_clicked_object = (input.phase
                             == CanvasPointerPhase::DoubleClick)
                             .then_some(self.active_gizmo.as_ref())
                             .flatten()
-                            .filter(|active| active.last_amount.abs() <= 1.0e-5)
+                            .filter(|active| {
+                                active.last_amount.abs() <= 1.0e-5
+                                    && !matches!(active.coupling, CanvasGizmoCoupling::Plane { amount, .. } if amount.abs() > 1.0e-5)
+                            })
                             .map(|active| active.object_id.clone());
                         self.commit_gizmo(&mut outcome);
                         if let Some(object_id) = double_clicked_object {

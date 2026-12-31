@@ -5,6 +5,7 @@ use crate::{
     canvas_scene::{CanvasGizmoMode, CanvasSceneSnapshot},
 };
 use rcmg_game::{Vec2, Vec3};
+pub(super) mod compass;
 mod icons;
 mod ink;
 pub(super) mod layout;
@@ -16,7 +17,7 @@ mod tests;
 pub(super) struct Guides {
     pub(super) mode: Option<CanvasGizmoMode>,
     grid: bool,
-    icons: bool,
+    pub(super) icons: bool,
     programs: Option<pipeline::Programs>,
 }
 impl Guides {

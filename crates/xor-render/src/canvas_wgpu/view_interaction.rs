@@ -115,6 +115,7 @@ impl WgpuCanvasRenderer {
         let height = guide.map(|_| request.rect.height as f32);
         if request.view_camera.is_none() {
             self.interaction.guide_height = height;
+            self.interaction.guide_compass = self.guides.icons;
             return Ok(self.interaction.handle_inputs_with_geometry(
                 &mut self.camera,
                 &self.scene_snapshot,
@@ -153,6 +154,7 @@ impl WgpuCanvasRenderer {
         }
         let entry = self.view_interactions.entry(request)?;
         entry.interaction.guide_height = height;
+        entry.interaction.guide_compass = self.guides.icons;
         let cancelled = std::mem::take(&mut entry.pending_cancel);
         let mut outcome = if request.profile == RenderCanvasProfile::Game {
             // Game从不导航创作相机，不开始选择或Gizmo事务。
@@ -172,6 +174,9 @@ impl WgpuCanvasRenderer {
         outcome
             .object_drag_interactions
             .splice(0..0, cancelled.object_drag_interactions);
+        if std::mem::take(&mut entry.interaction.guide_camera_cut) {
+            entry.source.cut_revision = entry.source.cut_revision.wrapping_add(1);
+        }
         entry.source.camera = entry.navigation.view.scene_camera();
         request.view_camera = Some(entry.source);
         Ok(outcome)

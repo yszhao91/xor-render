@@ -1,6 +1,6 @@
 //! 交互算法借统一相机数学；兼容Orbit和严格ViewCamera不复制拾取实现。
 use super::*;
-use crate::canvas_scene::CanvasLayerMask;
+use crate::canvas_scene::{CanvasLayerMask, CanvasStandardView};
 use rcmg_game::Vec3;
 use rcmg_geometry::Ray;
 
@@ -11,6 +11,8 @@ pub(in crate::canvas_wgpu) trait InteractionCamera: Copy {
     fn mask(self) -> Option<CanvasLayerMask>;
 }
 pub(in crate::canvas_wgpu) trait NavigableCamera: InteractionCamera {
+    fn guide_orientation(&self) -> (Vec3, Vec3);
+    fn guide_standard_view(&mut self, choice: CanvasStandardView) -> bool;
     fn handle_input(&mut self, input: &CanvasPointerInput, aspect: f32) -> bool;
 }
 impl InteractionCamera for OrbitCamera {
@@ -28,6 +30,16 @@ impl InteractionCamera for OrbitCamera {
     }
 }
 impl NavigableCamera for OrbitCamera {
+    fn guide_orientation(&self) -> (Vec3, Vec3) {
+        let source = self.scene_camera();
+        let vec = |[x, y, z]: [f32; 3]| Vec3::new(x, y, z);
+        let forward =
+            (vec(source.target.unwrap_or([0.; 3])) - vec(source.position)).normalize_or_zero();
+        (forward, vec(source.up.unwrap_or([0., 1., 0.])))
+    }
+    fn guide_standard_view(&mut self, choice: CanvasStandardView) -> bool {
+        self.standard_view(choice)
+    }
     fn handle_input(&mut self, input: &CanvasPointerInput, aspect: f32) -> bool {
         OrbitCamera::handle_input(self, input, aspect)
     }

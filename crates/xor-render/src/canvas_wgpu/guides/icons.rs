@@ -82,7 +82,14 @@ impl Drawing {
                 }
             }
         }
-        self.compass(view);
+        let (_, direction, _) = cam.light_depth_camera();
+        if let Some(compass) = super::compass::Compass::new(
+            [extent[0] as f32, extent[1] as f32],
+            xyz(direction),
+            cam.up(),
+        ) {
+            compass.draw(self);
+        }
         for emitter in &scene.particle_emitters {
             if emitter.layers.bits() & view.cull_mask == 0 {
                 continue;
