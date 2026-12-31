@@ -1,5 +1,6 @@
 //! 检查实际主Args引用、LOD selected/history；来源不能包含隐藏对象。
 use super::super::{fixture as f, *};
+use crate::canvas_wgpu::scene::gpu_tests::instance_storage::metadata_offset;
 
 pub(super) fn verify(
     r: &WgpuCanvasRenderer,
@@ -17,7 +18,7 @@ pub(super) fn verify(
         r.scene.instance_buffers.storage_buffers().unwrap()[3],
         &format!("{label}-metadata"),
     );
-    let hidden = |draw: u32| meta[refs[draw as usize * 4] as usize * 8 + 6] & 1 != 0;
+    let hidden = |draw: u32| meta[metadata_offset(&refs, draw as usize) + 6] & 1 != 0;
     assert!(r
         .scene
         .mesh

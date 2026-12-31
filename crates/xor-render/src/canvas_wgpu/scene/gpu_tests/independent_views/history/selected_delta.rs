@@ -1,6 +1,7 @@
-//! gizmo隐藏时真实selected-only Delta只写Meta32；Game原business颜色保持。
+//! gizmo隐藏时真实selected-only Delta只写Meta48；Game原business颜色保持。
 use super::super::{fixture as f, *};
 use crate::canvas_scene::{CanvasInstanceDelta, CanvasInstanceUpdate};
+use crate::canvas_wgpu::scene::gpu_tests::instance_storage::META_BYTES;
 
 pub(super) fn verify(
     renderer: &mut WgpuCanvasRenderer,
@@ -42,13 +43,13 @@ pub(super) fn verify(
     let metadata = f::words(context, current[3], "e50-selected-meta-after");
     let mut expected = before_meta;
     expected[3] = 2;
-    assert_eq!(metadata, expected, "只有合法Meta32 flags变化");
+    assert_eq!(metadata, expected, "只有合法Meta48 flags变化");
     assert_eq!(
         f::words(context, current[1], "e50-selected-appearance-after"),
         appearance,
         "actual Appearance16不再保存乘过的Tint"
     );
-    assert_eq!(renderer.diagnostics().uploaded_instance_bytes, 32);
+    assert_eq!(renderer.diagnostics().uploaded_instance_bytes, META_BYTES);
     assert_eq!(renderer.diagnostics().uploaded_bounds_bytes, 0);
     assert!(!renderer.diagnostics().scene_mesh_rebuilt);
     // 单对象只有一种边线tone，Scene仍编码LOD；Select按真实交互资格选base0。

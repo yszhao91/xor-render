@@ -1,5 +1,8 @@
 //! 原owner活着时回读实际整数表、GPU Args和M1全部mip。
 use super::{fixture as f, *};
+use crate::canvas_wgpu::scene::gpu_tests::instance_storage::{
+    metadata_offset, META_WORDS, REF_WORDS,
+};
 
 pub(super) fn payload(
     renderer: &WgpuCanvasRenderer,
@@ -27,21 +30,25 @@ pub(super) fn payload(
     } else {
         let tables = buffers.storage_buffers().unwrap();
         let refs = f::words(context, tables[2], &format!("{label}-refs16"));
-        let metadata = f::words(context, tables[3], &format!("{label}-metadata32"));
+        let metadata = f::words(context, tables[3], &format!("{label}-metadata48"));
         for (draw, id) in mesh.instance_objects.iter().enumerate() {
             let object = scene
                 .objects
                 .iter()
                 .find(|object| Some(&object.id) == id.as_ref())
                 .unwrap();
-            let first = refs[draw * 4] as usize * 8;
+            let first = metadata_offset(&refs, draw);
             assert_eq!(
                 &metadata[first + 4..first + 8],
                 &[object.layers.bits(), object.lighting_layers.bits(), 0, 0]
             );
-            assert_eq!(metadata[first], refs[draw * 4 + 1]);
-            assert_eq!(metadata[first + 2], refs[draw * 4 + 2]);
+            assert_eq!(metadata[first], refs[draw * REF_WORDS + 1]);
+            assert_eq!(metadata[first + 2], refs[draw * REF_WORDS + 2]);
             assert_eq!(metadata[first + 1], 1);
+            assert_eq!(
+                &metadata[first + 8..first + META_WORDS],
+                &crate::canvas_wgpu::scene::alpha_coverage::stable_seed(&object.id)
+            );
         }
     }
 }

@@ -4,6 +4,7 @@ use super::{observation, State};
 use crate::canvas_scene::{
     CanvasGizmoMode, CanvasInstanceDelta, CanvasInstanceUpdate, CanvasLayerMask,
 };
+use crate::canvas_wgpu::scene::gpu_tests::instance_storage::META_BYTES;
 
 pub(super) fn verify(
     actual: &mut WgpuCanvasRenderer,
@@ -42,14 +43,14 @@ pub(super) fn verify(
         })
         .unwrap();
     let canceled = f::encode(actual, context, requests).unwrap();
-    assert_eq!(actual.diagnostics().uploaded_instance_bytes, 32);
+    assert_eq!(actual.diagnostics().uploaded_instance_bytes, META_BYTES);
     assert_eq!(actual.diagnostics().uploaded_bounds_bytes, 0);
     assert!(!actual.diagnostics().scene_mesh_rebuilt);
     observation::same_owners(actual, &owners);
     assert_eq!(
         &metadata.0,
         actual.scene.instance_buffers.storage_buffers().unwrap()[3],
-        "层Delta编码复用实际Meta32 owner"
+        "层Delta编码复用实际Meta48 owner"
     );
     assert!(groups.test_same_groups(
         &actual
@@ -82,7 +83,7 @@ pub(super) fn verify(
     ));
     let tables = actual.scene.instance_buffers.storage_buffers().unwrap();
     let new_metadata = tables[3];
-    assert_ne!(&metadata.0, new_metadata, "权威恢复实际重建对象Meta32表");
+    assert_ne!(&metadata.0, new_metadata, "权威恢复实际重建对象Meta48表");
     assert!(!metadata
         .1
         .same_allocation(actual.scene.instance_buffers.storage_leases().unwrap()[3]));

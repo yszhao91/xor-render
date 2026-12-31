@@ -1,9 +1,8 @@
-//! 从实际Args/Visible/Meta/176B回读检查作者资格；不用目录JSON代替GPU生产者。
+//! 从实际Args/Visible/Meta/材质表回读检查作者资格；不用目录JSON代替GPU生产者。
 use super::{fixture as f, *};
-use crate::canvas_wgpu::scene::{gpu_scene::TABLE_STRIDES, materials::MaterialParameters};
+use crate::canvas_wgpu::scene::gpu_tests::instance_storage::{metadata_offset, REF_WORDS};
+use crate::canvas_wgpu::scene::materials::MaterialParameters;
 // 当前元数据已增加覆盖种子，材质表也有扩展层。不能按历史前缀长度跨行寻址。
-const REF_WORDS: usize = TABLE_STRIDES[2] as usize / size_of::<u32>();
-const META_WORDS: usize = TABLE_STRIDES[3] as usize / size_of::<u32>();
 pub(super) fn caster(
     r: &WgpuCanvasRenderer,
     ctx: &Arc<GpuContext>,
@@ -90,9 +89,9 @@ pub(super) fn caster(
             .iter()
             .find(|o| Some(&o.id) == id.as_ref())
             .unwrap();
-        let slot = refs[draw * REF_WORDS] as usize;
+        let first = metadata_offset(&refs, draw);
         assert_eq!(
-            &metadata[slot * META_WORDS + 4..slot * META_WORDS + 8],
+            &metadata[first + 4..first + 8],
             &[
                 author.layers.bits(),
                 author.lighting_layers.bits(),

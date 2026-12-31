@@ -1,7 +1,11 @@
 //! Fragment 参数拉取与真实绘制合并的同质量对照。
 
-use super::super::{gpu_scene::GpuSceneTables, instance_buffers::InstanceBuffers};
+use super::super::{
+    gpu_scene::{GpuSceneTables, TABLE_STRIDES},
+    instance_buffers::InstanceBuffers,
+};
 use super::*;
+use crate::canvas_wgpu::scene::materials::MaterialParameters;
 use crate::production::{RenderAssetSnapshot, RenderTextureAsset, RenderTextureMip};
 
 fn tables(renderer: &WgpuCanvasRenderer) -> &GpuSceneTables {
@@ -229,9 +233,18 @@ fn hundred_thousand_instances_change_parameters_without_numeric_batch_splits() {
     };
     renderer.set_scene(&snapshot);
     render_frame(&mut renderer, &device, &queue);
+    // 首帧还要上传命名参数表的零绑定单元，后续数值编辑应复用它。
+    let seed_bytes = size_of::<[u32; 4]>() as u64;
+    assert_eq!(
+        renderer
+            .diagnostics()
+            .scene_buffer_memory
+            .named_parameter_capacity_bytes,
+        seed_bytes
+    );
     assert_eq!(
         renderer.diagnostics().uploaded_material_parameter_bytes,
-        176
+        MaterialParameters::BYTE_SIZE + seed_bytes
     );
     let identity = tables(&renderer).test_reference(1000);
     for (step, roughness) in [0.1, 0.2, 0.3, 0.4].into_iter().enumerate() {
@@ -246,11 +259,15 @@ fn hundred_thousand_instances_change_parameters_without_numeric_batch_splits() {
         assert_eq!(d.instance_records_updated, 0);
         assert_eq!(
             d.uploaded_instance_bytes,
-            if step == 0 { 1000 * 16 } else { 0 }
+            if step == 0 {
+                1000 * TABLE_STRIDES[2]
+            } else {
+                0
+            }
         );
         assert_eq!(
             d.uploaded_material_parameter_bytes,
-            if step == 0 { 160 } else { 80 }
+            MaterialParameters::BYTE_SIZE * if step == 0 { 2 } else { 1 }
         );
         assert_eq!(d.material_parameter_write_calls, 0);
         assert_eq!(d.material_parameter_copy_commands, 1);
@@ -259,7 +276,10 @@ fn hundred_thousand_instances_change_parameters_without_numeric_batch_splits() {
             if step == 0 { 1 } else { 0 }
         );
         assert_eq!(d.resident_material_parameters, 2);
-        assert_eq!(d.scene_buffer_memory.material_parameter_used_bytes, 352);
+        assert_eq!(
+            d.scene_buffer_memory.material_parameter_used_bytes,
+            2 * MaterialParameters::BYTE_SIZE
+        );
         assert_eq!(tables(&renderer).test_reference(1000), identity);
     }
     render_frame(&mut renderer, &device, &queue);

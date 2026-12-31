@@ -1,5 +1,6 @@
 //! 原M1实际Depth与所有HZB mip；保持票据的真实Texture观测。
 use super::super::{fixture as f, *};
+use crate::canvas_wgpu::scene::gpu_tests::instance_storage::metadata_offset;
 pub(super) fn read(r: &WgpuCanvasRenderer, ctx: &Arc<GpuContext>, label: &str) -> Vec<Vec<u32>> {
     let views = r.scene.occlusion.test_views();
     assert_eq!(views.len(), 2);
@@ -52,7 +53,7 @@ pub(super) fn read(r: &WgpuCanvasRenderer, ctx: &Arc<GpuContext>, label: &str) -
     for (bin, arg) in bins.as_chunks::<8>().0.iter().zip(args.as_chunks::<5>().0) {
         for &draw in &selected[bin[4] as usize..bin[4] as usize + arg[1] as usize] {
             assert_eq!(
-                meta[refs[draw as usize * 4] as usize * 8 + 6] & 1,
+                meta[metadata_offset(&refs, draw as usize) + 6] & 1,
                 0,
                 "公共Opaque seed不能保留MAIN_HIDDEN"
             );

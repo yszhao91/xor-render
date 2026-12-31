@@ -1,6 +1,7 @@
 //! 混合覆盖状态的真实合批、可见列表与空间入口；同设备逐字节比较。
 use super::*;
 use crate::canvas_scene::{CanvasInstanceDelta, CanvasInstanceUpdate};
+use crate::canvas_wgpu::scene::materials::MaterialParameters;
 use crate::production::RenderAlphaMode;
 
 fn shadow(renderer: &WgpuCanvasRenderer, device: &wgpu::Device, queue: &wgpu::Queue) -> Vec<u8> {
@@ -135,7 +136,10 @@ fn production_alpha_mixed_batches_match_direct_linear_and_spatial_after_delta() 
             if phase == "delta" {
                 let d = renderer.diagnostics();
                 assert!(!d.scene_mesh_rebuilt);
-                assert_eq!(d.uploaded_material_parameter_bytes, 176);
+                assert_eq!(
+                    d.uploaded_material_parameter_bytes,
+                    MaterialParameters::BYTE_SIZE
+                );
                 assert_eq!(d.uploaded_instance_bytes + d.uploaded_vertex_bytes, 0);
             }
             if *path != "direct" {

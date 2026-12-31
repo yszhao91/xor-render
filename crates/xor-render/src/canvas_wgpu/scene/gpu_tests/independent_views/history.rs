@@ -10,7 +10,7 @@ mod selected_delta;
 use observation::State;
 
 #[test]
-#[ignore = "真实GPU：四view实际LOD历史重排/cut/mask/NoRender取消恢复、14BG稳态与selected仅Meta32"]
+#[ignore = "真实GPU：四view实际LOD历史重排/cut/mask/NoRender取消恢复、14BG稳态与selected仅Meta48"]
 fn independent_views_actual_history_and_bindings_follow_identity_and_cancel_recovery() {
     let context = f::context(false);
     let (mut scene, assets) = f::data();

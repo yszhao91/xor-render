@@ -1,6 +1,8 @@
 //! 材质 Delta 在真实 Shader 上对照完整属性装配，覆盖扩容、共享拆分和低复用表。
 
-use super::super::instance_buffers::InstanceBuffers;
+use super::super::{
+    gpu_scene::TABLE_STRIDES, instance_buffers::InstanceBuffers, materials::MaterialParameters,
+};
 use super::*;
 use crate::canvas_scene::{CanvasInstanceDelta, CanvasInstanceUpdate};
 use crate::production::RenderMaterialSurface;
@@ -78,10 +80,16 @@ fn sparse_material_growth_and_combined_changes_match_full_shader_images() {
         }
         let d = renderer.diagnostics();
         assert!(!d.scene_mesh_rebuilt);
-        assert_eq!(d.uploaded_material_parameter_bytes, 176);
-        assert_eq!(d.copied_material_parameter_bytes, 176);
+        assert_eq!(
+            d.uploaded_material_parameter_bytes,
+            MaterialParameters::BYTE_SIZE
+        );
+        assert_eq!(
+            d.copied_material_parameter_bytes,
+            MaterialParameters::BYTE_SIZE
+        );
         assert_eq!(d.material_parameter_write_calls, 0);
-        assert_eq!(d.uploaded_instance_bytes, 16);
+        assert_eq!(d.uploaded_instance_bytes, TABLE_STRIDES[2]);
         assert_eq!(d.material_bind_groups_created, 1);
         assert_eq!(d.scene_buffer_reallocations, 1);
         fallback.set_scene(&scene);
@@ -100,7 +108,10 @@ fn sparse_material_growth_and_combined_changes_match_full_shader_images() {
         );
         let hovered = image(&mut renderer, &device, &queue);
         assert!(hovered != incremental, "显式悬停必须在三个显示模式下生效");
-        assert_eq!(renderer.diagnostics().uploaded_instance_bytes, 32);
+        assert_eq!(
+            renderer.diagnostics().uploaded_instance_bytes,
+            TABLE_STRIDES[3]
+        );
         assert_eq!(renderer.diagnostics().uploaded_material_parameter_bytes, 0);
         fallback.set_scene(&scene);
         assert!(hovered == image(&mut fallback, &fallback_device, &fallback_queue));
@@ -121,9 +132,12 @@ fn sparse_material_growth_and_combined_changes_match_full_shader_images() {
         assert!(!renderer.diagnostics().scene_mesh_rebuilt);
         assert_eq!(
             renderer.diagnostics().uploaded_material_parameter_bytes,
-            176
+            MaterialParameters::BYTE_SIZE
         );
-        assert_eq!(renderer.diagnostics().uploaded_instance_bytes, 160);
+        assert_eq!(
+            renderer.diagnostics().uploaded_instance_bytes,
+            TABLE_STRIDES[0] + TABLE_STRIDES[3]
+        );
         assert_eq!(renderer.diagnostics().material_bind_groups_created, 0);
         fallback.set_scene(&scene);
         assert_eq!(
@@ -181,7 +195,10 @@ fn low_reuse_hundred_thousand_parameters_update_one_percent_in_place() {
             d.uploaded_vertex_bytes + d.uploaded_index_bytes + d.uploaded_instance_bytes,
             0
         );
-        assert_eq!(d.uploaded_material_parameter_bytes, 176_000);
+        assert_eq!(
+            d.uploaded_material_parameter_bytes,
+            1000 * MaterialParameters::BYTE_SIZE
+        );
         assert_eq!(d.material_parameter_write_calls, 0);
         assert_eq!(d.material_parameter_copy_commands, 1);
         assert_eq!(d.copied_material_parameter_bytes, 0);

@@ -1,6 +1,7 @@
 //! Alpha阈值数值Delta、模式重分组、取消及明确拒绝保护已有帧。
 use super::*;
 use crate::canvas_scene::{CanvasGizmoMode, CanvasInstanceDelta, CanvasInstanceUpdate};
+use crate::canvas_wgpu::scene::materials::MaterialParameters;
 use crate::production::{RenderAlphaMode, RenderMaterialSurface};
 
 fn apply(renderer: &mut WgpuCanvasRenderer, surface: RenderMaterialSurface) {
@@ -53,7 +54,7 @@ fn production_alpha_changes_and_cancelled_frames_preserve_correct_material_versi
     assert!(!renderer.diagnostics().scene_mesh_rebuilt);
     assert_eq!(
         renderer.diagnostics().uploaded_material_parameter_bytes,
-        176
+        MaterialParameters::BYTE_SIZE
     );
     assert_eq!(renderer.diagnostics().uploaded_instance_bytes, 0);
     assert_eq!(renderer.diagnostics().uploaded_vertex_bytes, 0);

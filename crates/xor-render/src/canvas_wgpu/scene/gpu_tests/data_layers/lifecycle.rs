@@ -4,7 +4,7 @@ use super::*;
 use crate::canvas_scene::{CanvasInstanceDelta, CanvasInstanceUpdate, CanvasProjection};
 
 #[test]
-#[ignore = "真实GPU：Meta32热写/无重建、mask切换冷历史、延迟旧读者字节与取消后权威恢复"]
+#[ignore = "真实GPU：Meta48热写/无重建、mask切换冷历史、延迟旧读者字节与取消后权威恢复"]
 fn data_layers_metadata_delta_mask_history_and_cancellation_use_actual_buffers() {
     let context = fixture::context(false);
     let (mut scene, assets) = fixture::data();
@@ -48,7 +48,7 @@ fn data_layers_metadata_delta_mask_history_and_cancellation_use_actual_buffers()
     let after = support::metadata(&actual, &context, "layers-life-meta-hidden");
     let mut expected = before.clone();
     expected[4] = 0;
-    assert_eq!(after, expected, "只有实际32B对象行layer_data.x变化");
+    assert_eq!(after, expected, "只有实际对象行layer_data.x变化");
     let (selected, history, params, stride) =
         support::state(&actual, &context, "layers-life-delta-hidden");
     assert_eq!(selected[0], 0);
@@ -63,7 +63,7 @@ fn data_layers_metadata_delta_mask_history_and_cancellation_use_actual_buffers()
     owners.assert_same(&actual);
     let full = support::metadata(&actual, &context, "layers-life-full-high");
     expected[4] = 1 << 31;
-    assert_eq!(full, expected, "FullSnapshot同样只更新对象Meta32");
+    assert_eq!(full, expected, "FullSnapshot同样只更新对象Meta48");
 
     drop(owners);
     let restored = super::lifecycle_history::masks(&mut actual, &context, &mut scene);

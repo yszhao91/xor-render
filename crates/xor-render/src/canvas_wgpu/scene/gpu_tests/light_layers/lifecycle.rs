@@ -1,5 +1,6 @@
 //! 一个合同覆盖真实稀疏写、NoRender重放、COW旧命令和全取消权威恢复。
 use super::{fixture as f, *};
+use crate::canvas_wgpu::scene::gpu_tests::instance_storage::META_BYTES;
 mod attributes;
 mod budget;
 mod cancellation;
@@ -7,7 +8,7 @@ mod owners;
 mod versions;
 
 #[test]
-#[ignore = "真实GPU：光照层Meta32/Attrs144、Light64 patch、11LOD/14BG稳定及旧owner/全取消/预算"]
+#[ignore = "真实GPU：光照层Meta48/Attrs144、Light64 patch、11LOD/14BG稳定及旧owner/全取消/预算"]
 fn light_layers_hot_delta_old_owners_and_recovery_are_actual() {
     let context = f::context(false);
     let (mut scene, assets) = input();
@@ -37,8 +38,8 @@ fn light_layers_hot_delta_old_owners_and_recovery_are_actual() {
     scene.objects[0].lighting_layers = CanvasLayerMask::NONE;
     delta(&mut actual, &scene.objects[0]);
     let canceled = f::encode(&mut actual, &context).unwrap();
-    assert_hot(&actual, 32);
-    super::super::image::save("e51-life-object-hot-encoded", "json", &serde_json::to_vec_pretty(&serde_json::json!({"phase":"actual Meta32 Delta encode; next NoRender submit replays the real Copy", "diagnostics":actual.diagnostics()})).unwrap());
+    assert_hot(&actual, META_BYTES);
+    super::super::image::save("e51-life-object-hot-encoded", "json", &serde_json::to_vec_pretty(&serde_json::json!({"phase":"actual Meta48 Delta encode; next NoRender submit replays the real Copy", "diagnostics":actual.diagnostics()})).unwrap());
     owners.assert_same(&actual);
     let replay = super::super::scene_msaa::fixture::encode(
         &mut actual,
@@ -65,7 +66,7 @@ fn light_layers_hot_delta_old_owners_and_recovery_are_actual() {
     assert_eq!(
         f::words(&context, &owners.tables[3].0, "e51-life-norender-meta"),
         expected,
-        "真实NoRender重放完整Meta32只变lighting y"
+        "真实NoRender重放完整Meta48只变lighting y"
     );
     drop(canceled);
     let changed = f::draw(&mut actual, &context);

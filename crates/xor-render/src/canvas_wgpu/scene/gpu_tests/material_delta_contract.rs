@@ -139,7 +139,11 @@ fn named_material_and_shared_parameter_reference_lifetimes_remain_correct() {
     scene.objects[1].material.inline_surface = default;
     let incremental = image(&mut renderer, &device, &queue);
     assert_eq!(renderer.diagnostics().uploaded_material_parameter_bytes, 0);
-    assert_eq!(renderer.diagnostics().uploaded_instance_bytes, 32);
+    // 同一事务只交换两个材质引用，不更新对象元数据。
+    assert_eq!(
+        renderer.diagnostics().uploaded_instance_bytes,
+        2 * super::super::gpu_scene::TABLE_STRIDES[2]
+    );
     renderer.scene.instance_cache.invalidate();
     renderer.set_scene(&scene);
     assert_eq!(incremental, image(&mut renderer, &device, &queue));

@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::canvas_scene::{CanvasCameraCommand, CanvasInstanceDelta, CanvasInstanceUpdate};
+use crate::canvas_wgpu::scene::materials::MaterialParameters;
 
 pub(super) fn encode(
     renderer: &mut WgpuCanvasRenderer,
@@ -233,7 +234,10 @@ fn discarding_an_encoded_upload_preserves_later_frame_truth() {
         })
         .unwrap();
     let (_, discarded) = encode(&mut renderer, &device, &queue);
-    assert_eq!(renderer.diagnostics().copied_material_parameter_bytes, 176);
+    assert_eq!(
+        renderer.diagnostics().copied_material_parameter_bytes,
+        MaterialParameters::BYTE_SIZE
+    );
     scene.objects[0].position[1] = 0.3;
     let base_revision = renderer.scene_revision();
     renderer

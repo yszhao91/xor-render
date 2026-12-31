@@ -83,7 +83,7 @@ pub(super) fn verify(
     );
     let mut expected = before;
     expected[4] = 0;
-    assert_eq!(after, expected, "实际Meta32只有layer整数变化");
+    assert_eq!(after, expected, "实际Meta48只有layer整数变化");
     super::compute_observation::verify_base(
         context,
         renderer,

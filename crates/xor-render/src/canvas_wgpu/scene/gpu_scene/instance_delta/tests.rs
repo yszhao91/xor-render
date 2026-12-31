@@ -43,8 +43,8 @@ fn recycled_slot_never_inherits_layers_and_arc_keys_keep_domains() {
 }
 
 #[test]
-fn policy_metadata_plan_is_32_bytes_and_rejects_conflicts_without_mutation() {
-    use super::{ObjectMetaWrite, metadata::plan_metadata};
+fn policy_metadata_plan_preserves_coverage_seed_and_rejects_conflicts_without_mutation() {
+    use super::{metadata::plan_metadata, ObjectMetaWrite};
     let object = ObjectKey::Object("part".into());
     let gizmo = ObjectKey::Gizmo("part".into());
     let mut slots = ObjectSlots::empty_with_scope(9);
@@ -64,6 +64,9 @@ fn policy_metadata_plan_is_32_bytes_and_rejects_conflicts_without_mutation() {
     };
     let plan = plan_metadata(&slots, &slots.metadata, &[write(object.clone(), 6)]).unwrap();
     assert_eq!(plan.len(), 1);
+    let (slot, updated) = plan[0];
+    assert_ne!(original[slot].coverage_seed, [0; 4]);
+    assert_eq!(updated.coverage_seed, original[slot].coverage_seed);
     assert_eq!(plan[0].1.layer_data, [1, 1, 6, 0]);
     assert_eq!(
         upload_cost(&plan, 256).unwrap(),
@@ -71,23 +74,19 @@ fn policy_metadata_plan_is_32_bytes_and_rejects_conflicts_without_mutation() {
         "政策/seed行48B及原Copy头，没有112B变换费用"
     );
     assert_eq!(slots.metadata, original, "只读计划不提前改变当前owner状态");
-    assert!(
-        plan_metadata(
+    assert!(plan_metadata(
+        &slots,
+        &slots.metadata,
+        &[write(object.clone(), 6), write(object.clone(), 2)]
+    )
+    .is_err());
+    for invalid_flags in [4, 5, 8] {
+        assert!(plan_metadata(
             &slots,
             &slots.metadata,
-            &[write(object.clone(), 6), write(object.clone(), 2)]
+            &[write(object.clone(), invalid_flags)]
         )
-        .is_err()
-    );
-    for invalid_flags in [4, 5, 8] {
-        assert!(
-            plan_metadata(
-                &slots,
-                &slots.metadata,
-                &[write(object.clone(), invalid_flags)]
-            )
-            .is_err()
-        );
+        .is_err());
     }
     let retry = plan_metadata(
         &slots,

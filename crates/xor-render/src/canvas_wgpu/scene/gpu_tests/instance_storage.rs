@@ -1,11 +1,21 @@
 //! 两种 Shader 入口的真实输出、容量预检与实例索引合同。
 use super::*;
+use crate::canvas_wgpu::scene::gpu_scene::TABLE_STRIDES;
 use crate::canvas_wgpu::CanvasRenderError;
+
+// 元数据按对象槽索引，引用按绘制索引。布局断言独立固定物理字节数。
+pub(super) const META_BYTES: u64 = TABLE_STRIDES[3];
+pub(super) const META_WORDS: usize = META_BYTES as usize / size_of::<u32>();
+pub(super) const REF_WORDS: usize = TABLE_STRIDES[2] as usize / size_of::<u32>();
+
+pub(super) fn metadata_offset(refs: &[u32], draw: usize) -> usize {
+    refs[draw * REF_WORDS] as usize * META_WORDS
+}
 
 /// 交互只写一条对象元数据或一条直接属性，步长另由布局用例独立锁定。
 pub(super) fn interaction_stride(storage: bool) -> u64 {
     if storage {
-        super::super::gpu_scene::TABLE_STRIDES[3]
+        META_BYTES
     } else {
         super::super::instance_binding::INSTANCE_STRIDE
     }
@@ -21,7 +31,7 @@ pub(super) fn assert_layout(renderer: &WgpuCanvasRenderer, storage: bool) {
     if storage {
         assert_eq!(capabilities.instance_data_access, "storage_buffer");
         assert_eq!(capabilities.instance_abi_version, 11);
-        assert_eq!(super::super::gpu_scene::TABLE_STRIDES, [112, 16, 16, 48]);
+        assert_eq!(TABLE_STRIDES, [112, 16, 16, 48]);
     } else {
         assert_eq!(capabilities.instance_data_access, "vertex_attributes");
         assert_eq!(capabilities.instance_abi_version, 7);

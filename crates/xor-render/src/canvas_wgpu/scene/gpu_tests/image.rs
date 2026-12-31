@@ -86,6 +86,7 @@ pub(super) fn bytes(
 #[test]
 #[ignore = "真实 GPU：Delta 位姿/法线/选择的颜色附件与完整装配逐字节对照"]
 fn delta_and_full_assembly_produce_identical_images() {
+    use crate::canvas_wgpu::scene::gpu_scene::TABLE_STRIDES;
     let (device, queue) = device(false);
     for mode in [
         crate::canvas_scene::CanvasGizmoMode::Hidden,
@@ -134,9 +135,11 @@ fn delta_and_full_assembly_produce_identical_images() {
         assert_eq!(
             renderer.diagnostics().uploaded_instance_bytes,
             if mode == crate::canvas_scene::CanvasGizmoMode::Hidden {
-                144
+                // 隐藏工具时，业务对象同时更新位姿和选中标志。
+                TABLE_STRIDES[0] + TABLE_STRIDES[3]
             } else {
-                224
+                // 已选中时只移动物体和工具，两条变换都要写入。
+                2 * TABLE_STRIDES[0]
             }
         );
         renderer.scene.instance_cache.invalidate();
@@ -147,6 +150,8 @@ fn delta_and_full_assembly_produce_identical_images() {
             &queue,
         );
         assert!(renderer.diagnostics().scene_mesh_rebuilt);
+        save(&format!("delta-{mode:?}-incremental"), "rgba", &incremental);
+        save(&format!("delta-{mode:?}-full"), "rgba", &reference);
         assert_eq!(incremental, reference, "局部更新不得偏离完整场景装配的图像");
     }
 }

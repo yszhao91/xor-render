@@ -1,5 +1,6 @@
 //! 观察者必须持真实Buffer+原lease；层变化只比较真实资源，不以CPU目录替代。
 use super::*;
+use crate::canvas_wgpu::scene::gpu_tests::instance_storage::META_BYTES;
 use crate::canvas_wgpu::{
     resource_budget::ResourceLease, scene::visibility::VisibilityTestBuffers,
 };
@@ -77,18 +78,21 @@ pub(super) fn metadata(
     context: &Arc<GpuContext>,
     label: &str,
 ) -> Vec<u32> {
-    let raw = fixture::words(
-        context,
-        renderer.scene.instance_buffers.storage_buffers().unwrap()[3],
-        label,
-    );
-    assert_eq!(raw.len() % 8, 0, "实际Meta32行stride");
+    let tables = &renderer.scene.instance_buffers;
+    let buffer = tables.storage_buffers().unwrap()[3];
+    let raw = fixture::words(context, buffer, label);
+    // 读回完整分配供旧命令逐字节比对。扩容尾部可能不足一行，也可能超过一行。
+    assert_eq!(std::mem::size_of_val(raw.as_slice()) as u64, buffer.size());
+    assert!(tables.lod_input_rows()[0].checked_mul(META_BYTES).unwrap() <= buffer.size());
     raw
 }
 
 pub(super) fn assert_layers_only(renderer: &WgpuCanvasRenderer) {
     let d = renderer.diagnostics();
-    assert_eq!(d.uploaded_instance_bytes, 32, "仅一份实际对象Meta32");
+    assert_eq!(
+        d.uploaded_instance_bytes, META_BYTES,
+        "仅一份实际对象Meta48"
+    );
     assert_eq!(d.instance_records_updated, 1);
     assert_eq!(
         d.uploaded_vertex_bytes

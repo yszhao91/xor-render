@@ -1,6 +1,7 @@
 //! 唯一真实层Delta直接取消；不得穿插提交/读回而把全取消变成已有journal完成。
 use super::{fixture as f, lifecycle_support as s, observation as o, *};
 use crate::canvas_scene::{CanvasInstanceDelta, CanvasInstanceUpdate, CanvasLayerMask};
+use crate::canvas_wgpu::scene::gpu_tests::instance_storage::META_BYTES;
 
 pub(super) fn verify(
     renderer: &mut WgpuCanvasRenderer,
@@ -28,7 +29,7 @@ pub(super) fn verify(
         .unwrap();
     let canceled = f::encode(renderer, context, &data::views(scene, [3, 3])).unwrap();
     old.same(renderer);
-    assert_eq!(renderer.diagnostics().uploaded_instance_bytes, 32);
+    assert_eq!(renderer.diagnostics().uploaded_instance_bytes, META_BYTES);
     assert_eq!(renderer.diagnostics().uploaded_bounds_bytes, 0);
     // 从这里到Drop之间没有第二Pending、queue.submit或GPU观察器。
     drop(canceled);

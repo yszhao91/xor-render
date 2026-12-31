@@ -1,9 +1,10 @@
 //! 主图/selection/LOD history/M1全部拒绝MAIN_HIDDEN；Shadow opt-in不能污染主链。
 use super::{fixture as f, *};
+use crate::canvas_wgpu::scene::gpu_tests::instance_storage::{metadata_offset, META_BYTES};
 mod depth;
 mod outputs;
 #[test]
-#[ignore = "真实GPU：隐藏caster对主图/线性空间LOD/选中与M1无泄漏，已有row政策Delta只写Meta32"]
+#[ignore = "真实GPU：隐藏caster对主图/线性空间LOD/选中与M1无泄漏，已有row政策Delta只写Meta48"]
 fn shadow_casters_hidden_main_lod_seed_and_hot_policy_remain_isolated() {
     let ctx = f::context(false);
     let (scene, assets) = f::input();
@@ -40,7 +41,7 @@ fn shadow_casters_hidden_main_lod_seed_and_hot_policy_remain_isolated() {
                 depth::read(&reference, &ctx, &format!("{label}-removed"))
             );
         }
-        // visible=true的已存row政策变化不改来源/geometry/bounds，真实Meta32 z更新。
+        // visible=true的已存row政策变化不改来源/geometry/bounds，真实Meta48 z更新。
         let tables = actual.scene.instance_buffers.storage_buffers().unwrap();
         let leases = actual.scene.instance_buffers.storage_leases().unwrap();
         let owners: [(
@@ -76,10 +77,10 @@ fn shadow_casters_hidden_main_lod_seed_and_hot_policy_remain_isolated() {
             .iter()
             .position(|id| id.as_deref() == Some("ignore-layer"))
             .unwrap();
-        expected[refs[draw * 4] as usize * 8 + 6] = 0;
-        assert_eq!(meta, expected, "仅原Meta32.z政策位更新，xy/identity不改");
+        expected[metadata_offset(&refs, draw) + 6] = 0;
+        assert_eq!(meta, expected, "仅原Meta48.z政策位更新，xy/identity不改");
         let d = actual.diagnostics();
-        assert_eq!(d.uploaded_instance_bytes, 32);
+        assert_eq!(d.uploaded_instance_bytes, META_BYTES);
         assert_eq!(d.uploaded_bounds_bytes, 0);
         assert_eq!(d.uploaded_vertex_bytes + d.uploaded_index_bytes, 0);
         assert!(!d.scene_mesh_rebuilt);

@@ -64,7 +64,7 @@ pub(super) fn verify(
         "旧command读取自身已编码typedUniform，未串新mask"
     );
     assert_eq!(
-        owners::mapped(context, &metadata_read, "e51-old-command-meta32"),
+        owners::mapped(context, &metadata_read, "e51-old-command-meta48"),
         old_meta
     );
     assert_eq!(
