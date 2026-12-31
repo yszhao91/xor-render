@@ -16,16 +16,7 @@ impl CompiledProductionGraph {
         let (g, m) = fg::spatial_coarse::extend_for_reflection_probes(g, m, &self.spatial_coarse)?;
         let (g, m) = fg::hlod::extend_existing(g, m, &self.hlod)?;
         let (g, m) = super::access::extend(g, m, &layout)?;
-        self.passes = g
-            .topological_sort()
-            .map_err(|e| ProductionGraphError::InvalidGraph(e.to_string()))?
-            .into_iter()
-            .map(|id| {
-                m.iter()
-                    .find_map(|(i, k)| (*i == id).then_some(*k))
-                    .ok_or(ProductionGraphError::UnknownPass(id))
-            })
-            .collect::<Result<_, _>>()?;
+        self.passes = super::super::compilation::ordered_passes(&g, &m)?;
         self.reflection_probes = layout;
         Ok(self)
     }

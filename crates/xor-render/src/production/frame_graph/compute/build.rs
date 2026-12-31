@@ -115,15 +115,5 @@ pub(super) fn passes(l: &ComputeGraphLayout) -> Result<Vec<Pass>, Error> {
             vec![(directory[&target.id], A::Write)],
         );
     }
-    graph
-        .topological_sort()
-        .map_err(|e| Error::InvalidGraph(e.to_string()))?
-        .into_iter()
-        .map(|id| {
-            mapped
-                .iter()
-                .find_map(|(a, b)| (*a == id).then_some(*b))
-                .ok_or(Error::UnknownPass(id))
-        })
-        .collect()
+    super::super::compilation::ordered_passes(&graph, &mapped)
 }

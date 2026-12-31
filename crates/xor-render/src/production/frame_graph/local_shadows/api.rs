@@ -138,16 +138,7 @@ impl CompiledProductionGraph {
             &self.auxiliary_outputs,
         )?;
         let (g, m) = super::access::extend(g, m, &layout, &self.materials)?;
-        self.passes = g
-            .topological_sort()
-            .map_err(|e| ProductionGraphError::InvalidGraph(e.to_string()))?
-            .into_iter()
-            .map(|id| {
-                m.iter()
-                    .find_map(|(i, k)| (*i == id).then_some(*k))
-                    .ok_or(ProductionGraphError::UnknownPass(id))
-            })
-            .collect::<Result<_, _>>()?;
+        self.passes = super::super::compilation::ordered_passes(&g, &m)?;
         self.local_shadows = layout;
         Ok(self)
     }

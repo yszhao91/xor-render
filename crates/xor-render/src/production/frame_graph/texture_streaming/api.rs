@@ -49,16 +49,7 @@ impl CompiledProductionGraph {
             &self.materials,
         )?;
         let (g, m) = super::access::extend(g, m, &layout, &self.materials)?;
-        self.passes = g
-            .topological_sort()
-            .map_err(|e| ProductionGraphError::InvalidGraph(e.to_string()))?
-            .into_iter()
-            .map(|id| {
-                m.iter()
-                    .find_map(|(p, k)| (*p == id).then_some(*k))
-                    .ok_or(ProductionGraphError::UnknownPass(id))
-            })
-            .collect::<Result<_, _>>()?;
+        self.passes = super::super::compilation::ordered_passes(&g, &m)?;
         self.texture_streaming = layout;
         Ok(self)
     }

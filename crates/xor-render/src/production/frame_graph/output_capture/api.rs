@@ -17,16 +17,7 @@ impl CompiledProductionGraph {
         let (g, m) =
             fg::particles::extend_existing(g, m, &self.particles, &self.auxiliary_outputs)?;
         let (graph, m) = super::access::extend(g, m, self, &layout)?;
-        let passes = graph
-            .topological_sort()
-            .map_err(|e| ProductionGraphError::InvalidGraph(e.to_string()))?
-            .into_iter()
-            .map(|id| {
-                m.iter()
-                    .find_map(|(p, k)| (*p == id).then_some(*k))
-                    .ok_or(ProductionGraphError::UnknownPass(id))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+        let passes = super::super::compilation::ordered_passes(&graph, &m)?;
         Ok(OutputCaptureGraph {
             graph,
             passes,

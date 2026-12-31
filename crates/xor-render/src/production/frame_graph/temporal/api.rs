@@ -88,17 +88,7 @@ impl CompiledProductionGraph {
         );
         super::super::auxiliary::validate_postconditions(&graph, &mapped, &self.auxiliary_outputs)?;
         super::access::validate_postconditions(&graph, &mapped, &layout)?;
-        self.passes = graph
-            .topological_sort()
-            .map_err(|e| ProductionGraphError::InvalidGraph(e.to_string()))?
-            .into_iter()
-            .map(|id| {
-                mapped
-                    .iter()
-                    .find_map(|(p, k)| (*p == id).then_some(*k))
-                    .ok_or(ProductionGraphError::UnknownPass(id))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+        self.passes = super::super::compilation::ordered_passes(&graph, &mapped)?;
         self.temporal = layout;
         self.temporal_color = Arc::default();
         self.temporal_color_sources = None;

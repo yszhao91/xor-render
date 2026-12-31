@@ -149,17 +149,7 @@ impl CompiledProductionGraph {
                 vec![(directory[&r.id], A::Write)],
             );
         }
-        let passes = graph
-            .topological_sort()
-            .map_err(|e| E::InvalidGraph(e.to_string()))?
-            .into_iter()
-            .map(|id| {
-                mapped
-                    .iter()
-                    .find_map(|(a, b)| (*a == id).then_some(*b))
-                    .ok_or(E::UnknownPass(id))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+        let passes = super::compilation::ordered_passes(&graph, &mapped)?;
         let mut result = super::empty::graph();
         result.passes = passes
             .iter()

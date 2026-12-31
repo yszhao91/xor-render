@@ -66,17 +66,7 @@ impl CompiledProductionGraph {
             &self.temporal_color,
             self.temporal_color_sources,
         )?;
-        self.passes = graph
-            .topological_sort()
-            .map_err(|e| ProductionGraphError::InvalidGraph(e.to_string()))?
-            .into_iter()
-            .map(|id| {
-                mapped
-                    .iter()
-                    .find_map(|(p, k)| (*p == id).then_some(*k))
-                    .ok_or(ProductionGraphError::UnknownPass(id))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+        self.passes = super::super::compilation::ordered_passes(&graph, &mapped)?;
         self.local_light_directory = layout;
         Ok(self)
     }

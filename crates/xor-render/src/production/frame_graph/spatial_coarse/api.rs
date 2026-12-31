@@ -27,16 +27,7 @@ impl super::super::CompiledProductionGraph {
             &self.occlusion_queries,
         )?;
         let (g, m) = super::access::extend(g, m, &layout)?;
-        self.passes = g
-            .topological_sort()
-            .map_err(|e| super::super::ProductionGraphError::InvalidGraph(e.to_string()))?
-            .into_iter()
-            .map(|id| {
-                m.iter()
-                    .find_map(|(i, k)| (*i == id).then_some(*k))
-                    .ok_or(super::super::ProductionGraphError::UnknownPass(id))
-            })
-            .collect::<Result<_, _>>()?;
+        self.passes = super::super::compilation::ordered_passes(&g, &m)?;
         self.spatial_coarse = layout;
         Ok(self)
     }

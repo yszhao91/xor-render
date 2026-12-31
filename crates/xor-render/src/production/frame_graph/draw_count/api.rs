@@ -48,17 +48,7 @@ impl CompiledProductionGraph {
             &compiled.shadow_csm,
             &count,
         );
-        compiled.passes = graph
-            .topological_sort()
-            .map_err(|e| ProductionGraphError::InvalidGraph(e.to_string()))?
-            .into_iter()
-            .map(|id| {
-                mapped
-                    .iter()
-                    .find_map(|(p, k)| (*p == id).then_some(*k))
-                    .ok_or(ProductionGraphError::UnknownPass(id))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+        compiled.passes = super::super::compilation::ordered_passes(&graph, &mapped)?;
         compiled.draw_count = count;
         Ok(compiled)
     }

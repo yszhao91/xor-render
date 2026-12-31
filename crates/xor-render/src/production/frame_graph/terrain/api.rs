@@ -21,16 +21,7 @@ impl CompiledProductionGraph {
         let (g, m) = fg::hlod::extend_existing(g, m, &self.hlod)?;
         let (g, m) = fg::reflection_probes::extend_existing(g, m, &self.reflection_probes)?;
         let (g, m) = fg::lightmaps::extend_existing(g, m, &self.lightmaps)?;
-        self.passes = g
-            .topological_sort()
-            .map_err(|e| ProductionGraphError::InvalidGraph(e.to_string()))?
-            .into_iter()
-            .map(|id| {
-                m.iter()
-                    .find_map(|(i, k)| (*i == id).then_some(*k))
-                    .ok_or(ProductionGraphError::UnknownPass(id))
-            })
-            .collect::<Result<_, _>>()?;
+        self.passes = super::super::compilation::ordered_passes(&g, &m)?;
         Ok(self)
     }
 }

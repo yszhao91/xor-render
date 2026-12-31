@@ -120,16 +120,7 @@ impl CompiledProductionGraph {
         let (g, m) = fg::glass::extend_skin_base(g, m, &self.glass, self.glass_sources)?;
         let (g, m) = fg::sheen::extend(g, m, &self.sheen)?;
         let (g, m) = super::access::extend(g, m, &layout)?;
-        self.passes = g
-            .topological_sort()
-            .map_err(|e| ProductionGraphError::InvalidGraph(e.to_string()))?
-            .into_iter()
-            .map(|id| {
-                m.iter()
-                    .find_map(|(p, k)| (*p == id).then_some(*k))
-                    .ok_or(ProductionGraphError::UnknownPass(id))
-            })
-            .collect::<Result<_, _>>()?;
+        self.passes = super::super::compilation::ordered_passes(&g, &m)?;
         self.skinning = layout;
         Ok(self)
     }

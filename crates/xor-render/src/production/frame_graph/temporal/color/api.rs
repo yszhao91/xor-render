@@ -99,17 +99,7 @@ impl CompiledProductionGraph {
         fg::auxiliary::validate_postconditions(&graph, &mapped, &self.auxiliary_outputs)?;
         fg::temporal::access::validate_postconditions(&graph, &mapped, &self.temporal)?;
         super::access::validate_postconditions(&graph, &mapped, &layout, sources)?;
-        self.passes = graph
-            .topological_sort()
-            .map_err(|e| ProductionGraphError::InvalidGraph(e.to_string()))?
-            .into_iter()
-            .map(|id| {
-                mapped
-                    .iter()
-                    .find_map(|(p, k)| (*p == id).then_some(*k))
-                    .ok_or(ProductionGraphError::UnknownPass(id))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+        self.passes = super::super::super::compilation::ordered_passes(&graph, &mapped)?;
         self.temporal_color = layout;
         self.temporal_color_sources = sources;
         Ok(self)
