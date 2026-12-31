@@ -1,9 +1,9 @@
 //! 新片与真实journal重放合并；图缓存保同一次候选分配票据。
-use super::{SceneFrameGraphPlan, SceneRenderer};
+use super::SceneRenderer;
 use crate::{
     canvas_wgpu::{
-        CanvasRenderError, resource_budget::ResourceLease, scene::textures::TextureStreamingPlan,
-        uploads::MaterialTextureReplayWrite,
+        resource_budget::ResourceLease, scene::textures::TextureStreamingPlan,
+        uploads::MaterialTextureReplayWrite, CanvasRenderError,
     },
     production::{
         MaterialGraphTextureFormat, TextureStreamingGraphLayout, TextureStreamingGraphTexture,
@@ -12,19 +12,16 @@ use crate::{
 use std::sync::Arc;
 impl SceneRenderer {
     /// 父级在原begin之后取replay facts；取消encoder的同域Copy仍由原journal真实重放。
-    pub(in crate::canvas_wgpu) fn plan_texture_streaming_frame_graph(
+    pub(super) fn streaming_graph_resources(
         &self,
-        plan: SceneFrameGraphPlan,
         streaming: &TextureStreamingPlan,
         replay: &[MaterialTextureReplayWrite],
-    ) -> Result<(SceneFrameGraphPlan, Vec<ResourceLease>), CanvasRenderError> {
-        let current = match &plan {
-            SceneFrameGraphPlan::NoRender => {
-                return Ok((plan, self.texture_streaming_graph_owners.clone()));
-            }
-            SceneFrameGraphPlan::Reuse => &self.graph,
-            SceneFrameGraphPlan::Replace(graph) => graph,
-        };
+    ) -> Result<(Arc<TextureStreamingGraphLayout>, Vec<ResourceLease>), CanvasRenderError> {
+        let previous = self.graph.texture_streaming_layout();
+        if replay.is_empty() && streaming.graph_writes().is_empty() && previous.writes().is_empty()
+        {
+            return Ok((previous.clone(), Vec::new()));
+        }
         let mut writes = Vec::new();
         let mut owners = Vec::new();
         for write in replay {
@@ -50,25 +47,7 @@ impl SceneRenderer {
             )?;
         }
         let layout = Arc::new(TextureStreamingGraphLayout::new(writes).map_err(|_| invalid())?);
-        let owners_match = self.texture_streaming_graph_owners.len() == owners.len()
-            && self
-                .texture_streaming_graph_owners
-                .iter()
-                .zip(&owners)
-                .all(|(old, next)| old.same_allocation(next));
-        if current.texture_streaming_layout().as_ref() == layout.as_ref() && owners_match {
-            return Ok((plan, owners));
-        }
-        let mut config = self.config;
-        config.gpu_visibility = self.visibility.is_some()
-            || current.mesh_lod_state() == crate::production::MeshLodGraphState::Render;
-        config.gpu_spatial_visibility = self.diagnostics.capabilities.gpu_spatial_visibility;
-        config.gpu_local_lights = self.local_lighting.compute.is_some();
-        current
-            .clone()
-            .with_texture_streaming_resources(config, layout)
-            .map(|graph| (SceneFrameGraphPlan::Replace(Box::new(graph)), owners))
-            .map_err(|_| invalid())
+        Ok((layout, owners))
     }
     /// Render联合图提交后移交；NoRender不调用、不清旧owner，日志仍按原完成规则退休。
     pub(in crate::canvas_wgpu) fn commit_texture_streaming_graph_owners(
@@ -79,13 +58,11 @@ impl SceneRenderer {
             owners.len(),
             self.graph.texture_streaming_layout().writes().len()
         );
-        assert!(
-            owners
-                .iter()
-                .zip(self.graph.texture_streaming_layout().writes())
-                .all(|(owner, texture)| owner.id() == texture.allocation_id
-                    && owner.bytes() == texture.logical_bytes)
-        );
+        assert!(owners
+            .iter()
+            .zip(self.graph.texture_streaming_layout().writes())
+            .all(|(owner, texture)| owner.id() == texture.allocation_id
+                && owner.bytes() == texture.logical_bytes));
         self.texture_streaming_graph_owners = owners;
     }
 }

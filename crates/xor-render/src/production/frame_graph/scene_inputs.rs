@@ -1,11 +1,11 @@
 //! 只读场景输入实际物理资源与前向/阴影消费者共用的图连接。
-#[cfg(feature = "wgpu-backend")]
+#[cfg(all(test, feature = "wgpu-backend"))]
 impl super::CompiledProductionGraph {
     pub(crate) fn cloud_volume_allocation(&self) -> Option<u64> {
-        self.cloud_volume
+        self.final_resources.cloud_volume
     }
     pub(crate) fn shelter_allocation(&self) -> Option<(u64, u64)> {
-        self.shelter
+        self.final_resources.shelter
     }
     pub(crate) fn with_weather_buffers(
         mut self,
@@ -13,8 +13,8 @@ impl super::CompiledProductionGraph {
         allocation: Option<u64>,
         shelter: Option<(u64, u64)>,
     ) -> Result<Self, super::ProductionGraphError> {
-        self.cloud_volume = allocation;
-        self.shelter = shelter;
+        self.final_resources.cloud_volume = allocation;
+        self.final_resources.shelter = shelter;
         self.recompile(config)
     }
 }

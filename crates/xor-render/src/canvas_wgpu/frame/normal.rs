@@ -171,26 +171,29 @@ pub(super) async fn encode(
             local_shadows: &local_shadows,
         },
     )?;
+    // 预估可流送量与最终准入共用同一份尾部，避免新增上传域只计入一侧。
+    let uniform_staging = frame.renderer.frame_uniform_staging_bytes(views);
+    let tail = [
+        lightmap_plan.staging_bytes(),
+        texture_plan.as_ref().map_or(0, |p| p.staging_bytes()),
+        light_plan.staging_bytes,
+        environment_plan.staging_bytes,
+        probe_plan.staging_bytes,
+        lod_plan.staging_bytes,
+        caster_plan.staging_bytes(),
+        shadow_geometry_plan.staging_bytes(),
+        surface_plan.staging_bytes(),
+        screen_ao.staging_bytes(views),
+        local_shadows.staging_bytes(),
+        temporal_plan.staging_bytes(),
+        spatial_maintenance.staging_bytes(),
+    ];
     let streaming_budget = super::texture_streaming::budget(
         frame.renderer,
         uploads,
-        &[
-            frame.renderer.frame_uniform_staging_bytes(views),
-            scene_plan.staging_bytes(),
-            lightmap_plan.staging_bytes(),
-            texture_plan.as_ref().map_or(0, |p| p.staging_bytes()),
-            light_plan.staging_bytes,
-            environment_plan.staging_bytes,
-            probe_plan.staging_bytes,
-            lod_plan.staging_bytes,
-            caster_plan.staging_bytes(),
-            shadow_geometry_plan.staging_bytes(),
-            surface_plan.staging_bytes(),
-            screen_ao.staging_bytes(views),
-            local_shadows.staging_bytes(),
-            temporal_plan.staging_bytes(),
-            spatial_maintenance.staging_bytes(),
-        ],
+        [uniform_staging, scene_plan.staging_bytes()]
+            .into_iter()
+            .chain(tail),
         texture_plan.is_some(),
     )?;
     let streaming_plan = frame.renderer.plan_texture_streaming(
@@ -199,29 +202,29 @@ pub(super) async fn encode(
         views,
         streaming_budget,
     )?;
-    let finished_graph = graph::finish(
-        frame.renderer,
+    let graph = frame
+        .renderer
+        .plan_occlusion_query_frame_graph(graph_plan, &occlusion_plan)?;
+    let graph = frame
+        .renderer
+        .plan_spatial_frame_graph(graph, &spatial_frame)?;
+    let (final_graph, graph_owners) = frame.renderer.finish_scene_graph(
+        graph,
         uploads,
-        graph_plan,
-        graph::FinalInputs {
+        crate::canvas_wgpu::scene::FinalGraphInputs {
             streaming: &streaming_plan,
-            occlusion: &occlusion_plan,
-            spatial: &spatial_frame,
             hlod: &hlod_plan,
-            probes: &probe_plan,
-            environment: &environment_plan,
-            lightmaps: lightmap_plan.gpu.as_ref(),
             wind: &wind_plan,
             cloud: &frame.cloud_volume,
             shelter: &frame.shelter,
+            particles: &particles,
+            post: &post_plan,
+            views,
         },
+        &probe_plan,
+        &environment_plan,
+        lightmap_plan.gpu.as_ref(),
     )?;
-    let particle_graph = frame
-        .renderer
-        .plan_particle_frame_graph(finished_graph.graph, &particles)?;
-    let final_graph = frame
-        .renderer
-        .plan_author_post_graph(particle_graph, &post_plan, views)?;
     let local_shadow_owners = frame
         .renderer
         .plan_local_shadow_graph_owners(&local_shadows);
@@ -230,23 +233,9 @@ pub(super) async fn encode(
         target.device,
         uploads,
         &mut scene_plan,
-        frame.renderer.frame_uniform_staging_bytes(views),
-        texture_plan.as_ref().map_or(0, |plan| plan.staging_bytes()),
-        [
-            streaming_plan.staging_bytes(),
-            lightmap_plan.staging_bytes(),
-            light_plan.staging_bytes,
-            environment_plan.staging_bytes,
-            probe_plan.staging_bytes,
-            lod_plan.staging_bytes,
-            caster_plan.staging_bytes(),
-            shadow_geometry_plan.staging_bytes(),
-            surface_plan.staging_bytes(),
-            screen_ao.staging_bytes(views),
-            local_shadows.staging_bytes(),
-            temporal_plan.staging_bytes(),
-            spatial_maintenance.staging_bytes(),
-        ],
+        uniform_staging,
+        streaming_plan.staging_bytes(),
+        tail,
     )?;
     let scope_cpu_ns = programs::prepare_and_publish(
         frame,
@@ -266,14 +255,11 @@ pub(super) async fn encode(
             author_post: post_plan,
             hlod_plan,
             wind_plan,
-            wind_graph_owners: finished_graph.wind_owners,
             spatial_maintenance,
             spatial_frame,
             streaming_plan,
-            streaming_graph_owners: finished_graph.streaming_owners,
             texture_plan,
             lightmap_plan,
-            lightmap_graph_owners: finished_graph.lightmap_owners,
             scene_plan,
             scene_planning_cpu_ns,
             scope_cpu_ns,
@@ -285,7 +271,6 @@ pub(super) async fn encode(
             environment_plan,
             sheen_plan,
             probe_plan,
-            probe_graph_owners: finished_graph.probe_owners,
             target_plan,
             surface_plan,
             screen_ao,
@@ -297,6 +282,7 @@ pub(super) async fn encode(
             shadow_geometry_plan,
             caster_plan,
             graph_plan: final_graph,
+            graph_owners,
             particles,
             temporal_color_owners,
         },

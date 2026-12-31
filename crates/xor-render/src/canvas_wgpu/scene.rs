@@ -124,7 +124,9 @@ pub(in crate::canvas_wgpu) use environment::{
     CookPipelines, EnvironmentFramePlan, EnvironmentPlanInputs, EnvironmentPlanningBase,
     EnvironmentProbePlan, SceneProbeInputs, SceneSheenPlan,
 };
-pub(in crate::canvas_wgpu) use frame_graph_plan::SceneFrameGraphPlan;
+pub(in crate::canvas_wgpu) use frame_graph_plan::{
+    FinalGraphInputs, GraphOwners, SceneFrameGraphPlan,
+};
 pub(in crate::canvas_wgpu) use lod_frame::{LodFrameInputs, SceneLodPlan};
 pub(in crate::canvas_wgpu) use occlusion_frame::{OcclusionFrameInputs, SceneOcclusionPlan};
 use parameters::SceneParams;

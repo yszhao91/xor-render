@@ -1,4 +1,5 @@
 //! 检查原真实Graph插点及资源，零Post不新增任何pass。
+mod batch;
 use super::*;
 use crate::canvas::{CanvasAuxiliaryOutputs, PhysicalCanvasRect};
 use crate::production::frame_graph::*;

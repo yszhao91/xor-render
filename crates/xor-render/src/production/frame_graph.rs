@@ -11,8 +11,10 @@ mod bounded_identity_tests;
 mod bounded_tests;
 mod compilation;
 mod compute;
+mod final_resources;
 mod fullscreen;
 mod rebuild;
+pub(crate) use final_resources::FinalGraphResources;
 pub(crate) use fullscreen::{FullscreenGraphLayout, FullscreenGraphStep};
 mod empty;
 pub(crate) use compute::{

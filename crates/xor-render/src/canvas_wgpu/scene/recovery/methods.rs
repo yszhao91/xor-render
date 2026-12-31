@@ -125,23 +125,23 @@ impl SceneRecoveryPlan {
         self.graph = renderer.plan_terrain_frame_graph(graph, &self.lod)?;
         Ok(())
     }
-    pub(in crate::canvas_wgpu) fn extend_weather_graph(
+    /// 恢复与普通帧消费同一批输入。只在全部检查成功后交给后续准入。
+    pub(in crate::canvas_wgpu) fn finish_graph(
         &mut self,
-        r: &super::super::SceneRenderer,
-        cloud: &super::super::cloud_volume::CloudPlan,
-        shelter: &super::super::shelter::ShelterPlan,
-    ) -> Result<(), CanvasRenderError> {
-        let graph = std::mem::replace(&mut self.graph, super::super::SceneFrameGraphPlan::NoRender);
-        self.graph = r.plan_weather_graph(graph, cloud, shelter)?;
-        Ok(())
-    }
-    pub(in crate::canvas_wgpu) fn extend_wind_graph(
-        &mut self,
-        r: &super::super::SceneRenderer,
-        w: &super::super::WindFramePlan,
-    ) -> Result<Vec<crate::canvas_wgpu::resource_budget::ResourceLease>, CanvasRenderError> {
-        let graph = std::mem::replace(&mut self.graph, super::super::SceneFrameGraphPlan::NoRender);
-        let (graph, owners) = r.plan_wind_frame_graph(graph, w)?;
+        renderer: &super::super::SceneRenderer,
+        uploads: &crate::canvas_wgpu::uploads::FrameUploads<'_>,
+        inputs: super::super::FinalGraphInputs<'_>,
+    ) -> Result<super::super::GraphOwners, CanvasRenderError> {
+        let plan = std::mem::replace(&mut self.graph, super::super::SceneFrameGraphPlan::NoRender);
+        let plan = renderer.plan_occlusion_query_frame_graph(plan, &self.occlusion)?;
+        let (graph, owners) = renderer.finish_scene_graph(
+            plan,
+            uploads,
+            inputs,
+            &self.probes,
+            &self.environment,
+            self.lightmap.gpu.as_ref(),
+        )?;
         self.graph = graph;
         Ok(owners)
     }

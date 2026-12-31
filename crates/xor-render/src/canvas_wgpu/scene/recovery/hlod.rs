@@ -24,13 +24,4 @@ impl SceneRecoveryPlan {
             },
         )
     }
-    pub(in crate::canvas_wgpu) fn extend_hlod_graph(
-        &mut self,
-        renderer: &SceneRenderer,
-        plan: &HlodFramePlan,
-    ) -> Result<(), CanvasRenderError> {
-        let old = std::mem::replace(&mut self.graph, super::super::SceneFrameGraphPlan::NoRender);
-        self.graph = renderer.plan_hlod_frame_graph(old, plan)?;
-        Ok(())
-    }
 }

@@ -14,7 +14,7 @@ pub(super) fn prepare<const N: usize>(
     uploads: &mut FrameUploads<'_>,
     scene_plan: &mut SceneUpdatePlan,
     uniform_staging: u64,
-    texture_staging: u64,
+    streaming_staging: u64,
     tail_parts: [u64; N],
 ) -> Result<AdmissionTimings, CanvasRenderError> {
     let overflow = || CanvasRenderError::UploadBudgetExceeded {
@@ -24,7 +24,7 @@ pub(super) fn prepare<const N: usize>(
     };
     let tail = tail_parts
         .into_iter()
-        .try_fold(texture_staging, |bytes, part| bytes.checked_add(part))
+        .try_fold(streaming_staging, u64::checked_add)
         .ok_or_else(overflow)?;
     let initial_staging = uniform_staging
         .checked_add(scene_plan.staging_bytes())

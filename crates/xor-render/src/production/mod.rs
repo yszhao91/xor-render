@@ -25,7 +25,7 @@ mod environment_progress;
 mod environment_update;
 mod frame_graph;
 #[cfg(feature = "wgpu-backend")]
-pub(crate) use frame_graph::WindGraphBuffer;
+pub(crate) use frame_graph::{FinalGraphResources, WindGraphBuffer};
 pub(crate) const CLOUD_FORMATION_BYTES: u64 = 32 * 32 * 32 * 4;
 #[cfg_attr(
     not(feature = "wgpu-backend"),

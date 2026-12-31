@@ -13,8 +13,12 @@ pub(super) fn extend(
     for copy in &layout.copies {
         let name = match copy.role {
             OutputCaptureGraphRole::Sdr => "canvas_output".to_string(),
-            OutputCaptureGraphRole::LinearHdr if source.scene_post.enabled() => {
-                let output = source.scene_post.output().expect("已核Post输出目录");
+            OutputCaptureGraphRole::LinearHdr if source.final_resources.scene_post.enabled() => {
+                let output = source
+                    .final_resources
+                    .scene_post
+                    .output()
+                    .expect("已核Post输出目录");
                 if output.allocation_id != copy.source_allocation_id {
                     return Err(ProductionGraphError::InvalidGraph(
                         "HDR捕获必须与当前ScenePost producer同allocation".into(),

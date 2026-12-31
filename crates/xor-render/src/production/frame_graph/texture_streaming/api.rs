@@ -3,7 +3,7 @@ use super::*;
 use crate::production::frame_graph::CompiledProductionGraph;
 impl CompiledProductionGraph {
     pub fn texture_streaming_layout(&self) -> &Arc<TextureStreamingGraphLayout> {
-        &self.texture_streaming
+        &self.final_resources.texture_streaming
     }
     pub fn with_texture_streaming_resources(
         mut self,
@@ -15,7 +15,7 @@ impl CompiledProductionGraph {
                 "流送Copy不能改变已获准主图采样配置".into(),
             ));
         }
-        self.texture_streaming = layout;
+        self.final_resources.texture_streaming = layout;
         self.recompile(config)
     }
 }

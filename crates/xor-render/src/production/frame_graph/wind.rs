@@ -11,26 +11,35 @@ pub(crate) struct WindGraphBuffer {
 #[cfg(feature = "wgpu-backend")]
 impl CompiledProductionGraph {
     pub(crate) fn wind_layout(&self) -> Option<WindGraphBuffer> {
-        self.wind
+        self.final_resources.wind
     }
+    #[cfg(test)]
     pub(crate) fn with_wind_resources(
         mut self,
         config: crate::production::ProductionRendererConfig,
         layout: Option<WindGraphBuffer>,
     ) -> Result<Self, ProductionGraphError> {
-        if let Some(b) = layout {
-            if b.allocation_id == 0
-                || b.recipes == 0
-                || b.stride < 64
-                || b.stride % 16 != 0
-                || b.stride.checked_mul(u64::from(b.recipes)) != Some(b.logical_bytes)
-            {
-                return Err(ProductionGraphError::InvalidGraph(
-                    "风Uniform真实容量不一致".into(),
-                ));
-            }
+        if let Some(buffer) = layout {
+            buffer.validate()?;
         }
-        self.wind = layout;
+        self.final_resources.wind = layout;
         self.recompile(config)
+    }
+}
+
+#[cfg(feature = "wgpu-backend")]
+impl WindGraphBuffer {
+    pub(crate) fn validate(self) -> Result<(), ProductionGraphError> {
+        if self.allocation_id == 0
+            || self.recipes == 0
+            || self.stride < 64
+            || self.stride % 16 != 0
+            || self.stride.checked_mul(u64::from(self.recipes)) != Some(self.logical_bytes)
+        {
+            return Err(ProductionGraphError::InvalidGraph(
+                "风Uniform真实容量不一致".into(),
+            ));
+        }
+        Ok(())
     }
 }

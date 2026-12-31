@@ -10,7 +10,6 @@ mod plan;
 mod programs;
 pub(in crate::canvas_wgpu) use history::ParticleSubmission;
 pub(in crate::canvas_wgpu) use plan::ParticleFramePlan;
-pub(in crate::canvas_wgpu) use plan::invalid;
 pub(in crate::canvas_wgpu) use programs::{ParticleProgramStage, PreparedParticlePrograms};
 use std::sync::Arc;
 
@@ -32,7 +31,11 @@ impl ParticleState {
         (required && self.programs.is_none()).then_some(ParticleProgramStage { samples })
     }
     pub(in crate::canvas_wgpu) fn prepared_pipeline_count(&self) -> u32 {
-        if self.programs.is_some() { 4 } else { 0 }
+        if self.programs.is_some() {
+            4
+        } else {
+            0
+        }
     }
     pub(in crate::canvas_wgpu) fn publish(&mut self, programs: PreparedParticlePrograms) {
         self.programs = Some(programs.0);

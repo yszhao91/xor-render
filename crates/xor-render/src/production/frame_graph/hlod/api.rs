@@ -7,13 +7,13 @@ impl super::super::CompiledProductionGraph {
         config: crate::production::ProductionRendererConfig,
         layout: Arc<HlodGraphLayout>,
     ) -> Result<Self, super::super::ProductionGraphError> {
-        if !layout.enabled() && !self.hlod.enabled() {
+        if !layout.enabled() && !self.final_resources.hlod.enabled() {
             return Ok(self);
         }
-        self.hlod = layout;
+        self.final_resources.hlod = layout;
         self.recompile(config)
     }
     pub fn hlod_layout(&self) -> &Arc<HlodGraphLayout> {
-        &self.hlod
+        &self.final_resources.hlod
     }
 }

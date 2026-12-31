@@ -7,7 +7,7 @@ use crate::canvas_wgpu::{
 pub(super) fn budget(
     renderer: &SceneRenderer,
     uploads: &FrameUploads<'_>,
-    parts: &[u64],
+    parts: impl IntoIterator<Item = u64>,
     source_changed: bool,
 ) -> Result<TextureStreamingFrameBudget, CanvasRenderError> {
     let overflow = || CanvasRenderError::UploadBudgetExceeded {
@@ -16,8 +16,8 @@ pub(super) fn budget(
         max_bytes: uploads.budget_bytes(),
     };
     let other_required = parts
-        .iter()
-        .try_fold(0_u64, |total, part| total.checked_add(*part))
+        .into_iter()
+        .try_fold(0_u64, u64::checked_add)
         .ok_or_else(overflow)?;
     let config = renderer.effect_config();
     let replayed_bytes = uploads.pending_material_texture_replay_bytes();

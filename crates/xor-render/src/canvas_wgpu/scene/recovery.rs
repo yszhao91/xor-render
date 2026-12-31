@@ -1,13 +1,8 @@
 //! 全部取消后的恢复事务：先完整计划和准入，再重建实际资源。
 mod commit;
 mod hlod;
-mod lightmap;
 mod methods;
-mod particles;
 mod plan;
-mod reflection_probes;
-mod scene_post;
-mod texture_streaming;
 
 use super::{
     local_lighting::LightFramePlan,

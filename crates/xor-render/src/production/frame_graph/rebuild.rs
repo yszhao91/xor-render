@@ -25,7 +25,7 @@ impl CompiledProductionGraph {
                 "资源重建不能改变已准入主图采样配置".into(),
             ));
         }
-        if self.scene_post.enabled()
+        if self.final_resources.scene_post.enabled()
             && !self
                 .auxiliary_outputs
                 .accesses()
@@ -53,22 +53,39 @@ impl CompiledProductionGraph {
             &self.temporal_color,
             self.temporal_color_sources,
             &self.local_light_directory,
-            &self.scene_post,
+            &self.final_resources.scene_post,
         );
         let (g, m) = fg::glass::extend(g, m, &self.glass, self.glass_sources)?;
         let (g, m) = fg::sheen::extend(g, m, &self.sheen)?;
         let (g, m) = fg::skinning::extend(g, m, &self.skinning)?;
         let (g, m) = fg::screen_ao::extend(g, m, &self.screen_ao, &self.auxiliary_outputs)?;
         let (g, m) = fg::local_shadows::extend(g, m, &self.local_shadows, &self.materials)?;
-        let (g, m) = fg::texture_streaming::extend(g, m, &self.texture_streaming, &self.materials)?;
-        let (g, m) = fg::scene_inputs::extend(g, m, self.wind, self.cloud_volume, self.shelter)?;
+        let (g, m) = fg::texture_streaming::extend(
+            g,
+            m,
+            &self.final_resources.texture_streaming,
+            &self.materials,
+        )?;
+        let (g, m) = fg::scene_inputs::extend(
+            g,
+            m,
+            self.final_resources.wind,
+            self.final_resources.cloud_volume,
+            self.final_resources.shelter,
+        )?;
         let (g, m) = fg::terrain::extend(g, m, &self.terrain)?;
         let (g, m) = fg::occlusion_query::extend(g, m, &self.occlusion_queries)?;
         let (g, m) = fg::spatial_coarse::extend(g, m, &self.spatial_coarse)?;
-        let (g, m) = fg::hlod::extend_existing(g, m, &self.hlod)?;
-        let (g, m) = fg::reflection_probes::extend_existing(g, m, &self.reflection_probes)?;
-        let (g, m) = fg::lightmaps::extend_existing(g, m, &self.lightmaps)?;
-        let (g, m) = fg::particles::extend(g, m, &self.particles, &self.auxiliary_outputs)?;
+        let (g, m) = fg::hlod::extend_existing(g, m, &self.final_resources.hlod)?;
+        let (g, m) =
+            fg::reflection_probes::extend_existing(g, m, &self.final_resources.reflection_probes)?;
+        let (g, m) = fg::lightmaps::extend_existing(g, m, &self.final_resources.lightmaps)?;
+        let (g, m) = fg::particles::extend(
+            g,
+            m,
+            &self.final_resources.particles,
+            &self.auxiliary_outputs,
+        )?;
         fg::auxiliary::validate_postconditions(&g, &m, &self.auxiliary_outputs)?;
         fg::temporal::access::validate_postconditions(&g, &m, &self.temporal)?;
         fg::temporal::color::access::validate_postconditions(

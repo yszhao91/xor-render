@@ -8,14 +8,11 @@ pub(super) struct FrameCommitPlans {
     pub author_post: crate::canvas_wgpu::scene::AuthorPostPlan,
     pub hlod_plan: HlodFramePlan,
     pub wind_plan: WindFramePlan,
-    pub wind_graph_owners: Vec<crate::canvas_wgpu::resource_budget::ResourceLease>,
     pub particles: ParticleFramePlan,
     pub spatial_maintenance: SpatialMaintenancePlan,
     pub spatial_frame: SpatialFramePlan,
     pub streaming_plan: TextureStreamingPlan,
-    pub streaming_graph_owners: Vec<crate::canvas_wgpu::resource_budget::ResourceLease>,
     pub lightmap_plan: crate::canvas_wgpu::scene::LightmapFramePlan,
-    pub lightmap_graph_owners: Vec<crate::canvas_wgpu::resource_budget::ResourceLease>,
     pub texture_plan: Option<super::planning::AssetUpdatePlan>,
     pub scene_plan: SceneUpdatePlan,
     pub scene_planning_cpu_ns: u64,
@@ -28,7 +25,6 @@ pub(super) struct FrameCommitPlans {
     pub environment_plan: EnvironmentFramePlan,
     pub sheen_plan: SceneSheenPlan,
     pub probe_plan: EnvironmentProbePlan,
-    pub probe_graph_owners: Vec<crate::canvas_wgpu::resource_budget::ResourceLease>,
     pub target_plan: TargetFramePlan,
     pub surface_plan: SceneSurfacePlan,
     pub screen_ao: ScreenAoFramePlan,
@@ -43,6 +39,7 @@ pub(super) struct FrameCommitPlans {
     pub shadow_geometry_plan: ShadowGeometryFramePlan,
     pub caster_plan: SceneShadowCasterPlan,
     pub graph_plan: SceneFrameGraphPlan,
+    pub graph_owners: GraphOwners,
     pub temporal_color_owners: Vec<crate::canvas_wgpu::resource_budget::ResourceLease>,
 }
 
@@ -57,15 +54,12 @@ pub(super) fn encode(
         author_post,
         hlod_plan,
         wind_plan,
-        wind_graph_owners,
         particles,
         spatial_maintenance,
         spatial_frame,
         streaming_plan,
-        streaming_graph_owners,
         texture_plan,
         lightmap_plan,
-        lightmap_graph_owners,
         scene_plan,
         scene_planning_cpu_ns,
         scope_cpu_ns,
@@ -77,7 +71,6 @@ pub(super) fn encode(
         environment_plan,
         sheen_plan,
         probe_plan,
-        probe_graph_owners,
         target_plan,
         surface_plan,
         screen_ao,
@@ -89,6 +82,7 @@ pub(super) fn encode(
         shadow_geometry_plan,
         caster_plan,
         graph_plan,
+        graph_owners,
         temporal_color_owners,
     } = plans;
     let has_renderable_views = target_plan.has_renderable_views();
@@ -206,29 +200,10 @@ pub(super) fn encode(
         .commit_scene_local_shadows(target.device, local_shadows);
     frame.renderer.commit_frame_graph(graph_plan);
     if has_renderable_views {
-        frame.renderer.commit_wind_graph_owners(wind_graph_owners);
-    }
-    if has_renderable_views {
-        frame
-            .renderer
-            .commit_lightmap_graph_owners(lightmap_graph_owners);
-    }
-    if has_renderable_views {
-        frame
-            .renderer
-            .commit_reflection_probe_graph_owners(probe_graph_owners);
-    }
-    if has_renderable_views {
-        frame
-            .renderer
-            .commit_texture_streaming_graph_owners(streaming_graph_owners);
-    }
-    if has_renderable_views {
+        frame.renderer.commit_graph_owners(graph_owners);
         frame
             .renderer
             .commit_local_shadow_graph_owners(local_shadow_owners);
-    }
-    if has_renderable_views {
         frame
             .renderer
             .commit_temporal_color_graph_owners(temporal_color_owners);

@@ -118,7 +118,7 @@ pub(super) async fn encode(
     let streaming_budget = super::texture_streaming::budget(
         frame.renderer,
         uploads,
-        &[recovery.staging_bytes_total, temporal_plan.staging_bytes()],
+        [recovery.staging_bytes_total, temporal_plan.staging_bytes()],
         true,
     )?;
     let streaming_plan = frame.renderer.plan_recovery_texture_streaming(
@@ -127,19 +127,20 @@ pub(super) async fn encode(
         views,
         streaming_budget,
     )?;
-    let replay = uploads.pending_material_texture_replay_graph_writes();
-    let streaming_graph_owners =
-        recovery.extend_texture_streaming_graph(frame.renderer, &streaming_plan, &replay)?;
-    recovery.extend_hlod_graph(frame.renderer, &hlod_plan)?;
-    let probe_replay = uploads.pending_reflection_probe_replay_graph_writes();
-    let probe_graph_owners =
-        recovery.extend_reflection_probe_graph(frame.renderer, &probe_replay)?;
-    let replay = uploads.pending_lightmap_replay_graph_writes();
-    let lightmap_graph_owners = recovery.extend_lightmap_graph(frame.renderer, &replay)?;
-    let wind_graph_owners = recovery.extend_wind_graph(frame.renderer, &wind_plan)?;
-    recovery.extend_particle_graph(frame.renderer, &particles)?;
-    recovery.extend_author_post_graph(frame.renderer, &post_plan, views)?;
-    recovery.extend_weather_graph(frame.renderer, &frame.cloud_volume, &frame.shelter)?;
+    let owners = recovery.finish_graph(
+        frame.renderer,
+        uploads,
+        crate::canvas_wgpu::scene::FinalGraphInputs {
+            streaming: &streaming_plan,
+            hlod: &hlod_plan,
+            wind: &wind_plan,
+            cloud: &frame.cloud_volume,
+            shelter: &frame.shelter,
+            particles: &particles,
+            post: &post_plan,
+            views,
+        },
+    )?;
     let temporal_color_owners = temporal_plan.color_resource_leases();
     let started = Instant::now();
     let required = recovery
@@ -195,16 +196,7 @@ pub(super) async fn encode(
         .commit_scene_particles(target.device, particles, views);
     frame.renderer.commit_author_post(target.device, post_plan);
     if has_renderable_views {
-        frame.renderer.commit_wind_graph_owners(wind_graph_owners);
-        frame
-            .renderer
-            .commit_lightmap_graph_owners(lightmap_graph_owners);
-        frame
-            .renderer
-            .commit_reflection_probe_graph_owners(probe_graph_owners);
-        frame
-            .renderer
-            .commit_texture_streaming_graph_owners(streaming_graph_owners);
+        frame.renderer.commit_graph_owners(owners);
         frame
             .renderer
             .prepare_surface_motion_bindings(target.device);

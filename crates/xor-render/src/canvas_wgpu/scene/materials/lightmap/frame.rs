@@ -2,17 +2,22 @@
 use super::LightmapReceiverPlan;
 use crate::{
     canvas_wgpu::{
-        CanvasRenderError,
         resource_budget::ResourceLease,
         scene::{
-            SceneFrameGraphPlan, SceneRenderer,
-            textures::{LightmapGpuPlan, TexturePlanMode, lightmaps},
+            textures::{lightmaps, LightmapGpuPlan, TexturePlanMode},
+            SceneRenderer,
         },
-        uploads::{FrameUploads, LightmapReplayWrite},
+        uploads::FrameUploads,
+        CanvasRenderError,
     },
     production::RenderAssetSnapshot,
 };
 impl SceneRenderer {
+    pub(in crate::canvas_wgpu::scene) fn lightmap_cache(
+        &self,
+    ) -> Option<&lightmaps::LightmapCache> {
+        self.materials.as_ref().map(|m| &m.textures.lightmaps)
+    }
     /// 调用方先装配未来真实mesh并filter_actual_mesh，才确定新Lightmap对象/图预算。
     pub(in crate::canvas_wgpu) fn plan_lightmap_textures(
         &self,
@@ -23,7 +28,7 @@ impl SceneRenderer {
         max_chunk: u64,
     ) -> Result<LightmapGpuPlan, CanvasRenderError> {
         LightmapGpuPlan::new(
-            self.materials.as_ref().map(|m| &m.textures.lightmaps),
+            self.lightmap_cache(),
             assets,
             receivers,
             mode,
@@ -54,56 +59,6 @@ impl SceneRenderer {
         self.materials
             .as_mut()
             .map_or(0, |m| m.prepare_deferred_lightmaps(device, &self.pipelines))
-    }
-    /// 最后Graph扩展保全HLOD+Probe，取消帧目标从begin之后的原journal facts借入。
-    pub(in crate::canvas_wgpu) fn plan_lightmap_frame_graph(
-        &self,
-        plan: SceneFrameGraphPlan,
-        future: Option<&LightmapGpuPlan>,
-        replay: &[LightmapReplayWrite],
-    ) -> Result<(SceneFrameGraphPlan, Vec<ResourceLease>), CanvasRenderError> {
-        let cache = self.materials.as_ref().map(|m| &m.textures.lightmaps);
-        let current = match &plan {
-            SceneFrameGraphPlan::NoRender => {
-                return Ok((
-                    plan,
-                    cache.map_or_else(Vec::new, |c| c.graph_owners.clone()),
-                ));
-            }
-            SceneFrameGraphPlan::Reuse => &self.graph,
-            SceneFrameGraphPlan::Replace(g) => g,
-        };
-        let (layout, owners) = if future.is_none() && replay.is_empty() {
-            cache.map_or_else(
-                || (Default::default(), Vec::new()),
-                |c| (c.graph_layout.clone(), c.sample_owners.clone()),
-            )
-        } else {
-            lightmaps::graph::facts(cache, future, replay)?
-        };
-        let same = cache.is_some_and(|c| {
-            c.graph_owners.len() == owners.len()
-                && c.graph_owners
-                    .iter()
-                    .zip(&owners)
-                    .all(|(a, b)| a.same_allocation(b))
-        });
-        if current.lightmap_layout().as_ref() == layout.as_ref() && (same || owners.is_empty()) {
-            return Ok((plan, owners));
-        }
-        let mut config = self.config;
-        config.gpu_visibility = self.visibility.is_some()
-            || current.mesh_lod_state() == crate::production::MeshLodGraphState::Render;
-        config.gpu_spatial_visibility = self.diagnostics.capabilities.gpu_spatial_visibility;
-        config.gpu_local_lights = self.local_lighting.compute.is_some();
-        current
-            .clone()
-            .with_lightmap_resources(config, layout)
-            .map(|g| (SceneFrameGraphPlan::Replace(Box::new(g)), owners))
-            .map_err(|_| CanvasRenderError::InvalidTextureResidency {
-                texture_key: "<static-lightmap-graph>".into(),
-                reason: "Lightmap同版图/paid owner失配",
-            })
     }
     /// 图真正发布后移交同一凭证；NoRender不得清旧图owner。
     pub(in crate::canvas_wgpu) fn commit_lightmap_graph_owners(

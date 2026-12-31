@@ -1,8 +1,8 @@
 //! 整帧联合帧图在最终scope/业务mutation之前固定；成功后只移交已编译结果。
 mod compilation;
+mod finish;
 mod glass;
-mod hlod;
-mod particles;
+pub(in crate::canvas_wgpu) use finish::{FinalGraphInputs, GraphOwners};
 mod reflection_probes;
 mod shadow_csm;
 mod temporal;
@@ -10,7 +10,7 @@ mod temporal;
 mod tests;
 mod texture_streaming;
 use super::{
-    EnvironmentFramePlan, SceneOcclusionPlan, SceneRenderer, environment::EnvironmentPlannedGraph,
+    environment::EnvironmentPlannedGraph, EnvironmentFramePlan, SceneOcclusionPlan, SceneRenderer,
 };
 use crate::{
     canvas_wgpu::CanvasRenderError,

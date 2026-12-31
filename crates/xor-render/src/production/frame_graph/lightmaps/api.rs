@@ -3,14 +3,15 @@ use super::*;
 use crate::production::frame_graph::CompiledProductionGraph;
 impl CompiledProductionGraph {
     pub(crate) fn lightmap_layout(&self) -> &Arc<LightmapGraphLayout> {
-        &self.lightmaps
+        &self.final_resources.lightmaps
     }
+    #[cfg(test)]
     pub(crate) fn with_lightmap_resources(
         mut self,
         config: crate::production::ProductionRendererConfig,
         layout: Arc<LightmapGraphLayout>,
     ) -> Result<Self, ProductionGraphError> {
-        self.lightmaps = layout;
+        self.final_resources.lightmaps = layout;
         self.recompile(config)
     }
 }
