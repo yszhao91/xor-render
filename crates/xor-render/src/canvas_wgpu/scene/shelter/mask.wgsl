@@ -111,54 +111,49 @@ fn weather_transfer(world:vec3<f32>)->SkyTransfer {
             weights=vec3<f32>(horizontal*(1.0-zenith),zenith)*clamp(sun.y/0.34202014,0.0,1.0);
         }
     }
-    // 相邻 X 共用行起点、Y/Z 权重。四行按原来 X、Y、Z 的顺序累加，不跨空格。
+    // X 邻点共用起点与 Y、Z 权重。两种存储格式均按 X、Y、Z 的顺序累加。
     let plane=size.x*size.y;
     let first=base.x+base.y*size.x+base.z*plane;
     let left=vec2<f32>(1.0-frac.x,frac.x);
     let lower=left*(1.0-frac.y);
     let upper=left*frac.y;
-    var sum=vec4<f32>(0.0);
-    var valid=0.0;
-    var solar=0.0;
-    for(var pair=0u;pair<4u;pair++){
-        let dy=(pair&1u)!=0u;
-        let dz=pair>=2u;
-        let index=first+select(0u,size.x,dy)+select(0u,plane,dz);
-        let row=start+12u+4u*index;
-        let w=select(lower,upper,dy)*select(1.0-frac.z,frac.z,dz);
-        if octants {
-            let a=probe_sky(row);
-            let b=probe_sky(row+4u);
-            // 无效格的天空标记为 -1。两端各自剔除，避免空格把邻格压暗。
-            let wt=select(vec2<f32>(0.0),w,vec2<f32>(a.a,b.a)>=vec2<f32>(0.0));
-            sum+=a*wt.x;
-            sum+=b*wt.y;
-            valid+=wt.x;
-            valid+=wt.y;
-            if enabled && any(wt>vec2<f32>(0.0)) {
-                solar+=wt.x*probe_solar(row,shifts,weights);
-                solar+=wt.y*probe_solar(row+4u,shifts,weights);
-            }
-        }else{
+    var acc=ProbeSum();
+    if octants {
+        // 每层同时给出两条 X 边的地址，跨 Z 仍按原序逐点累加。
+        let row=start+12u+4u*first;
+        for(var z=0u;z<2u;z++){
+            let layer=row+4u*z*plane;
+            let wz=select(1.0-frac.z,frac.z,z==1u);
+            probe_pair(layer,lower*wz,shifts,weights,enabled,&acc);
+            probe_pair(layer+4u*size.x,upper*wz,shifts,weights,enabled,&acc);
+        }
+    }else{
+        for(var pair=0u;pair<4u;pair++){
+            let dy=(pair&1u)!=0u;
+            let dz=pair>=2u;
+            let index=first+select(0u,size.x,dy)+select(0u,plane,dz);
+            let row=start+12u+4u*index;
+            let w=select(lower,upper,dy)*select(1.0-frac.z,frac.z,dz);
             for(var dx=0u;dx<2u;dx++){
                 let at=row+4u*dx;
                 let sky=bitcast<f32>(weather_shelters[at+3u]);
                 if sky>=0.0 {
-                    sum+=vec4<f32>(shelter_vec(at),sky)*w[dx];
-                    valid+=w[dx];
+                    acc.sum+=vec4<f32>(shelter_vec(at),sky)*w[dx];
+                    acc.valid+=w[dx];
                     if enabled {
                         let q=(vec3<u32>(weather_shelters[offset+index+dx])>>shifts)&vec3<u32>(63u);
                         let t=vec3<f32>(q)*(1.0/63.0);
-                        solar+=w[dx]*dot(t*t,weights);
+                        acc.solar+=w[dx]*dot(t*t,weights);
                     }
                 }
             }
         }
     }
-    if valid<=0.0 {return SkyTransfer();}
+    if acc.valid<=0.0 {return SkyTransfer();}
     // 边缘仍按格宽渐变，全部空格仍回原环境。无回弹色时不触发后续局部云影密度查询。
-    if all(sum.rgb==vec3<f32>(0.0)) {solar=0.0;}
-    return SkyTransfer(sum/valid,smoothstep(0.0,1.0,edge)*smoothstep(0.0,0.05,valid),solar/valid,octants);
+    if all(acc.sum.rgb==vec3<f32>(0.0)) {acc.solar=0.0;}
+    return SkyTransfer(acc.sum/acc.valid,smoothstep(0.0,1.0,edge)*smoothstep(0.0,0.05,acc.valid),
+        acc.solar/acc.valid,octants);
 }
 fn probe_sky(row:u32)->vec4<f32>{
     return vec4<f32>(unpack2x16float(weather_shelters[row]),unpack2x16float(weather_shelters[row+1u]));
@@ -169,4 +164,19 @@ fn probe_solar(row:u32,shifts:vec3<u32>,weights:vec3<f32>)->f32{
     let q=vec3<u32>(a>>shifts.x,b>>shifts.y,(a>>28u)|((b>>28u)<<4u))&vec3<u32>(127u);
     let t=vec3<f32>(q)*(1.0/127.0);
     return dot(t*t,weights);
+}
+struct ProbeSum {sum:vec4<f32>,valid:f32,solar:f32}
+fn probe_pair(row:u32,w:vec2<f32>,shifts:vec3<u32>,weights:vec3<f32>,enabled:bool,acc:ptr<function,ProbeSum>) {
+    let a=probe_sky(row);
+    let b=probe_sky(row+4u);
+    // 空格方向系数已打包成零，两个端点各自剔除天空无效项及权重，无需再分支。
+    let wt=select(vec2<f32>(0.0),w,vec2<f32>(a.a,b.a)>=vec2<f32>(0.0));
+    (*acc).sum+=a*wt.x;
+    (*acc).sum+=b*wt.y;
+    (*acc).valid+=wt.x;
+    (*acc).valid+=wt.y;
+    if enabled {
+        (*acc).solar+=wt.x*probe_solar(row,shifts,weights);
+        (*acc).solar+=wt.y*probe_solar(row+4u,shifts,weights);
+    }
 }
