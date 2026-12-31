@@ -7,9 +7,16 @@ const OCTANTS: &str = "xor.diffuse-transfer/3";
 const MAX_PROBES: usize = 262_144;
 
 /// 米制外角起算的探针格，X 最快、Y 次之、Z 最慢。空格不代表黑色。
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(try_from = "Source")]
 pub struct CanvasDiffuseTransfer(Source);
+
+impl PartialEq for CanvasDiffuseTransfer {
+    fn eq(&self, other: &Self) -> bool {
+        // 构造和反序列化均拒绝非有限值。场景重新投影时共享表无需逐格重比。
+        std::ptr::eq(self, other) || self.0 == other.0
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -143,6 +150,23 @@ impl CanvasDiffuseTransfer {
 mod tests {
     use super::*;
     use crate::canvas_scene::CanvasWeatherShelter;
+
+    #[test]
+    fn shared_transfer_still_compares_replaced_solar_data() {
+        let sky =
+            CanvasDiffuseTransfer::new([0.; 3], [1.; 3], [2; 3], vec![Some([0.4; 4]); 8]).unwrap();
+        let table = |last| {
+            let mut sun = vec![Some([0.2; 9]); 8];
+            sun[7].as_mut().unwrap()[8] = last;
+            CanvasWeatherShelter::new(vec![], vec![])
+                .unwrap()
+                .with_diffuse_transfer(Some(sky.clone().with_sun_octants(sun).unwrap().into()))
+        };
+        let a = table(0.5);
+        assert_eq!(a, a.clone());
+        assert_eq!(a, table(0.5));
+        assert_ne!(a, table(0.51));
+    }
 
     #[test]
     fn diffuse_transfer_octants_require_exactly_one_aligned_table() {

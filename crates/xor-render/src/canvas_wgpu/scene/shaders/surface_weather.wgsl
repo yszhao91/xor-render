@@ -15,8 +15,11 @@ fn weather_deposition(world:vec3<f32>,normal:vec3<f32>,slope_normal:vec3<f32>,un
     var amounts=vec3<f32>(scene.weather_surface.zw,scene.weather_light.z);
     var result=vec4<f32>(0.0);
     let lit=unlit<=0.5 && (interaction&4u)==0u;
-    let deposit=lit && alpha_mode != -2.0 && any(amounts!=vec3<f32>(0.0));
-    let mask=select(0u,1u,deposit)|select(0u,2u,lighting && lit);
+    // 透明面本身不沉积，但其间接光仍取决于地面的干湿、积雪和积尘。
+    let weather_active=any(amounts!=vec3<f32>(0.0));
+    let deposit=lit && alpha_mode != -2.0 && weather_active;
+    let bounce=lighting && lit;
+    let mask=select(0u,1u,deposit || (bounce && weather_active))|select(0u,2u,bounce);
     let shelter=weather_shelter_exposure(world,mask);
     if deposit {
         amounts *= shelter.x;

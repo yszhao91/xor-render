@@ -68,7 +68,18 @@ impl SceneRenderer {
                 ShelterPlan::Reuse
             });
         };
-        if installed.is_some_and(|old| Arc::ptr_eq(&old.source, source) && old.frame == frame) {
+        // 编辑器重投影会重建遮蔽体，但共享同一张静态传递表。仅在原点合同与
+        // 全部作者数据不变时复用。异表直接走安装，避免让旧表常驻并反复全表比较。
+        if installed.is_some_and(|old| {
+            if old.frame != frame {
+                return false;
+            }
+            if Arc::ptr_eq(&old.source, source) {
+                return true;
+            }
+            let grids = old.source.diffuse_transfer().zip(source.diffuse_transfer());
+            grids.is_some_and(|(a, b)| std::ptr::eq(a, b)) && old.source == *source
+        }) {
             return Ok(ShelterPlan::Reuse);
         }
         let bytes = pack::bytes(source);
