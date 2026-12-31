@@ -30,6 +30,7 @@ fn delta_updates_one_percent_without_reallocating_scene_storage() {
         ..Default::default()
     });
     render_frame(&mut renderer, &device, &queue);
+    assert_eq!(renderer.diagnostics().instance_records_updated, 100_000);
     let objects_pointer = renderer.scene_snapshot.objects.as_ptr();
     let vertex_pointer = renderer.scene.mesh.vertices.as_ptr();
     let batch_pointer = renderer.scene.mesh.batches.as_ptr();

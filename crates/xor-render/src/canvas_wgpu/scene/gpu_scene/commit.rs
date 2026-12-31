@@ -1,7 +1,6 @@
 //! 完整表计划通过统一准入后提交；不复制旧 GPU 表内容。
 use super::{BudgetedGpuScenePlan, GpuSceneTables, TableUpload};
 use crate::canvas_wgpu::uploads::FrameUploads;
-use std::collections::HashSet;
 
 impl GpuSceneTables {
     pub(in crate::canvas_wgpu::scene) fn commit(
@@ -16,14 +15,11 @@ impl GpuSceneTables {
             mut replacements,
             ..
         } = plan;
-        let records: HashSet<_> = plan
-            .transforms
-            .ranges
-            .iter()
-            .chain(&plan.appearances.ranges)
-            .chain(&plan.metadata.ranges)
-            .flat_map(|range| range.clone())
-            .collect();
+        let records = updated_objects([
+            &plan.transforms.ranges,
+            &plan.appearances.ranges,
+            &plan.metadata.ranges,
+        ]);
         let mut stats = self.transforms.commit(
             device,
             encoder,
@@ -71,7 +67,52 @@ impl GpuSceneTables {
             stats.bounds_calls = upload.calls;
             stats.reallocations += upload.reallocations;
         }
-        stats.records = records.len() as u32;
+        stats.records = records;
         stats
     }
+}
+
+/// 变换、外观、元数据按对象槽升序上传。同一槽写多张表只计一次。
+fn updated_objects(mut tables: [&[std::ops::Range<usize>]; 3]) -> u32 {
+    let (mut count, mut end) = (0_usize, 0_usize);
+    while let Some(table) = tables
+        .iter_mut()
+        .filter(|rows| !rows.is_empty())
+        .min_by_key(|rows| rows[0].start)
+    {
+        let range = &table[0];
+        // 此前覆盖到 end（不含），只计本段超出的部分，跳过段间空洞。
+        count += range.end.saturating_sub(end.max(range.start));
+        end = end.max(range.end);
+        *table = &table[1..];
+    }
+    u32::try_from(count).expect("已准入对象槽数受 u32 身份限制")
+}
+
+#[test]
+fn uploaded_objects_match_all_three_table_masks() {
+    // 每张表取 5 个槽的任意子集。独立按位或覆盖 32³ 个组合。
+    let rows: Vec<Vec<_>> = (0_u32..32)
+        .map(|mask| {
+            (0..5)
+                .filter(|i| mask & (1 << i) != 0)
+                .map(|i| i..i + 1)
+                .collect()
+        })
+        .collect();
+    for (a, transforms) in rows.iter().enumerate() {
+        for (b, appearances) in rows.iter().enumerate() {
+            for (c, metadata) in rows.iter().enumerate() {
+                assert_eq!(
+                    updated_objects([transforms, appearances, metadata]),
+                    (a | b | c).count_ones()
+                );
+            }
+        }
+    }
+    // 交错、嵌套、相邻、空段与末尾空洞。
+    assert_eq!(
+        updated_objects([&[0..5, 10..12], &[1..3, 4..8], &[0..0, 8..9]]),
+        11
+    );
 }
