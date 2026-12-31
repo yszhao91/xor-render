@@ -49,7 +49,8 @@ pub(super) fn expected_header(assets: &RenderAssetSnapshot, firsts: [u32; 5]) ->
             ((f64::from(s.height) / (power * f64::from(r.height))) as f32).to_bits(),
         ]);
     }
-    // sampling48最后zw为零，头第二行最后两像素也为零。
+    // 末两字是法线统计与五槽读取标记，其后两个像素为空。
+    words.extend([0, super::super::sampling_probe::FIVE_SLOT_READS]);
     words.resize(HEADER_WORDS, 0);
     words
 }

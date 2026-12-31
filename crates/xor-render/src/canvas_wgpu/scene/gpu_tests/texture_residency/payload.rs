@@ -10,6 +10,7 @@ pub(in crate::canvas_wgpu::scene::gpu_tests) fn verify(
     label: &str,
 ) {
     let cache = renderer.scene.materials.as_ref().unwrap();
+    let mut physical = std::collections::HashSet::new();
     let mut total = 0;
     let mut facts = Vec::new();
     let mut expected_scales = Vec::new();
@@ -50,7 +51,10 @@ pub(in crate::canvas_wgpu::scene::gpu_tests) fn verify(
             super::super::image::save(&format!("{label}-slot{slot}-mip{physical}"), "rgba", &raw);
         }
         assert_eq!(lease.bytes(), bytes);
-        total += bytes;
+        // 无 BC 设备也会用此路径读取共享同一作者链的多个逻辑槽。
+        if physical.insert(lease.allocation_identity()) {
+            total += bytes;
+        }
         let power = 2.0_f64.powi(first as i32);
         expected_scales.extend([
             (f64::from(asset.mips[0].width) / (power * f64::from(resident.width))) as f32,
@@ -60,15 +64,24 @@ pub(in crate::canvas_wgpu::scene::gpu_tests) fn verify(
             "first":first,"actual_extent":[texture.width(),texture.height()],"actual_mips":texture.mip_level_count(),
             "actual_bytes":bytes,"actual_fee":lease.bytes(),"actual_id":lease.id(),"format":format!("{:?}",texture.format())}));
     }
-    expected_scales.extend([0.0; 2]);
-    let expected = expected_scales
+    let mut expected = expected_scales
         .into_iter()
         .map(f32::to_bits)
         .collect::<Vec<_>>();
+    expected.extend([0, super::sampling_probe::FIVE_SLOT_READS]);
     let actual = super::sampling_probe::words(renderer, context, &format!("{label}-sampling48"));
     assert_eq!(actual, expected);
     assert_eq!(cache.resident_stats().current_asset_capacity_bytes, total);
-    assert_eq!(cache.sampling_capacity_bytes(), 288);
+    // 五槽夹具只在自发光引用上有差异，来源尺寸不同须分别计费。
+    let variants = renderer
+        .scene
+        .mesh
+        .batches
+        .iter()
+        .map(|batch| batch.material.textures.emissive.as_deref())
+        .collect::<std::collections::HashSet<_>>();
+    assert_eq!(cache.test_sampling_owners().len(), variants.len());
+    assert_eq!(cache.sampling_capacity_bytes(), 288 * variants.len() as u64);
     f::json(
         &format!("{label}-payload"),
         serde_json::json!({"actual_pages":facts,"actual_total_bytes":total,

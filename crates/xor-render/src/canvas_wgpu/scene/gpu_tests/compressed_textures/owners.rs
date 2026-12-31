@@ -68,9 +68,17 @@ impl Owners {
             panic!("合同必须真实LOD");
         };
         assert!(old.test_same_groups(new), "14实际LOD BG必须稳定复用");
+        // 仅改变编码时采样域稳定。改变尾链首层时，288 B 中的来源信息必须换版。
+        assert_eq!(self.sampling.len(), 1);
+        assert_eq!(current.sampling.len(), 1);
+        let same_mips = self
+            .textures
+            .iter()
+            .zip(&current.textures)
+            .all(|(a, b)| a.0.mip_level_count() == b.0.mip_level_count());
         for (a, b) in self.sampling.iter().zip(&current.sampling) {
-            assert_eq!(a.0, b.0);
-            assert!(a.1.same_allocation(&b.1));
+            assert_eq!(a.0 == b.0, same_mips);
+            assert_eq!(a.1.same_allocation(&b.1), same_mips);
         }
     }
     pub(super) fn textures_same(

@@ -98,7 +98,7 @@ pub(super) fn full_view_reference(
     (reference, owners)
 }
 
-/// 保留原13bindings参考，只作独立精度观测，不冒充逐字节等价合同。
+/// 原生产布局使用逐槽 LOD 下限，只作独立精度观测，不冒充逐字节等价合同。
 pub(super) fn clamp_reference(
     context: &Arc<GpuContext>,
     scene: &CanvasSceneSnapshot,
@@ -107,11 +107,6 @@ pub(super) fn clamp_reference(
     firsts: [u32; 5],
 ) -> (WgpuCanvasRenderer, Vec<wgpu::Sampler>) {
     let mut reference = uploaded(context, scene, assets, config);
-    reference.scene.pipelines = ScenePipelines::test_sampling_reference(
-        context.device(),
-        config,
-        reference.scene.pipelines.environment_flavor,
-    );
     let samplers = reference
         .scene
         .materials

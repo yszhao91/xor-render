@@ -1,5 +1,5 @@
 //! 不可变fallback仅初始化一次；后续资产更新全部走帧encoder上传日志。
-use super::{TextureCache, cache::Revision, resident::ResidentTextureLayout};
+use super::{cache::Revision, resident::ResidentTextureLayout, TextureCache};
 use crate::canvas_wgpu::resource_budget::ResourceLease;
 use std::collections::HashMap;
 
@@ -10,12 +10,7 @@ impl TextureCache {
         queue: &wgpu::Queue,
         leases: [ResourceLease; 4],
     ) -> Self {
-        let [
-            white_srgb_lease,
-            white_linear_lease,
-            normal_lease,
-            missing_lease,
-        ] = leases;
+        let [white_srgb_lease, white_linear_lease, normal_lease, missing_lease] = leases;
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("Xor production material sampler"),
             address_mode_u: wgpu::AddressMode::Repeat,
@@ -88,8 +83,6 @@ impl TextureCache {
             flat_normal,
             missing,
             samplers: super::samplers::SamplerCache::seeded(&sampler),
-            #[cfg(test)]
-            sampler,
             rejected_assets: 0,
             stats: Default::default(),
             residency_directory: Default::default(),

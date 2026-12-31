@@ -8,6 +8,8 @@ pub(super) fn verify(
     label: &str,
 ) {
     let cache = renderer.scene.materials.as_ref().unwrap();
+    // 固定数据只有 sRGB、线性两条源链，逐槽核验每个 mip，逐分配计费。
+    let mut owners = std::collections::HashMap::new();
     let mut actual_total = 0;
     let mut facts = Vec::new();
     for (slot, asset) in assets.textures.iter().enumerate() {
@@ -38,7 +40,12 @@ pub(super) fn verify(
             bytes += raw.len() as u64;
         }
         assert_eq!(lease.bytes(), bytes);
-        actual_total += bytes;
+        let id = lease.allocation_identity();
+        if let Some(previous) = owners.insert(asset.srgb, id) {
+            assert_eq!(previous, id, "同一颜色空间的相同块链应共享分配");
+        } else {
+            actual_total += bytes;
+        }
         let descriptor = cache
             .texture_graph_layout()
             .iter()
@@ -61,7 +68,9 @@ pub(super) fn verify(
         cache.resident_stats().current_asset_capacity_bytes,
         actual_total
     );
-    assert_eq!(actual_total, 5 * if first == 0 { 112 } else { 48 });
+    assert_eq!(assets.textures.len(), 5);
+    assert_ne!(owners[&true], owners[&false]);
+    assert_eq!(actual_total, 2 * if first == 0 { 112 } else { 48 });
     f::json(
         label,
         serde_json::json!({"actual_blocks_and_descriptors":facts,

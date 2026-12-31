@@ -1,7 +1,6 @@
 //! 仅reference重绑；原Full纹理、参数和288B owner/票据全部保持原生产身份。
 use super::{bindings::resolve_slots, MaterialGpuCache};
 use std::collections::HashMap;
-use std::num::NonZeroU64;
 
 impl MaterialGpuCache {
     pub(in crate::canvas_wgpu::scene) fn test_reference_samplers(
@@ -48,58 +47,29 @@ impl MaterialGpuCache {
                 ._uniform
                 .as_ref()
                 .unwrap_or_else(|| &self.parameters.as_ref().unwrap().buffer);
-            let mut entries = vec![wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                    buffer: parameters,
-                    offset: 0,
-                    size: if storage {
-                        None
-                    } else {
-                        NonZeroU64::new(
-                            crate::canvas_wgpu::scene::materials::MaterialParameters::BYTE_SIZE,
-                        )
-                    },
-                }),
-            }];
-            entries.extend(
-                slots
-                    .iter()
-                    .enumerate()
-                    .map(|(index, slot)| wgpu::BindGroupEntry {
-                        binding: index as u32 + 1,
-                        resource: wgpu::BindingResource::TextureView(slot.view),
-                    }),
+            // 原布局已有五个独立采样器。只替换对应槽，保留全部生产着色器和其他绑定。
+            let (mut entries, _) = super::bindings::binding_entries(
+                (
+                    parameters,
+                    &material.sampling,
+                    &material.named,
+                    material.named_descriptor,
+                ),
+                &self.textures,
+                &textures,
+                storage,
             );
-            entries.push(wgpu::BindGroupEntry {
-                binding: 6,
-                resource: wgpu::BindingResource::Sampler(&self.textures.sampler),
-            });
-            entries.push(wgpu::BindGroupEntry {
-                binding: 7,
-                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                    buffer: &material.sampling.buffer,
-                    offset: 0,
-                    size: NonZeroU64::new(288),
-                }),
-            });
-            entries.extend(
-                key.samplers[1..]
-                    .iter()
-                    .enumerate()
-                    .map(|(index, descriptor)| wgpu::BindGroupEntry {
-                        binding: index as u32 + 8,
-                        resource: wgpu::BindingResource::Sampler(
-                            self.textures.material_sampler(*descriptor),
-                        ),
-                    }),
-            );
-            entries.extend(samplers.iter().enumerate().map(|(index, sampler)| {
-                wgpu::BindGroupEntry {
-                    binding: index as u32 + 12,
-                    resource: wgpu::BindingResource::Sampler(sampler),
-                }
-            }));
+            let mut changed = 0;
+            for entry in &mut entries {
+                let slot = match entry.binding {
+                    6 => 0,
+                    8..=11 => entry.binding as usize - 7,
+                    _ => continue,
+                };
+                entry.resource = wgpu::BindingResource::Sampler(&samplers[slot]);
+                changed += 1;
+            }
+            assert_eq!(changed, 5);
             material.bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("E52 实际Full材质reference BG"),
                 layout,

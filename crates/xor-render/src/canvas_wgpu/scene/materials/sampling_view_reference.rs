@@ -77,15 +77,34 @@ impl MaterialGpuCache {
                 (asset.key.as_str(), (first, asset, scale))
             })
             .collect::<HashMap<_, _>>();
+        // 从未裁剪的作者链独立推导原始宽高、层数和首层，保留原五槽读取策略。
+        let metadata = authored
+            .iter()
+            .map(|(&name, &(first, asset, scale))| {
+                let base = &asset.mips[0];
+                (
+                    name.to_owned(),
+                    super::super::textures::TextureSamplingMetadata {
+                        scale,
+                        source_mips: [base.width, base.height, asset.mips.len() as u32, first],
+                    },
+                )
+            })
+            .collect();
+        let quality = super::TextureQualityView {
+            textures: &[],
+            sampling_metadata: &metadata,
+            mip_provenances: &HashMap::new(),
+            normal_statistics_flags: &HashMap::new(),
+        };
         let keys = self
             .materials
             .keys()
             .map(|key| {
-                let scales = resolve_slots(&key.textures(), |name, _| {
-                    name.and_then(|name| authored.get(name))
-                        .map_or([1.0; 2], |entry| entry.2)
-                });
-                (key.clone(), SamplingKey::from_slots(scales))
+                (
+                    key.clone(),
+                    SamplingKey::resolve(&key.textures(), Some(quality), None),
+                )
             })
             .collect::<HashMap<_, _>>();
         let mut owners = keys
@@ -194,56 +213,34 @@ impl MaterialGpuCache {
             assert_eq!(parameters.size(), material.parameter_lease.bytes());
             assert_eq!(sampling.buffer.size(), sampling.lease.bytes());
             assert_eq!(sampling.lease.bytes(), 288);
-            let mut entries = vec![wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                    buffer: parameters,
-                    offset: 0,
-                    size: if storage {
-                        None
-                    } else {
-                        NonZeroU64::new(
-                            crate::canvas_wgpu::scene::materials::MaterialParameters::BYTE_SIZE,
-                        )
-                    },
-                }),
-            }];
-            entries.extend(
-                views
-                    .iter()
-                    .enumerate()
-                    .map(|(index, view)| wgpu::BindGroupEntry {
-                        binding: index as u32 + 1,
-                        resource: wgpu::BindingResource::TextureView(view),
-                    }),
-            );
-            entries.push(wgpu::BindGroupEntry {
-                binding: 6,
-                resource: wgpu::BindingResource::Sampler(
-                    self.textures.material_sampler(key.samplers[0]),
+            // 保留命名参数及地形默认绑定，替换参考 View 与独立作者采样表。
+            let (mut entries, _) = super::bindings::binding_entries(
+                (
+                    parameters,
+                    &material.sampling,
+                    &material.named,
+                    material.named_descriptor,
                 ),
-            });
-            entries.push(wgpu::BindGroupEntry {
-                binding: 7,
-                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                    buffer: &sampling.buffer,
-                    offset: 0,
-                    size: NonZeroU64::new(288),
-                }),
-            });
-            entries.extend(
-                key.samplers[1..]
-                    .iter()
-                    .enumerate()
-                    .map(|(index, descriptor)| wgpu::BindGroupEntry {
-                        binding: index as u32 + 8,
-                        resource: wgpu::BindingResource::Sampler(
-                            self.textures.material_sampler(*descriptor),
-                        ),
-                    }),
+                &self.textures,
+                &key.textures(),
+                storage,
             );
+            let mut changed = 0;
+            for entry in &mut entries {
+                entry.resource = match entry.binding {
+                    1..=5 => wgpu::BindingResource::TextureView(&views[entry.binding as usize - 1]),
+                    7 => wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: &sampling.buffer,
+                        offset: 0,
+                        size: NonZeroU64::new(288),
+                    }),
+                    _ => continue,
+                };
+                changed += 1;
+            }
+            assert_eq!(changed, 6);
             material.bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("E52 同生产12binding独立作者288B参考"),
+                label: Some("E52 同生产布局独立作者288B参考"),
                 layout,
                 entries: &entries,
             });

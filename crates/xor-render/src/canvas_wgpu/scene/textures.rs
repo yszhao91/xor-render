@@ -70,8 +70,6 @@ pub(super) struct TextureCache {
     white_linear: GpuTexture,
     flat_normal: GpuTexture,
     missing: GpuTexture,
-    #[cfg(test)]
-    pub(super) sampler: wgpu::Sampler,
     samplers: samplers::SamplerCache,
     rejected_assets: u32,
     // 只在冷提交重算实际描述统计；稳定帧不为诊断扫描纹理目录。

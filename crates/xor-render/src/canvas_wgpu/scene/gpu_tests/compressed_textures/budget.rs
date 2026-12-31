@@ -5,8 +5,13 @@ pub(super) fn verify(
     scene: &CanvasSceneSnapshot,
     assets: &RenderAssetSnapshot,
 ) {
+    // 两个物理分配，四级 RGBA 各 340 B，三级 BC7 各 48 B。
+    // 只容纳新完整链，持有旧尾链时距同时驻留还差 1 B。
+    const NEW: u64 = 2 * 340;
+    const HELD: u64 = 268 + 2 * 48;
+    const LIMIT: u64 = HELD + NEW - 1;
     let config = ProductionRendererConfig {
-        resident_texture_budget_bytes: 2000,
+        resident_texture_budget_bytes: LIMIT,
         ..f::config(MaterialTextureEncodingPolicy::RequireBc7)
     };
     let mut renderer = f::renderer(context, scene, assets, config);
@@ -15,7 +20,7 @@ pub(super) fn verify(
     let accounts = lifetime::Ledgers::new(&renderer);
     let ledger = renderer.scene.resident_texture_budget.clone();
     let before = ledger.used_bytes();
-    assert_eq!(before, 268 + 5 * 48);
+    assert_eq!(before, HELD);
     renderer.set_material_texture_encoding(MaterialTextureEncodingPolicy::Rgba8);
     renderer
         .set_material_texture_residency(MaterialTextureResidencyPolicy::Full)
@@ -25,9 +30,9 @@ pub(super) fn verify(
         Err(
             crate::canvas_wgpu::CanvasRenderError::GpuResourceBudgetExceeded {
                 resource: "常驻材质纹理",
-                requested_bytes: 1700,
-                reserved_bytes: 508,
-                max_bytes: 2000
+                requested_bytes: NEW,
+                reserved_bytes: HELD,
+                max_bytes: LIMIT
             }
         )
     ));
@@ -64,7 +69,7 @@ pub(super) fn verify(
         "e54-budget-ledger",
         serde_json::json!({"actual_limit":ledger.limit_bytes(),"actual_before":before,
         "actual_after_reject":after,"actual_before_drop":before_drop,"actual_final":ledger.used_bytes(),
-        "actual_current_capacity":current,"requested_new_author_rgba_bytes":1700,
-        "individual_rgba_full_with_bank":1968,"peak_with_old_tail":2208}),
+        "actual_current_capacity":current,"requested_new_author_rgba_bytes":NEW,
+        "individual_rgba_full_with_bank":268 + NEW,"peak_with_old_tail":HELD + NEW}),
     );
 }

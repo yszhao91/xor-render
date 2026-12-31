@@ -1,7 +1,7 @@
 //! 五槽实际压缩生产消费、负设备、取消与预算纳入同一个GPU合同。
 use super::{fixture as f, *};
 #[test]
-#[ignore = "真实GPU：BC7实际五槽/块mips/48B/HDR/MaskShadow、独立bcdec、旧owner/取消/无BC设备/低budget"]
+#[ignore = "真实GPU：BC7实际五槽/块mips/288B采样头的前48B/HDR/MaskShadow、独立bcdec、旧owner/取消/无BC设备/低budget"]
 fn compressed_texture_bc7_upload_sampling_retirement_and_fallback_are_actual() {
     let context = f::context(true);
     let (scene, source_assets) = data::input();

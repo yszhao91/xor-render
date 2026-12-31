@@ -9,7 +9,7 @@ fn texture_residency_five_slots_and_mask_shadow_match_full_clamped_source() {
         for case in 0..3 {
             let (mut scene, assets) = super::data::input(case);
             if case == 0 {
-                // 第二材质的base/emissive指向同一真POT分配；两BG共用同一全1的48B。
+                // 两材质尺度均为 1，但自发光的源尺寸互换，288 B 采样表必须分开。
                 let mut alias = scene.objects[0].clone();
                 alias.id = "e52-shared-sampling-and-texture".into();
                 alias.position = [0.4, 0.0, 0.0];
@@ -42,10 +42,10 @@ fn texture_residency_five_slots_and_mask_shadow_match_full_clamped_source() {
                 counts.sort_unstable();
                 assert_eq!(
                     counts,
-                    [6, 7],
-                    "两BG分别4/5实际纹理owner，加参数/共享采样两票据"
+                    [7, 8],
+                    "各有 4/5 份纹理、地形默认法线、参数和采样表"
                 );
-                assert_eq!(materials.test_sampling_owners().len(), 1);
+                assert_eq!(materials.test_sampling_owners().len(), 2);
                 f::json(
                     &format!("{label}-alias"),
                     serde_json::json!({"actual_bg_dependency_counts":counts,

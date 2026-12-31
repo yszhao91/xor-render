@@ -39,7 +39,7 @@ pub(super) fn verify(
     let copied_used = ledger.used_bytes();
     assert_eq!(
         copied_used,
-        before + 5 * 84,
+        before + 2 * 84,
         "旧BC7 owner和新RGBA尾按实际字节同时收费"
     );
     assert_eq!(

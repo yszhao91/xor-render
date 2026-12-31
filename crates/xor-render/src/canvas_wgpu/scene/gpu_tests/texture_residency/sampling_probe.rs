@@ -1,6 +1,9 @@
-//! 实际208B Uniform无COPY_SRC；从BG binding7只观察原48B驻留头，不证明新UV尾。
+//! 实际288B Uniform无COPY_SRC；从BG binding7只观察原48B驻留头，不证明新UV尾。
 use super::fixture as f;
 use super::*;
+
+// 五槽夹具声明独立金属粗糙度、遮蔽和自发光贴图，word11 高字节的共享位必须为零。
+pub(in crate::canvas_wgpu::scene::gpu_tests) const FIVE_SLOT_READS: u32 = 0b1011 << 24;
 
 pub(in crate::canvas_wgpu::scene::gpu_tests) fn words(
     renderer: &WgpuCanvasRenderer,

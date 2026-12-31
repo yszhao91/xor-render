@@ -139,6 +139,3 @@ impl ScenePipelines {
         self.scene_msaa.sample_count()
     }
 }
-
-#[cfg(test)]
-mod sampling_reference;

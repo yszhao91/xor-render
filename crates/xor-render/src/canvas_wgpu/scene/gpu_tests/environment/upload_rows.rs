@@ -1,5 +1,6 @@
 //! 首次联合prepare后混合NPOT/Buffer/HDR行复制；全部观察句柄配对原票据。
 mod admission;
+use super::super::super::SCENE_PARAMS_SIZE;
 use super::*;
 use crate::canvas_wgpu::scene::{EnvironmentPlanInputs, EnvironmentPlanningBase};
 use crate::canvas_wgpu::uploads::FRAME_UNIFORM_RESERVE;
@@ -84,10 +85,24 @@ fn mixed_npot_prefix_and_hdr_rows_fit_first_whole_frame_admission() {
                 && d.uploaded_index_bytes > 0
                 && d.uploaded_instance_bytes > 0
         );
+        // 属性路径另写一个 32 × vec4<u32> 的命名材质参数块。
+        // 224 B 基础材质由映射初始化，只有命名块经过本帧暂存复制。
+        let named = renderer
+            .scene
+            .materials
+            .as_ref()
+            .unwrap()
+            .named_capacity_bytes();
+        assert_eq!(named, 512);
+        assert_eq!(
+            d.uploaded_material_parameter_bytes,
+            named + super::super::super::materials::MaterialParameters::BYTE_SIZE
+        );
         let business = [
             d.uploaded_vertex_bytes,
             d.uploaded_index_bytes,
             d.uploaded_instance_bytes,
+            named,
         ];
         let mut used = vec![0; capacities.len()];
         let mut padded = 0;
@@ -108,11 +123,14 @@ fn mixed_npot_prefix_and_hdr_rows_fit_first_whole_frame_admission() {
         let hdr_copies = placement(&capacities, &mut used, 2304, 129, 256);
         assert!(hdr_copies >= 5);
         commands += hdr_copies;
-        for bytes in [64, 512, 48] {
+        let uniforms = [64, SCENE_PARAMS_SIZE, 48];
+        for bytes in uniforms {
             commands += placement(&capacities, &mut used, 1, bytes, 8);
         }
-        let expected_bytes =
-            padded + business.into_iter().sum::<u64>() + 2304 * 129 + 64 + 512 + 48;
+        let expected_bytes = padded
+            + business.into_iter().sum::<u64>()
+            + 2304 * 129
+            + uniforms.into_iter().sum::<u64>();
         assert_eq!(d.frame_upload_bytes, expected_bytes);
         assert_eq!(d.frame_upload_copy_commands, commands);
         assert_eq!(d.environment.source_uploaded_bytes, 258 * 129 * 8);
@@ -172,13 +190,13 @@ fn mixed_npot_prefix_and_hdr_rows_fit_first_whole_frame_admission() {
                 + stable_d.uploaded_instance_bytes,
             0
         );
-        // Scene640+Post48仍是每帧真实Uniform Copy，不将0资产上传冒称总Copy0。
+        // 场景参数和 Post48仍是每帧真实Uniform Copy，不将0资产上传冒称总Copy0。
         assert_eq!(
             (
                 stable_d.frame_upload_bytes,
                 stable_d.frame_upload_copy_commands
             ),
-            (super::super::super::SCENE_PARAMS_SIZE + 48, 2)
+            (SCENE_PARAMS_SIZE + 48, 2)
         );
         support::save_report(
             &format!("{label}-report"),

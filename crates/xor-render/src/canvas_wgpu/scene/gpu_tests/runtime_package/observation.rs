@@ -23,9 +23,11 @@ pub(super) fn save(
     let memory = renderer.scene.geometry_pages.memory();
     assert_eq!(memory.page_count, 1);
     // 两个实际mesh identity各4顶点/6三角索引+6生成边索引；跨对象/层只引用原页。
-    assert_eq!(memory.vertex_used_bytes, 8 * 64);
+    let stride = std::mem::size_of::<super::super::super::mesh::SceneVertex>() as u64;
+    assert_eq!(stride, 72);
+    assert_eq!(memory.vertex_used_bytes, 8 * stride);
     assert_eq!(memory.index_used_bytes, 24 * 4);
-    assert_eq!(memory.current_capacity_bytes, 8 * 64 + 24 * 4);
+    assert_eq!(memory.current_capacity_bytes, 8 * stride + 24 * 4);
     let firsts = std::array::from_fn(|slot| {
         assets.textures[slot]
             .mips
@@ -62,24 +64,29 @@ pub(super) fn save(
     let visible = read(visible_buffer, "visible");
     let args = read(args_buffer, "args");
     let mut expected = vec![0; mesh.instances.len()];
+    // 普通静态遮罩和不透明子槽均使用作者 LOD。两对象在当前 65 px 视口
+    // 的 0.001 m 局部误差经 0.4 倍缩放、4 m 视距投影后低于 0.5 px。
+    let mut selected_per_mode = [0; 2];
     for batch in &mesh.batches {
-        if batch.material.surface.alpha_mode == RenderAlphaMode::Opaque {
+        if matches!(
+            batch.material.surface.alpha_mode,
+            RenderAlphaMode::Opaque | RenderAlphaMode::Mask
+        ) {
             for source in batch.instances.clone() {
                 if mesh.instance_objects[source as usize]
                     .as_deref()
                     .is_some_and(|id| id.starts_with("fine-"))
                 {
                     expected[source as usize] = 1;
+                    selected_per_mode[usize::from(
+                        batch.material.surface.alpha_mode == RenderAlphaMode::Mask,
+                    )] += 1;
                 }
             }
         }
     }
     assert_eq!(&selected[..expected.len()], &expected);
-    assert_eq!(
-        expected.iter().filter(|&&level| level == 1).count(),
-        2,
-        "两Opaque source实际选择作者层；Mask保持base"
-    );
+    assert_eq!(selected_per_mode, [2, 2]);
     let mut shared = Vec::new();
     for bin in mesh.lod.bins.iter().filter(|bin| bin.level == 1) {
         let base = mesh
