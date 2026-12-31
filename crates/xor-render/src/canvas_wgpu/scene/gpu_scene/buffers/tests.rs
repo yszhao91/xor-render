@@ -79,3 +79,31 @@ fn range_staging_checks_multiplication_addition_and_skips_empty_writes() {
     assert!(checked_range_bytes(std::slice::from_ref(&(0..1)), u64::MAX - 7).is_err());
     assert!(checked_range_bytes(&[0..1, 2..3], u64::MAX / 2).is_err());
 }
+
+#[test]
+fn uploaded_objects_match_all_three_table_masks() {
+    // 每张表取 5 个槽的任意子集。独立按位或覆盖 32³ 个组合。
+    let rows: Vec<Vec<_>> = (0_u32..32)
+        .map(|mask| {
+            (0..5)
+                .filter(|i| mask & (1 << i) != 0)
+                .map(|i| i..i + 1)
+                .collect()
+        })
+        .collect();
+    for (a, transforms) in rows.iter().enumerate() {
+        for (b, appearances) in rows.iter().enumerate() {
+            for (c, metadata) in rows.iter().enumerate() {
+                assert_eq!(
+                    updated_objects([transforms, appearances, metadata]),
+                    (a | b | c).count_ones() as usize
+                );
+            }
+        }
+    }
+    // 交错、嵌套、相邻、空段与末尾空洞。
+    assert_eq!(
+        updated_objects([&[0..5, 10..12], &[1..3, 4..8], &[0..0, 8..9]]),
+        11
+    );
+}

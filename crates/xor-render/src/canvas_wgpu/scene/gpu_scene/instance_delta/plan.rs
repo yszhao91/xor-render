@@ -1,11 +1,14 @@
 //! 所有身份/字段/暂存校验先完成；不修改表、scope、上传池或预算。
 use super::{ObjectMetaWrite, ObjectTableDeltaPlan};
 use crate::canvas_wgpu::{
-    CanvasRenderError,
     scene::{
-        gpu_scene::{GpuSceneTables, ObjectAppearance, ObjectTransform, buffers::ranges},
+        gpu_scene::{
+            buffers::{updated_objects, TablePatch},
+            GpuSceneTables, ObjectAppearance, ObjectTransform,
+        },
         mesh::{SceneInstance, SceneMesh},
     },
+    CanvasRenderError,
 };
 
 pub(super) fn invalid() -> CanvasRenderError {
@@ -17,17 +20,16 @@ pub(super) fn invalid() -> CanvasRenderError {
 
 /// 普通Copy与可选Scatter各有上界；包头、行地址及实际对齐均在提交前计入。
 pub(super) fn upload_cost<T>(
-    writes: &[(usize, T)],
+    patch: &TablePatch<T>,
     alignment: u64,
 ) -> Result<(u64, u64), CanvasRenderError> {
     let overflow = super::super::super::instance_buffers::budget::overflow;
     let stride = std::mem::size_of::<T>() as u64;
-    let dirty = ranges(writes.iter().map(|(slot, _)| *slot));
-    let copy = super::super::buffers::checked_range_bytes(&dirty, stride)?;
-    if dirty.len() < 256 {
+    let copy = super::super::buffers::checked_range_bytes(&patch.ranges, stride)?;
+    if !patch.scatter_candidate() {
         return Ok((copy, 0));
     }
-    let packet = u64::try_from(writes.len())
+    let packet = u64::try_from(patch.writes.len())
         .ok()
         .and_then(|n| n.checked_mul(stride.checked_add(4)?))
         .and_then(|n| n.checked_add(16))
@@ -114,44 +116,44 @@ impl GpuSceneTables {
         // 各字段仅在实际变化时分配，层-only不为112B载荷预留k条数组。
         let mut transforms = Vec::new();
         let mut appearances = Vec::new();
-        let mut changed = Vec::new();
         for (slot, instance) in objects {
             let transform = ObjectTransform::from(instance);
             let appearance = ObjectAppearance::from(instance);
             if self.transforms.values.get(slot).ok_or_else(invalid)? != &transform {
                 transforms.push((slot, transform));
-                changed.push(slot);
             }
             if self.appearances.values.get(slot).ok_or_else(invalid)? != &appearance {
                 appearances.push((slot, appearance));
-                changed.push(slot);
             }
         }
-        let meta =
-            super::metadata::plan_metadata(&self.identities, &self.metadata.values, metadata)?;
-        changed.extend(meta.iter().map(|(slot, _)| *slot));
-        changed.sort_unstable();
-        changed.dedup();
-        let parts = [
+        let transforms = TablePatch::new(transforms);
+        let appearances = TablePatch::new(appearances);
+        let metadata = TablePatch::new(super::metadata::plan_metadata(
+            &self.identities,
+            &self.metadata.values,
+            metadata,
+        )?);
+        let records = updated_objects([&transforms.ranges, &appearances.ranges, &metadata.ranges]);
+        let (staging_bytes, scatter_bytes) = [
             upload_cost(&transforms, alignment)?,
             upload_cost(&appearances, alignment)?,
-            upload_cost(&meta, alignment)?,
-        ];
-        let sum = |index: usize| {
-            parts
-                .iter()
-                .try_fold(0_u64, |n, p| {
-                    n.checked_add(if index == 0 { p.0 } else { p.1 })
-                })
-                .ok_or_else(super::super::super::instance_buffers::budget::overflow)
-        };
+            upload_cost(&metadata, alignment)?,
+        ]
+        .into_iter()
+        .try_fold((0_u64, 0_u64), |(a, b), (copy, patch)| {
+            let overflow = super::super::super::instance_buffers::budget::overflow;
+            Ok::<_, CanvasRenderError>((
+                a.checked_add(copy).ok_or_else(overflow)?,
+                b.checked_add(patch).ok_or_else(overflow)?,
+            ))
+        })?;
         Ok(ObjectTableDeltaPlan {
             transforms,
             appearances,
-            metadata: meta,
-            records: u32::try_from(changed.len()).map_err(|_| invalid())?,
-            staging_bytes: sum(0)?,
-            scatter_bytes: sum(1)?,
+            metadata,
+            records: u32::try_from(records).map_err(|_| invalid())?,
+            staging_bytes,
+            scatter_bytes,
             scope: self.identities.scope(),
             leases: [
                 self.transforms.lease.clone(),

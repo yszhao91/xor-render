@@ -9,7 +9,7 @@ mod tests;
 #[cfg(test)]
 use crate::canvas_wgpu::CanvasRenderError;
 pub(super) use planning::checked_range_bytes;
-pub(super) use planning::{TableBase, TablePlan, storage_limit};
-pub(super) use ranges::ranges;
+pub(super) use planning::{storage_limit, TableBase, TablePlan};
+pub(super) use ranges::{ranges, updated_objects, TablePatch};
 pub(in crate::canvas_wgpu::scene) use stats::TableUpload;
-pub(super) use storage::{StorageTable, create_buffer};
+pub(super) use storage::{create_buffer, StorageTable};

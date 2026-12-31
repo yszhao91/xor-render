@@ -5,7 +5,7 @@ mod plan;
 #[cfg(test)]
 mod tests;
 
-use super::{ObjectAppearance, ObjectKey, ObjectMeta, ObjectTransform};
+use super::{buffers::TablePatch, ObjectAppearance, ObjectKey, ObjectMeta, ObjectTransform};
 use crate::canvas_wgpu::resource_budget::ResourceLease;
 
 /// 来自持久来源的规范owner；不能用任意绘制槽代替隐藏对象身份。
@@ -18,9 +18,9 @@ pub(in crate::canvas_wgpu::scene) struct ObjectMetaWrite {
 }
 
 pub(in crate::canvas_wgpu::scene) struct ObjectTableDeltaPlan {
-    transforms: Vec<(usize, ObjectTransform)>,
-    appearances: Vec<(usize, ObjectAppearance)>,
-    metadata: Vec<(usize, ObjectMeta)>,
+    transforms: TablePatch<ObjectTransform>,
+    appearances: TablePatch<ObjectAppearance>,
+    metadata: TablePatch<ObjectMeta>,
     records: u32,
     staging_bytes: u64,
     scatter_bytes: u64,

@@ -1,9 +1,9 @@
 //! 对象槽位对应的保守世界 AABB；Gizmo 无边界时保持可见，不错误剔除工具。
 use super::super::bounds::{BoundsChanges, SceneAabb, SceneBounds};
-use super::buffers::TableBase;
+use super::buffers::{TableBase, TablePatch};
 use super::identity::ObjectKey;
 use super::{GpuSceneTables, ObjectSlots, StorageTable, TablePlan, TableUpload};
-use crate::canvas_wgpu::{CanvasRenderError, uploads::FrameUploads};
+use crate::canvas_wgpu::{uploads::FrameUploads, CanvasRenderError};
 use bytemuck::{Pod, Zeroable};
 
 #[repr(C)]
@@ -149,7 +149,8 @@ impl BoundsTable {
             })
             .collect::<Vec<_>>();
         updates.sort_unstable_by_key(|(slot, _)| *slot);
-        self.table.update(encoder, uploads, updates)
+        self.table
+            .update(encoder, uploads, TablePatch::new(updates))
     }
 }
 

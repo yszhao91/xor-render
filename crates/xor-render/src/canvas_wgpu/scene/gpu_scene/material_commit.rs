@@ -1,8 +1,8 @@
 //! 帧内先复制旧参数，再打补丁；全部变化字节来自该编码帧的暂存区。
 
 use super::{
+    buffers::{create_buffer, ranges, TablePatch},
     GpuSceneTables, MaterialDeltaPlan, TableUpload,
-    buffers::{create_buffer, ranges},
 };
 use crate::canvas_wgpu::uploads::FrameUploads;
 
@@ -40,21 +40,12 @@ impl GpuSceneTables {
         for (slot, value) in plan.writes {
             self.materials.values[slot] = value;
         }
-        for range in dirty {
-            let data = bytemuck::cast_slice(&self.materials.values[range.clone()]);
-            let before = uploads.copy_commands;
-            uploads.retain_resource(self.materials.lease.clone());
-            uploads.write(
-                encoder,
-                &self.materials.buffer,
-                range.start as u64
-                    * crate::canvas_wgpu::scene::materials::MaterialParameters::BYTE_SIZE,
-                data,
-            );
-            stats.material_bytes += data.len() as u64;
-            stats.material_copy_commands += uploads.copy_commands - before;
-        }
-        stats += self.references.update(encoder, uploads, plan.references);
+        let patch = self.materials.copy_ranges(encoder, uploads, dirty);
+        stats.material_bytes = patch.bytes;
+        stats.material_copy_commands = patch.calls;
+        stats += self
+            .references
+            .update(encoder, uploads, TablePatch::new(plan.references));
         self.material_slots
             .free
             .truncate(self.material_slots.free.len() - plan.free_consumed);

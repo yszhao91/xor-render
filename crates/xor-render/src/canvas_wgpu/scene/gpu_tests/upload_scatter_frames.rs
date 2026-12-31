@@ -66,6 +66,13 @@ fn sparse_scatter_preserves_three_encoded_frames_and_cancelled_middle_truth() {
             &device,
             &queue,
         ));
+        // 变换和交互状态同时变化，每个对象只计一次，Copy 与 Scatter 上传量相同。
+        let changed = (frame..4097).step_by(4).count() as u32;
+        for renderer in [&batched, &copy] {
+            let d = renderer.diagnostics();
+            assert_eq!(d.instance_records_updated, changed);
+            assert_eq!(d.uploaded_instance_bytes, u64::from(changed) * (112 + 48));
+        }
         assert!(batched.diagnostics().upload_scatter_dispatches >= 2);
         assert!(
             batched.diagnostics().frame_upload_copy_commands < 100,

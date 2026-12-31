@@ -1,5 +1,5 @@
 //! Storage表实际分配/Copy/Scatter与镜像提交；计划准入保持独立。
-use super::{TableBase, TablePlan, TableUpload, ranges};
+use super::{TableBase, TablePatch, TablePlan, TableUpload};
 use crate::canvas_wgpu::{resource_budget::ResourceLease, uploads::FrameUploads};
 use bytemuck::Pod;
 use std::ops::Range;
@@ -56,10 +56,8 @@ impl<T: Pod + PartialEq> StorageTable<T> {
             self.lease = replacement.expect("新表必须持有同次整批准入凭证");
             stats.reallocations = 1;
         }
-        for range in plan.ranges {
-            stats += self.write(encoder, uploads, &plan.values, range);
-        }
         self.values = plan.values;
+        stats += self.copy_ranges(encoder, uploads, plan.ranges);
         stats
     }
 
@@ -68,60 +66,48 @@ impl<T: Pod + PartialEq> StorageTable<T> {
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
         uploads: &mut FrameUploads<'_>,
-        writes: Vec<(usize, T)>,
+        patch: TablePatch<T>,
     ) -> TableUpload {
-        if !writes.is_empty() {
-            uploads.retain_resource(self.lease.clone());
+        let before = uploads.copy_commands;
+        let scattered = patch.scatter_candidate()
+            && uploads.write_scattered(encoder, &self.buffer, 0, &patch.writes);
+        let changed = patch.writes.len();
+        for (slot, value) in patch.writes {
+            self.values[slot] = value;
         }
-        let dirty = ranges(writes.iter().map(|(index, _)| *index));
-        let copies_before = uploads.copy_commands;
-        let scattered =
-            dirty.len() >= 256 && uploads.write_scattered(encoder, &self.buffer, 0, &writes);
-        let changed = writes.len();
-        for (index, value) in writes {
-            self.values[index] = value;
+        if !scattered {
+            return self.copy_ranges(encoder, uploads, patch.ranges);
         }
-        if scattered {
-            return TableUpload {
-                bytes: (changed * std::mem::size_of::<T>()) as u64,
-                calls: uploads.copy_commands - copies_before,
-                records: changed as u32,
-                ..Default::default()
-            };
+        uploads.retain_resource(self.lease.clone());
+        TableUpload {
+            bytes: (changed * std::mem::size_of::<T>()) as u64,
+            calls: uploads.copy_commands - before,
+            records: changed as u32,
+            ..Default::default()
         }
-        let mut stats = TableUpload::default();
-        for range in dirty {
-            stats += self.write(encoder, uploads, &self.values, range);
-        }
-        stats
     }
 
-    fn write(
+    /// 同一表的连续提交只需保留一次目标租约。空写入不延长版本寿命。
+    pub(in crate::canvas_wgpu::scene::gpu_scene) fn copy_ranges(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         uploads: &mut FrameUploads<'_>,
-        values: &[T],
-        range: Range<usize>,
+        ranges: Vec<Range<usize>>,
     ) -> TableUpload {
-        if range.is_empty() {
-            return TableUpload::default();
-        }
-        uploads.retain_resource(self.lease.clone());
-        let bytes = bytemuck::cast_slice(&values[range.clone()]);
+        let mut stats = TableUpload::default();
         let before = uploads.copy_commands;
-        uploads.write(
-            encoder,
-            &self.buffer,
-            (range.start * std::mem::size_of::<T>()) as u64,
-            bytes,
-        );
-        TableUpload {
-            bytes: bytes.len() as u64,
-            calls: uploads.copy_commands - before,
-            reallocations: 0,
-            records: range.len() as u32,
-            ..Default::default()
+        for range in ranges.into_iter().filter(|r| !r.is_empty()) {
+            if stats.bytes == 0 {
+                uploads.retain_resource(self.lease.clone());
+            }
+            let data = bytemuck::cast_slice(&self.values[range.clone()]);
+            let offset = range.start as u64 * std::mem::size_of::<T>() as u64;
+            uploads.write(encoder, &self.buffer, offset, data);
+            stats.bytes += data.len() as u64;
+            stats.records += range.len() as u32;
         }
+        stats.calls = uploads.copy_commands - before;
+        stats
     }
 }
 

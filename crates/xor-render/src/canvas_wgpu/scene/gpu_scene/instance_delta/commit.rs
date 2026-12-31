@@ -23,7 +23,7 @@ impl GpuSceneTables {
                 && plan.leases[2].same_allocation(&self.metadata.lease),
             "字段计划必须消费同版表"
         );
-        for (slot, metadata) in &plan.metadata {
+        for (slot, metadata) in &plan.metadata.writes {
             self.identities.metadata[*slot] = *metadata;
         }
         let mut stats = self.transforms.update(encoder, uploads, plan.transforms);
