@@ -1,6 +1,6 @@
-//! 同一对象身份下的纯32B整数元数据计划；拒绝未知位、失效身份或冲突重复写。
+//! 同一对象身份下仅更新整数元数据，保留覆盖种子，拒绝未知位、失效身份或冲突重复写。
 use super::super::{ObjectMeta, ObjectSlots};
-use super::{ObjectMetaWrite, plan::invalid};
+use super::{plan::invalid, ObjectMetaWrite};
 use crate::canvas_wgpu::CanvasRenderError;
 
 pub(super) fn plan_metadata(

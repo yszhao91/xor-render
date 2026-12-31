@@ -46,7 +46,7 @@ impl From<SceneInstance> for ObjectTransform {
             model: instance.model,
             normal: {
                 let mut normal = instance.normal;
-                // 交互标志独立进入32B元数据，悬停/换层不上传112B变换。
+                // 交互标志独立进入对象元数据，悬停或换层不上传 112 B 变换。
                 normal[1][3] = 0.0;
                 normal
             },

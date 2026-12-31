@@ -7,7 +7,7 @@ fn input() -> PlannedSceneCapacityView {
     PlannedSceneCapacityView {
         transforms: 112,
         references: 48,
-        metadata: 32,
+        metadata: 48,
         bounds: 32,
         lod_rows: [1, 3, 1],
         ..Default::default()
@@ -17,6 +17,29 @@ fn input() -> PlannedSceneCapacityView {
 #[test]
 fn multiple_sources_share_one_real_object_slot_without_invented_model_rows() {
     assert!(validation::inputs(&wgpu::Limits::default(), input(), 3).is_ok());
+}
+
+#[test]
+fn metadata_includes_coverage_seed_for_each_slot_and_the_empty_binding() {
+    let limits = wgpu::Limits::default();
+    for objects in [0_u64, 1, 3] {
+        let rows = objects.max(1);
+        let mut view = PlannedSceneCapacityView {
+            lod_rows: [objects, objects, objects],
+            transforms: rows * 112,
+            references: rows * 16,
+            metadata: rows * 48,
+            bounds: rows * 32,
+            ..Default::default()
+        };
+        let sources = objects as usize;
+        assert!(validation::inputs(&limits, view, sources).is_ok());
+        // 旧步长与只缺末尾一个 u32 的缓冲都对齐，均须在编码前拒绝。
+        for bytes in [rows * 32, rows * 48 - 4] {
+            view.metadata = bytes;
+            assert!(validation::inputs(&limits, view, sources).is_err());
+        }
+    }
 }
 
 #[test]
@@ -66,19 +89,15 @@ fn requested_lod_rejects_zero_nan_and_simultaneous_seed_producer() {
     };
     assert!(validation::config(config).is_ok());
     for error in [0.0, -1.0, f32::NAN, f32::INFINITY, 1_000_001.0] {
-        assert!(
-            validation::config(ProductionRendererConfig {
-                mesh_lod_screen_error_pixels: error,
-                ..config
-            })
-            .is_err()
-        );
-    }
-    assert!(
-        validation::config(ProductionRendererConfig {
-            gpu_occlusion_producer: true,
+        assert!(validation::config(ProductionRendererConfig {
+            mesh_lod_screen_error_pixels: error,
             ..config
         })
-        .is_err()
-    );
+        .is_err());
+    }
+    assert!(validation::config(ProductionRendererConfig {
+        gpu_occlusion_producer: true,
+        ..config
+    })
+    .is_err());
 }

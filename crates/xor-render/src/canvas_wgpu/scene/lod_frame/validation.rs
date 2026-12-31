@@ -1,5 +1,5 @@
 //! wholeBuffer容量与实际对象域/source域同时检查；不以Shader越界护栏代替准入。
-use super::super::resources::PlannedSceneCapacityView;
+use super::super::{gpu_scene::TABLE_STRIDES, resources::PlannedSceneCapacityView};
 use crate::{canvas_wgpu::CanvasRenderError, production::ProductionRendererConfig};
 
 pub(super) fn config(config: ProductionRendererConfig) -> Result<(), CanvasRenderError> {
@@ -28,10 +28,12 @@ pub(super) fn inputs(
     let limit = limits
         .max_buffer_size
         .min(limits.max_storage_buffer_binding_size);
+    // LOD 读取与主图相同的对象表，覆盖种子也占据每行的物理空间。
+    let [transform, _, reference, metadata] = TABLE_STRIDES;
     for (capacity, rows, stride) in [
-        (future.transforms, objects, 112),
-        (future.references, sources, 16),
-        (future.metadata, objects, 32),
+        (future.transforms, objects, transform),
+        (future.references, sources, reference),
+        (future.metadata, objects, metadata),
         (future.bounds, bounds, 32),
     ] {
         let required = rows
