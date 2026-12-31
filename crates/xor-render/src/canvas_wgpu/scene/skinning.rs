@@ -7,6 +7,7 @@ pub(in crate::canvas_wgpu::scene) mod budget;
 mod catalog;
 mod cold_budget;
 mod commit;
+mod editor_guides;
 mod execution;
 mod graph;
 pub(in crate::canvas_wgpu::scene) mod history;

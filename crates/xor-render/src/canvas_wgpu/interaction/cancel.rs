@@ -9,6 +9,7 @@ impl SceneInteractionController {
                 mode: active.mode,
                 axis: active.axis,
                 coupling: active.coupling,
+                space: active.space,
                 phase: CanvasGizmoPhase::Cancel,
                 amount: active.last_amount,
             });

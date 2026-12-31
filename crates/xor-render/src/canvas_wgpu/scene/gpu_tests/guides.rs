@@ -34,6 +34,7 @@ fn scene() -> CanvasSceneSnapshot {
     ] {
         let mut light = CanvasSceneLight::new(name, kind);
         light.position = position;
+        light.range = 2.3;
         if kind == CanvasLightKind::Spot {
             light.direction = [-0.22, -1., 0.12];
             light.spot_outer_angle_degrees = 18.;
@@ -88,6 +89,40 @@ fn editor_guides_production_frames() {
                 );
             }
         }
+        renderer.set_editor_guides(Some(CanvasGizmoMode::Move), true, true);
+        let selected = CanvasEditorGuideSelection {
+            entity_id: "bulb".into(),
+            camera: None,
+            colliders: vec![CanvasColliderGuide {
+                center: [0., 0.55, 0.],
+                rotation_degrees: [0., 32., 12.],
+                shape: CanvasColliderGuideShape::Capsule {
+                    radius: 0.28,
+                    half_height: 0.35,
+                },
+                sensor: false,
+            }],
+            attachment: Some([[0., 0.55, 0.], [1.4, 1., 0.2]]),
+            editable: true,
+            metres_per_author_unit: 1.,
+        };
+        renderer.set_editor_guide_selection(
+            CanvasGizmoSpace::Local,
+            Some(std::sync::Arc::new(selected)),
+        );
+        let edited = draw(&mut renderer, &req);
+        assert!(edited.hdr == base.hdr && edited.output != base.output);
+        assert_eq!(renderer.editor_guide_geometry()[..2], [1, 1]);
+        let (id, handles) = renderer.editor_guide_handles();
+        assert_eq!(id, Some("bulb"));
+        let handle = *handles
+            .iter()
+            .find(|h| h.property == CanvasGuideProperty::LightRange)
+            .unwrap();
+        check_range_drag(&mut renderer, req.clone(), &handle);
+        if aa == SceneMsaaMode::Disabled {
+            super::image::save("component-guides", "rgba", &edited.output);
+        }
         let mut top = req.clone();
         let mut ortho = camera([0., 8., 0.], [0.; 3]);
         ortho.up = Some([0., 0., -1.]);
@@ -97,6 +132,8 @@ fn editor_guides_production_frames() {
             far: 100.,
         };
         top.view_camera.as_mut().unwrap().camera = ortho;
+        renderer.set_editor_guide_selection(CanvasGizmoSpace::World, None);
+        renderer.set_editor_guides(Some(CanvasGizmoMode::Hidden), true, false);
         let above = draw(&mut renderer, &top);
         renderer.set_editor_guides(None, false, false);
         let bare = draw(&mut renderer, &top);
@@ -201,4 +238,45 @@ fn check_turn(renderer: &mut WgpuCanvasRenderer, mut req: RenderCanvasRequest) {
     assert_eq!(edits[0].axis, CanvasGizmoAxis::Y);
     assert_eq!(edits[2].phase, CanvasGizmoPhase::Commit);
     assert!((edits[2].amount - 90.).abs() < 0.02);
+}
+
+// 每个事件经单独的视口请求交付，验证测量参数跨帧保持。
+fn check_range_drag(
+    renderer: &mut WgpuCanvasRenderer,
+    mut request: RenderCanvasRequest,
+    handle: &CanvasGuideHandleObservation,
+) {
+    use crate::canvas::{CanvasPointerButton, CanvasPointerInput, CanvasPointerPhase as Phase};
+    let [x, y] = handle.normalized;
+    let [dx, dy] = handle.drag_direction;
+    for (phase, expected, travel) in [
+        (Phase::Down, CanvasGizmoPhase::Begin, 0.),
+        (Phase::Move, CanvasGizmoPhase::Preview, 14.),
+        (Phase::Up, CanvasGizmoPhase::Commit, 14.),
+    ] {
+        let outcome = renderer
+            .handle_view_pointer_inputs(
+                &mut request,
+                &[CanvasPointerInput {
+                    phase,
+                    button: Some(CanvasPointerButton::Left),
+                    normalized_x: x + travel * dx / SIZE[0] as f32,
+                    normalized_y: y + travel * dy / SIZE[1] as f32,
+                    delta_x: 0.,
+                    delta_y: 0.,
+                    modifiers: Default::default(),
+                }],
+            )
+            .unwrap();
+        assert_eq!(outcome.gizmo_interactions.len(), 1, "{phase:?}");
+        let change = &outcome.gizmo_interactions[0];
+        assert_eq!(change.phase, expected);
+        assert_eq!(
+            change.coupling,
+            CanvasGizmoCoupling::Property(CanvasGuideProperty::LightRange)
+        );
+        if travel > 0. {
+            assert!(change.amount.abs() > 1e-5);
+        }
+    }
 }

@@ -1,6 +1,6 @@
 //! 每笔一个实例，端帽与轮廓由像素距离解析覆盖。无场景网格、材质或阴影批次。
 use super::*;
-pub(super) type Ink = [f32; 4];
+pub(in crate::canvas_wgpu) type Ink = [f32; 4];
 pub(super) const IVORY: Ink = [0.96, 0.98, 1., 1.];
 pub(super) const AXIS: [Ink; 3] = [
     [1., 0.30, 0.38, 1.],
@@ -15,9 +15,9 @@ pub(super) struct Stroke {
     color: Ink,
 }
 #[derive(Default)]
-pub(super) struct Drawing(pub(super) Vec<Stroke>);
+pub(in crate::canvas_wgpu) struct Drawing(pub(super) Vec<Stroke>);
 impl Drawing {
-    pub(super) fn line(&mut self, a: Vec2, b: Vec2, width: f32, color: Ink) {
+    pub(in crate::canvas_wgpu) fn line(&mut self, a: Vec2, b: Vec2, width: f32, color: Ink) {
         self.mark(a, b, [width * 0.5, 0., 0., 0.], color)
     }
     fn mark(&mut self, a: Vec2, b: Vec2, style: [f32; 4], color: Ink) {
@@ -27,7 +27,10 @@ impl Drawing {
             color,
         });
     }
-    pub(super) fn circle(&mut self, p: Vec2, r: f32, width: f32, color: Ink) {
+    pub(in crate::canvas_wgpu) fn square(&mut self, p: Vec2, half: f32, color: Ink) {
+        self.mark(p, p, [half, 3., 0., 0.], color);
+    }
+    pub(in crate::canvas_wgpu) fn circle(&mut self, p: Vec2, r: f32, width: f32, color: Ink) {
         self.mark(p, p, [r, 1., width, 0.], color)
     }
     pub(super) fn path(&mut self, p: Vec2, path: &[[f32; 2]], color: Ink) {

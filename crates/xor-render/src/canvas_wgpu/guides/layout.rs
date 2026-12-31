@@ -16,13 +16,42 @@ pub(in crate::canvas_wgpu) struct Layout {
     extent: Vec2,
 }
 impl Layout {
+    pub(in crate::canvas_wgpu) fn for_space(
+        camera: impl InteractionCamera,
+        object: &CanvasSceneObject,
+        aspect: f32,
+        height: f32,
+        space: Option<crate::canvas_scene::CanvasGizmoSpace>,
+        mode: CanvasGizmoMode,
+    ) -> Option<Self> {
+        let mut basis = object.gizmo_basis;
+        if let Some(space) = space {
+            if space == crate::canvas_scene::CanvasGizmoSpace::Local
+                || mode == CanvasGizmoMode::Scale
+            {
+                let q = crate::canvas_scene::canvas_gizmo_rotation(object.rotation_degrees);
+                basis.rotation_xyzw = [q.x, q.y, q.z, q.w];
+            }
+        }
+        Self::projected(camera, object.position, basis, aspect, height)
+    }
+    #[cfg(test)]
     pub(in crate::canvas_wgpu) fn new(
         camera: impl InteractionCamera,
         object: &CanvasSceneObject,
         aspect: f32,
         height: f32,
     ) -> Option<Self> {
-        let origin = Vec3::new(object.position[0], object.position[1], object.position[2]);
+        Self::projected(camera, object.position, object.gizmo_basis, aspect, height)
+    }
+    fn projected(
+        camera: impl InteractionCamera,
+        position: [f32; 3],
+        basis: crate::canvas_scene::CanvasGizmoBasis,
+        aspect: f32,
+        height: f32,
+    ) -> Option<Self> {
+        let origin = Vec3::new(position[0], position[1], position[2]);
         let extent = Vec2::new(aspect * height, height);
         let pivot = pixels(camera.project(origin, aspect)?, extent);
         // 用同一深度上横纵两条弦取相机基底，兼容严格正交及透视视图。
@@ -39,7 +68,7 @@ impl Layout {
             return None;
         }
         let dirs = AXES.map(|axis| {
-            let [x, y, z] = object.gizmo_basis.axis_direction(axis);
+            let [x, y, z] = basis.axis_direction(axis);
             Vec3::new(x, y, z)
         });
         let axes = dirs.map(|d| {
@@ -134,6 +163,7 @@ impl Layout {
             Coupling::Single => self
                 .amount(object, axis, mode, drag[0], drag[1], last)
                 .map(|amount| (amount, coupling)),
+            Coupling::Property(_) => None,
             Coupling::UniformScale => {
                 let d = end - start;
                 let amount = (d.x - d.y) * std::f32::consts::FRAC_1_SQRT_2 / self.radius;
@@ -201,7 +231,7 @@ impl Layout {
         let delta = (to - from).dot(d) / d.length_squared().max(1e-6);
         let value = match mode {
             CanvasGizmoMode::Move => {
-                return object.gizmo_basis.author_distance(delta * self.metres)
+                return object.gizmo_basis.author_distance(delta * self.metres);
             }
             CanvasGizmoMode::Scale => delta,
             CanvasGizmoMode::Rotate => {

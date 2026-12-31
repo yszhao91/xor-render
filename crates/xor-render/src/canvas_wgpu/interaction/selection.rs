@@ -15,18 +15,26 @@ impl SceneInteractionController {
         let pointer = [input.normalized_x, input.normalized_y];
         let additive = input.modifiers.shift || input.modifiers.ctrl || input.modifiers.meta;
         outcome.selection_additive = additive;
+        if self.begin_component_guide(*camera, scene, pointer, aspect_ratio, outcome) {
+            return;
+        }
         if gizmo_mode != CanvasGizmoMode::Hidden {
-            if let Some(selected) = scene
-                .objects
-                .iter()
-                .find(|object| object.selected && eligible(scene, object, camera.mask()))
-            {
+            if let Some(selected) = scene.objects.iter().find(|object| {
+                object.selected
+                    && eligible(scene, object, camera.mask())
+                    && self
+                        .guide_selection
+                        .as_ref()
+                        .is_none_or(|s| s.allows_transform(&object.id))
+            }) {
                 self.guide_layout = self.guide_height.and_then(|h| {
-                    crate::canvas_wgpu::guides::layout::Layout::new(
+                    crate::canvas_wgpu::guides::layout::Layout::for_space(
                         *camera,
                         selected,
                         aspect_ratio,
                         h,
+                        self.guide_space,
+                        gizmo_mode,
                     )
                 });
                 let hit = if self.guide_height.is_some() {
@@ -42,6 +50,8 @@ impl SceneInteractionController {
                         mode: gizmo_mode,
                         axis,
                         coupling,
+                        space: self.guide_space,
+                        scalar: None,
                         basis: selected.gizmo_basis,
                         start: pointer,
                         last_amount: 0.0,
@@ -51,6 +61,7 @@ impl SceneInteractionController {
                         mode: gizmo_mode,
                         axis,
                         coupling,
+                        space: self.guide_space,
                         phase: CanvasGizmoPhase::Begin,
                         amount: 0.0,
                     });

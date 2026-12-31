@@ -6,7 +6,7 @@ mod environment;
 mod gizmo_basis;
 mod helpers;
 pub use gizmo_basis::CanvasGizmoBasis;
-pub use helpers::{canvas_axes_helper, canvas_bounds_helper, CanvasGridHelper, CanvasHelperError};
+pub use helpers::{CanvasGridHelper, CanvasHelperError, canvas_axes_helper, canvas_bounds_helper};
 mod hlod;
 mod interaction;
 mod interaction_role;
@@ -45,34 +45,36 @@ pub use environment::{
 };
 #[cfg(test)]
 pub(crate) use hlod::hlod_author_forest_requires_atomic_membership_and_preserves_legacy_scene;
-pub use hlod::{validate_hlod_groups, CanvasHlodError, CanvasHlodGroup, CanvasHlodSourceProof};
+pub use hlod::{CanvasHlodError, CanvasHlodGroup, CanvasHlodSourceProof, validate_hlod_groups};
+mod editor_guides;
+pub use editor_guides::*;
 pub use interaction::{
     CanvasCameraCommand, CanvasGizmoAxis, CanvasGizmoCoupling, CanvasGizmoInteraction,
-    CanvasGizmoMode, CanvasGizmoPhase, CanvasInputOutcome, CanvasInteractionMode,
+    CanvasGizmoMode, CanvasGizmoPhase, CanvasGizmoSpace, CanvasInputOutcome, CanvasInteractionMode,
     CanvasObjectDragInteraction, CanvasObjectDragPhase, CanvasSelectionRay, CanvasStandardView,
 };
 pub use layers::CanvasLayerMask;
 pub use lightmap::{
-    capture_lightmap_bake_source, qualify_lightmap_receiver, CanvasLightmapBinding,
-    CanvasLightmapError, CanvasLightmapState, LightmapBakeSourceCapture,
+    CanvasLightmapBinding, CanvasLightmapError, CanvasLightmapState, LightmapBakeSourceCapture,
+    capture_lightmap_bake_source, qualify_lightmap_receiver,
 };
 pub use local_shadow::CanvasLocalShadowSettings;
 pub use objects::{CanvasDisplayStyle, CanvasMaterialBinding, CanvasSceneObject, CanvasSceneShape};
 pub use particle::{
-    validate_particle_emitters, CanvasParticleEmitter, CanvasParticleError,
-    CanvasParticleParameters, MAX_CANVAS_PARTICLES, MAX_CANVAS_PARTICLE_EMITTERS,
+    CanvasParticleEmitter, CanvasParticleError, CanvasParticleParameters,
+    MAX_CANVAS_PARTICLE_EMITTERS, MAX_CANVAS_PARTICLES, validate_particle_emitters,
 };
 pub use reflection_probe::{
-    validate_reflection_probe_directory, CanvasReflectionProbeError, CanvasReflectionProbeVolume,
-    CanvasSceneReflectionProbe, MAX_CANVAS_REFLECTION_PROBES,
+    CanvasReflectionProbeError, CanvasReflectionProbeVolume, CanvasSceneReflectionProbe,
+    MAX_CANVAS_REFLECTION_PROBES, validate_reflection_probe_directory,
 };
 pub use shadow_policy::CanvasShadowCasterPolicy;
 pub use snapshot::{CanvasSceneChanges, CanvasSceneSnapshot};
 pub use solar::{
-    evaluate_lunar_direction, evaluate_solar_direction, CanvasLunarPosition, CanvasSolarParameters,
-    CanvasSolarPosition,
+    CanvasLunarPosition, CanvasSolarParameters, CanvasSolarPosition, evaluate_lunar_direction,
+    evaluate_solar_direction,
 };
-pub use terrain::{validate_terrain_directory, CanvasTerrainBinding};
+pub use terrain::{CanvasTerrainBinding, validate_terrain_directory};
 pub use view::{CanvasLightKind, CanvasProjection, CanvasSceneCamera, CanvasSceneLight};
 pub use wind::{CanvasWindError, CanvasWindParameters};
 #[cfg(test)]

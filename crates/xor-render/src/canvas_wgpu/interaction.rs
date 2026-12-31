@@ -3,8 +3,8 @@
 use crate::canvas::{CanvasPointerButton, CanvasPointerInput, CanvasPointerPhase};
 use crate::canvas_scene::{
     CanvasGizmoAxis, CanvasGizmoCoupling, CanvasGizmoInteraction, CanvasGizmoMode,
-    CanvasGizmoPhase, CanvasInputOutcome, CanvasInteractionMode, CanvasObjectDragInteraction,
-    CanvasObjectDragPhase, CanvasSceneSnapshot, CanvasSelectionRay,
+    CanvasGizmoPhase, CanvasGizmoSpace, CanvasInputOutcome, CanvasInteractionMode,
+    CanvasObjectDragInteraction, CanvasObjectDragPhase, CanvasSceneSnapshot, CanvasSelectionRay,
 };
 
 use self::picking::{
@@ -34,6 +34,7 @@ mod active_validation;
 mod camera_math;
 mod cancel;
 mod compass;
+mod component_guides;
 pub(super) use camera_math::{InteractionCamera, NavigableCamera};
 mod eligibility;
 mod gizmo;

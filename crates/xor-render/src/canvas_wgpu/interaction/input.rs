@@ -186,7 +186,7 @@ impl SceneInteractionController {
                             .then_some(self.active_gizmo.as_ref())
                             .flatten()
                             .filter(|active| {
-                                active.last_amount.abs() <= 1.0e-5
+                                active.scalar.is_none() && active.last_amount.abs() <= 1.0e-5
                                     && !matches!(active.coupling, CanvasGizmoCoupling::Plane { amount, .. } if amount.abs() > 1.0e-5)
                             })
                             .map(|active| active.object_id.clone());

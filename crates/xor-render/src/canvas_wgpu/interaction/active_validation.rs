@@ -9,6 +9,15 @@ impl SceneInteractionController {
         outcome: &mut CanvasInputOutcome,
     ) {
         if self.active_gizmo.as_ref().is_some_and(|active| {
+            if let CanvasGizmoCoupling::Property(property) = active.coupling {
+                return self.guide_selection.as_ref().is_none_or(|s| {
+                    s.entity_id != active.object_id
+                        || !crate::canvas_wgpu::guides::components::available(scene, s, property)
+                });
+            }
+            if active.space.is_some() && active.space != self.guide_space {
+                return true;
+            }
             !target_eligible(scene, &active.object_id, mask)
                 || scene
                     .objects
@@ -22,6 +31,7 @@ impl SceneInteractionController {
                 mode: active.mode,
                 axis: active.axis,
                 coupling: active.coupling,
+                space: active.space,
                 phase: CanvasGizmoPhase::Cancel,
                 amount: active.last_amount,
             });

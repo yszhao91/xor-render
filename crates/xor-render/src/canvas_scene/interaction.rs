@@ -99,6 +99,14 @@ pub struct CanvasObjectDragInteraction {
     pub delta_world: [f32; 3],
 }
 
+/// 三维场景的变换参照。缩放沿对象轴，避免向 TRS 写入剪切。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum CanvasGizmoSpace {
+    #[default]
+    World,
+    Local,
+}
+
 /// 同一次手势的附加分量，与主轴一起预览、提交和撤销。
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum CanvasGizmoCoupling {
@@ -108,6 +116,8 @@ pub enum CanvasGizmoCoupling {
     Plane { axis: CanvasGizmoAxis, amount: f32 },
     /// 三轴使用同一累计比例增量，保留原长宽高比例。
     UniformScale,
+    /// 单个作者属性，amount 是该属性相对按下时的增量。
+    Property(super::CanvasGuideProperty),
 }
 
 impl CanvasGizmoCoupling {
@@ -128,6 +138,8 @@ pub struct CanvasGizmoInteraction {
     pub axis: CanvasGizmoAxis,
     pub phase: CanvasGizmoPhase,
     pub coupling: CanvasGizmoCoupling,
+    /// None 保留旧的存储分量和 CAD 变换合同。
+    pub space: Option<CanvasGizmoSpace>,
     /// 相对起点累计值：移动为gizmo_basis声明的作者长度单位，旋转为度、缩放为比例增量。
     pub amount: f32,
 }
