@@ -65,41 +65,8 @@ impl CompiledProductionGraph {
         if !layout.enabled() && !self.screen_ao.enabled() {
             return Ok(self);
         }
-        let (graph, mapped) = fg::assembly::scene::build_with_local_light_directory_resources(
-            config,
-            self.environment,
-            self.environment_batch.as_ref(),
-            self.occlusion,
-            self.mesh_lod,
-            &self.geometry_pages,
-            &self.shadow_families,
-            &self.materials,
-            &self.shadow_casters,
-            &self.shadow_csm,
-            &self.draw_count,
-            &self.auxiliary_outputs,
-            &self.temporal,
-            &self.temporal_color,
-            self.temporal_color_sources,
-            &self.local_light_directory,
-        );
-        let (graph, mapped) =
-            fg::glass::extend_for_screen_ao(graph, mapped, &self.glass, self.glass_sources)?;
-        let (graph, mapped) = fg::sheen::extend(graph, mapped, &self.sheen)?;
-        let (graph, mapped) = fg::skinning::extend_for_screen_ao(graph, mapped, &self.skinning)?;
-        let (graph, mapped) =
-            super::access::extend(graph, mapped, &layout, &self.auxiliary_outputs)?;
-        fg::auxiliary::validate_postconditions(&graph, &mapped, &self.auxiliary_outputs)?;
-        fg::temporal::access::validate_postconditions(&graph, &mapped, &self.temporal)?;
-        fg::temporal::color::access::validate_postconditions(
-            &graph,
-            &mapped,
-            &self.temporal_color,
-            self.temporal_color_sources,
-        )?;
-        self.passes = super::super::compilation::ordered_passes(&graph, &mapped)?;
         self.screen_ao = layout;
-        Ok(self)
+        self.recompile(config)
     }
     pub fn screen_ao_layout(&self) -> &Arc<ScreenAoGraphLayout> {
         &self.screen_ao

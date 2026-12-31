@@ -9,6 +9,9 @@ pub(in crate::production::frame_graph) fn extend(
     mapped: Vec<(PassId, K)>,
     layout: &SkinningGraphLayout,
 ) -> Result<(RenderGraph, Vec<(PassId, K)>), ProductionGraphError> {
+    if layout.pages.is_empty() && layout.jobs.is_empty() {
+        return Ok((old, mapped));
+    }
     let mut graph = RenderGraph::new();
     let mut ids = std::collections::HashMap::new();
     let mut outputs = Vec::new();

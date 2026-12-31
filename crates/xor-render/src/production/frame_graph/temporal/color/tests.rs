@@ -150,24 +150,23 @@ fn temporal_color_actual_resources_preserve_motion_capture_and_unique_post_sourc
         let motion = motion();
         let sources = sources(samples);
         super::validation::validate_frame(&color, Some(sources), &aux, &motion, samples).unwrap();
-        let (graph, mapped) =
-            crate::production::frame_graph::assembly::scene::build_with_temporal_color_resources(
-                config,
-                EnvironmentGraphState::Legacy,
-                None,
-                OcclusionGraphState::Disabled,
-                MeshLodGraphState::Render,
-                &[],
-                &[],
-                &Default::default(),
-                &Default::default(),
-                &Default::default(),
-                &Default::default(),
-                &aux,
-                &motion,
-                &color,
-                Some(sources),
-            );
+        let compiled = CompiledProductionGraph::compile_with_geometry(
+            config,
+            EnvironmentGraphState::Legacy,
+            OcclusionGraphState::Disabled,
+            MeshLodGraphState::Render,
+            Arc::from([]),
+        );
+        // 实际公共联合入口也必须保留相同目录；名称不依赖shader CPU镜像。
+        let compiled = compiled
+            .unwrap()
+            .with_auxiliary_outputs(config, aux.clone())
+            .unwrap()
+            .with_temporal_resources(config, motion.clone())
+            .unwrap()
+            .with_temporal_color_resources(config, color.clone(), Some(sources))
+            .unwrap();
+        let (graph, mapped) = compiled.rebuild_resources(config).unwrap();
         super::access::validate_postconditions(&graph, &mapped, &color, Some(sources)).unwrap();
         crate::production::frame_graph::temporal::access::validate_postconditions(
             &graph, &mapped, &motion,
@@ -219,22 +218,6 @@ fn temporal_color_actual_resources_preserve_motion_capture_and_unique_post_sourc
             graph.topological_sort().unwrap().last(),
             Some(&pass(ProductionPass::TemporalCapture).id)
         );
-        let compiled = CompiledProductionGraph::compile_with_geometry(
-            config,
-            EnvironmentGraphState::Legacy,
-            OcclusionGraphState::Disabled,
-            MeshLodGraphState::Render,
-            Arc::from([]),
-        );
-        // 实际公共联合入口也必须保留相同目录；名称不依赖shader CPU镜像。
-        let compiled = compiled
-            .unwrap()
-            .with_auxiliary_outputs(config, aux)
-            .unwrap()
-            .with_temporal_resources(config, motion)
-            .unwrap()
-            .with_temporal_color_resources(config, color, Some(sources))
-            .unwrap();
         assert!(compiled.passes().contains(&ProductionPass::TemporalAa));
         assert_eq!(
             compiled

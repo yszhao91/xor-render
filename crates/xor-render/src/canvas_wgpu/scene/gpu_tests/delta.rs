@@ -45,7 +45,11 @@ fn delta_updates_one_percent_without_reallocating_scene_storage() {
     );
     renderer.apply_instance_delta(&update).unwrap();
     render_frame(&mut renderer, &device, &queue);
-    assert_eq!(renderer.diagnostics().uploaded_instance_bytes, 32_000);
+    let metadata_bytes = 1000 * super::super::gpu_scene::TABLE_STRIDES[3];
+    assert_eq!(
+        renderer.diagnostics().uploaded_instance_bytes,
+        metadata_bytes
+    );
     assert_eq!(renderer.diagnostics().instance_records_updated, 1000);
     assert_eq!(renderer.diagnostics().instance_write_calls, 1);
     assert!(!renderer.diagnostics().scene_mesh_rebuilt);
@@ -72,7 +76,10 @@ fn delta_updates_one_percent_without_reallocating_scene_storage() {
         ))
         .unwrap();
     render_frame(&mut renderer, &device, &queue);
-    assert_eq!(renderer.diagnostics().uploaded_instance_bytes, 32_000);
+    assert_eq!(
+        renderer.diagnostics().uploaded_instance_bytes,
+        metadata_bytes
+    );
     assert_eq!(renderer.diagnostics().instance_records_updated, 1000);
     assert_eq!(renderer.diagnostics().instance_write_calls, 1);
     assert_eq!(renderer.diagnostics().uploaded_material_parameter_bytes, 0);

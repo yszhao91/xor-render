@@ -20,16 +20,8 @@ impl super::super::CompiledProductionGraph {
                 "CPU root目录缺真实HISM消费者".into(),
             ));
         }
-        let (g, m) = self.rebuild_before_occlusion_query(config)?;
-        let (g, m) = super::super::occlusion_query::extend_for_spatial_coarse(
-            g,
-            m,
-            &self.occlusion_queries,
-        )?;
-        let (g, m) = super::access::extend(g, m, &layout)?;
-        self.passes = super::super::compilation::ordered_passes(&g, &m)?;
         self.spatial_coarse = layout;
-        Ok(self)
+        self.recompile(config)
     }
     pub fn spatial_coarse_layout(&self) -> &Arc<SpatialCoarseGraphLayout> {
         &self.spatial_coarse

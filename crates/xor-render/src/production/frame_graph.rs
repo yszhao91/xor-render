@@ -12,6 +12,7 @@ mod bounded_tests;
 mod compilation;
 mod compute;
 mod fullscreen;
+mod rebuild;
 pub(crate) use fullscreen::{FullscreenGraphLayout, FullscreenGraphStep};
 mod empty;
 pub(crate) use compute::{

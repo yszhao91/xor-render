@@ -1,6 +1,6 @@
 //! 完整联合图最后扩展；只有真实新顶点工作才新增Compute Pass。
 use super::*;
-use crate::production::frame_graph::{self as fg, CompiledProductionGraph, ProductionGraphError};
+use crate::production::frame_graph::{CompiledProductionGraph, ProductionGraphError};
 use std::{collections::HashSet, sync::Arc};
 impl SkinningGraphLayout {
     pub fn new(
@@ -99,29 +99,7 @@ impl CompiledProductionGraph {
         config: crate::production::ProductionRendererConfig,
         layout: Arc<SkinningGraphLayout>,
     ) -> Result<Self, ProductionGraphError> {
-        let (g, m) = fg::assembly::scene::build_with_local_light_directory_resources(
-            config,
-            self.environment,
-            self.environment_batch.as_ref(),
-            self.occlusion,
-            self.mesh_lod,
-            &self.geometry_pages,
-            &self.shadow_families,
-            &self.materials,
-            &self.shadow_casters,
-            &self.shadow_csm,
-            &self.draw_count,
-            &self.auxiliary_outputs,
-            &self.temporal,
-            &self.temporal_color,
-            self.temporal_color_sources,
-            &self.local_light_directory,
-        );
-        let (g, m) = fg::glass::extend_skin_base(g, m, &self.glass, self.glass_sources)?;
-        let (g, m) = fg::sheen::extend(g, m, &self.sheen)?;
-        let (g, m) = super::access::extend(g, m, &layout)?;
-        self.passes = super::super::compilation::ordered_passes(&g, &m)?;
         self.skinning = layout;
-        Ok(self)
+        self.recompile(config)
     }
 }

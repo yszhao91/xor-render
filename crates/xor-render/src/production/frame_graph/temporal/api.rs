@@ -71,28 +71,10 @@ impl CompiledProductionGraph {
             ));
         }
         super::access::validate_views(&layout, &self.auxiliary_outputs)?;
-        let (graph, mapped) = super::super::assembly::scene::build_with_temporal_resources(
-            config,
-            self.environment,
-            self.environment_batch.as_ref(),
-            self.occlusion,
-            self.mesh_lod,
-            &self.geometry_pages,
-            &self.shadow_families,
-            &self.materials,
-            &self.shadow_casters,
-            &self.shadow_csm,
-            &self.draw_count,
-            &self.auxiliary_outputs,
-            &layout,
-        );
-        super::super::auxiliary::validate_postconditions(&graph, &mapped, &self.auxiliary_outputs)?;
-        super::access::validate_postconditions(&graph, &mapped, &layout)?;
-        self.passes = super::super::compilation::ordered_passes(&graph, &mapped)?;
         self.temporal = layout;
         self.temporal_color = Arc::default();
         self.temporal_color_sources = None;
-        Ok(self)
+        self.recompile(config)
     }
     /// 目录只描述身份，缓存必须另持与这些身份配对的原lease。
     pub fn temporal_layout(&self) -> &Arc<TemporalGraphLayout> {

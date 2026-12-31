@@ -1,6 +1,6 @@
 //! 自动流送的真实候选Copy目录；未完成纹理不是Main采样来源。
 mod access;
-pub(in crate::production::frame_graph) use access::extend as extend_for_occlusion_query;
+pub(in crate::production::frame_graph) use access::extend;
 mod api;
 use super::{MaterialGraphTexture, MaterialGraphTextureFormat, ProductionGraphError};
 use std::{collections::HashSet, sync::Arc};

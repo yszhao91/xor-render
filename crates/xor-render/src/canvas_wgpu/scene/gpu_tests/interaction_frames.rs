@@ -64,10 +64,7 @@ fn emission_and_interaction_are_independent_in_all_production_instance_paths() {
             renderer.set_assets(&assets);
             renderer.set_scene(&scene);
             let initial = pixels(&mut renderer, &device, &queue);
-            assert_eq!(
-                renderer.diagnostics().capabilities.instance_abi_version,
-                if storage { 9 } else { 7 }
-            );
+            super::instance_storage::assert_layout(&renderer, storage);
             assert!(!renderer.scene.mesh.has_highlight_edges());
             let base = super::hdr_probe::capture(&renderer, &device, &queue, config);
             assert!(initial == base.final_image, "真实发光不能添加高亮边线");
@@ -104,7 +101,10 @@ fn emission_and_interaction_are_independent_in_all_production_instance_paths() {
                         + d.uploaded_material_parameter_bytes,
                     0
                 );
-                assert_eq!(d.uploaded_instance_bytes, if storage { 32 } else { 144 });
+                assert_eq!(
+                    d.uploaded_instance_bytes,
+                    super::instance_storage::interaction_stride(storage)
+                );
                 assert_eq!(d.instance_records_updated, 1);
                 assert!(renderer.scene.mesh.has_highlight_edges());
                 assert_eq!(renderer.scene_snapshot.objects[0].material, material);

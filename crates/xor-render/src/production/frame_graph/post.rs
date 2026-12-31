@@ -6,8 +6,25 @@ pub(super) fn attach(
     graph: &mut RenderGraph,
     mapped: &mut Vec<(PassId, ProductionPass)>,
     attachments: resources::Attachments,
+    bloom: bool,
     mode: SpatialAaMode,
 ) {
+    if bloom {
+        let (a, b) = (attachments.bloom_a, attachments.bloom_b);
+        for (pass, input, output) in [
+            (ProductionPass::BloomExtract, attachments.hdr, a),
+            (ProductionPass::BloomBlurHorizontal, a, b),
+            (ProductionPass::BloomBlurVertical, b, a),
+        ] {
+            add_pass(
+                graph,
+                mapped,
+                pass,
+                vec![(input, AccessMode::Read)],
+                vec![(output, AccessMode::Write)],
+            );
+        }
+    }
     let color_inputs = vec![
         (attachments.hdr, AccessMode::Read),
         (attachments.bloom_a, AccessMode::Read),

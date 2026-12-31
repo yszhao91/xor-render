@@ -40,35 +40,8 @@ impl CompiledProductionGraph {
                 "灯目录不能改变主图采样配置".into(),
             ));
         }
-        let (graph, mapped) = fg::assembly::scene::build_with_local_light_directory_resources(
-            config,
-            self.environment,
-            self.environment_batch.as_ref(),
-            self.occlusion,
-            self.mesh_lod,
-            &self.geometry_pages,
-            &self.shadow_families,
-            &self.materials,
-            &self.shadow_casters,
-            &self.shadow_csm,
-            &self.draw_count,
-            &self.auxiliary_outputs,
-            &self.temporal,
-            &self.temporal_color,
-            self.temporal_color_sources,
-            &layout,
-        );
-        fg::auxiliary::validate_postconditions(&graph, &mapped, &self.auxiliary_outputs)?;
-        fg::temporal::access::validate_postconditions(&graph, &mapped, &self.temporal)?;
-        fg::temporal::color::access::validate_postconditions(
-            &graph,
-            &mapped,
-            &self.temporal_color,
-            self.temporal_color_sources,
-        )?;
-        self.passes = super::super::compilation::ordered_passes(&graph, &mapped)?;
         self.local_light_directory = layout;
-        Ok(self)
+        self.recompile(config)
     }
     /// 稳定比较actual descriptor，不逐帧遍历灯源或资产。
     pub fn local_light_directory_layout(&self) -> &Arc<LocalLightDirectoryGraphLayout> {

@@ -1,6 +1,6 @@
 //! 最后扩展完整联合图；保留既有环境/LOD/Count/阴影/时域/灯目录。
 use super::*;
-use crate::production::frame_graph::{self as fg, CompiledProductionGraph, ProductionGraphError};
+use crate::production::frame_graph::{CompiledProductionGraph, ProductionGraphError};
 use std::sync::Arc;
 impl GlassGraphLayout {
     /// 参数只能来自同帧提前获准的实际票据；Disabled必须使用Default。
@@ -45,29 +45,9 @@ impl CompiledProductionGraph {
     ) -> Result<Self, ProductionGraphError> {
         super::validation::validate(&layout)?;
         super::validation::sources(&layout, sources, config.scene_msaa.sample_count())?;
-        let (graph, mapped) = fg::assembly::scene::build_with_local_light_directory_resources(
-            config,
-            self.environment,
-            self.environment_batch.as_ref(),
-            self.occlusion,
-            self.mesh_lod,
-            &self.geometry_pages,
-            &self.shadow_families,
-            &self.materials,
-            &self.shadow_casters,
-            &self.shadow_csm,
-            &self.draw_count,
-            &self.auxiliary_outputs,
-            &self.temporal,
-            &self.temporal_color,
-            self.temporal_color_sources,
-            &self.local_light_directory,
-        );
-        let (graph, mapped) = super::access::extend(graph, mapped, &layout, sources)?;
-        self.passes = super::super::compilation::ordered_passes(&graph, &mapped)?;
         self.glass = layout;
         self.glass_sources = sources;
-        Ok(self)
+        self.recompile(config)
     }
     pub fn glass_layout(&self) -> &Arc<GlassGraphLayout> {
         &self.glass

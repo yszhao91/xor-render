@@ -1,6 +1,6 @@
 //! 动态顶点图资源采用实际配对票据和范围；账本局部身份不跨域伪比较。
 mod access;
-pub(super) use access::extend as extend_for_screen_ao;
+pub(super) use access::extend;
 mod api;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SkinningGraphLedger {

@@ -2,6 +2,33 @@
 use super::*;
 use crate::canvas_wgpu::CanvasRenderError;
 
+/// 交互只写一条对象元数据或一条直接属性，步长另由布局用例独立锁定。
+pub(super) fn interaction_stride(storage: bool) -> u64 {
+    if storage {
+        super::super::gpu_scene::TABLE_STRIDES[3]
+    } else {
+        super::super::instance_binding::INSTANCE_STRIDE
+    }
+}
+
+/// 独立核对实际绑定、诊断和字节步长。对象元数据含独立的 16 B 覆盖种子。
+pub(super) fn assert_layout(renderer: &WgpuCanvasRenderer, storage: bool) {
+    let capabilities = &renderer.diagnostics().capabilities;
+    assert_eq!(
+        renderer.scene.instance_buffers.storage_buffers().is_some(),
+        storage
+    );
+    if storage {
+        assert_eq!(capabilities.instance_data_access, "storage_buffer");
+        assert_eq!(capabilities.instance_abi_version, 11);
+        assert_eq!(super::super::gpu_scene::TABLE_STRIDES, [112, 16, 16, 48]);
+    } else {
+        assert_eq!(capabilities.instance_data_access, "vertex_attributes");
+        assert_eq!(capabilities.instance_abi_version, 7);
+        assert_eq!(super::super::instance_binding::INSTANCE_STRIDE, 144);
+    }
+}
+
 fn scene() -> CanvasSceneSnapshot {
     CanvasSceneSnapshot {
         lights: vec![crate::canvas_scene::CanvasSceneLight::new(
@@ -33,11 +60,7 @@ fn storage_instances_match_direct_attribute_fallback_images() {
     let (storage_device, storage_queue) = device(false);
     let mut storage = WgpuCanvasRenderer::new(&storage_device, FORMAT, 1);
     storage.set_scene(&snapshot);
-    assert_eq!(
-        storage.diagnostics().capabilities.instance_data_access,
-        "storage_buffer"
-    );
-    assert_eq!(storage.diagnostics().capabilities.instance_abi_version, 8);
+    assert_layout(&storage, true);
     let texture = render_frame(&mut storage, &storage_device, &storage_queue);
     let expected = super::image::pixels(&texture, &storage_device, &storage_queue);
     assert!(expected
@@ -52,11 +75,7 @@ fn storage_instances_match_direct_attribute_fallback_images() {
     };
     let (device, queue) = device_with_limits(false, Some(limits));
     let mut fallback = WgpuCanvasRenderer::new(&device, FORMAT, 1);
-    assert_eq!(
-        fallback.diagnostics().capabilities.instance_data_access,
-        "vertex_attributes"
-    );
-    assert_eq!(fallback.diagnostics().capabilities.instance_abi_version, 6);
+    assert_layout(&fallback, false);
     fallback.set_scene(&snapshot);
     let texture = render_frame(&mut fallback, &device, &queue);
     let actual = super::image::pixels(&texture, &device, &queue);

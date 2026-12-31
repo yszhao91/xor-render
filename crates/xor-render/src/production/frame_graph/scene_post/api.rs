@@ -12,20 +12,7 @@ impl CompiledProductionGraph {
         config: crate::production::ProductionRendererConfig,
         layout: Arc<ScenePostGraphLayout>,
     ) -> Result<Self, ProductionGraphError> {
-        if layout.enabled()
-            && (!self.auxiliary_outputs.enabled()
-                || !self
-                    .auxiliary_outputs
-                    .accesses()
-                    .iter()
-                    .any(|a| a.role == crate::production::AuxiliaryGraphRole::Depth))
-        {
-            return Err(ProductionGraphError::InvalidGraph(
-                "ScenePost缺真实解析深度producer".into(),
-            ));
-        }
         self.scene_post = layout;
-        let particles = self.particles.clone();
-        self.with_particle_resources(config, particles)
+        self.recompile(config)
     }
 }

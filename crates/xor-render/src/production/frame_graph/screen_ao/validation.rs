@@ -3,7 +3,7 @@ use super::*;
 use crate::production::frame_graph::{
     AuxiliaryGraphFormat as F, AuxiliaryGraphLayout, ProductionGraphError,
 };
-pub(super) fn validate(
+pub(in crate::production::frame_graph) fn validate(
     layout: &ScreenAoGraphLayout,
     aux: &AuxiliaryGraphLayout,
 ) -> Result<(), ProductionGraphError> {

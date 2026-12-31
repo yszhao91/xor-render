@@ -271,34 +271,13 @@ pub(in crate::production::frame_graph) fn build_with_scene_post_resources(
         auxiliary,
         attachments.hdr,
     );
-    if config.bloom.enabled {
-        for (pass, input, output) in [
-            (
-                ProductionPass::BloomExtract,
-                attachments.hdr,
-                attachments.bloom_a,
-            ),
-            (
-                ProductionPass::BloomBlurHorizontal,
-                attachments.bloom_a,
-                attachments.bloom_b,
-            ),
-            (
-                ProductionPass::BloomBlurVertical,
-                attachments.bloom_b,
-                attachments.bloom_a,
-            ),
-        ] {
-            add_pass(
-                &mut graph,
-                &mut mapped,
-                pass,
-                vec![(input, AccessMode::Read)],
-                vec![(output, AccessMode::Write)],
-            );
-        }
-    }
-    fg::post::attach(&mut graph, &mut mapped, attachments, config.spatial_aa);
+    fg::post::attach(
+        &mut graph,
+        &mut mapped,
+        attachments,
+        config.bloom.enabled,
+        config.spatial_aa,
+    );
     fg::temporal::access::attach_capture(
         &mut graph,
         &mut mapped,

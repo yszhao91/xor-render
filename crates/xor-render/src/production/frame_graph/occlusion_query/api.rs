@@ -32,11 +32,8 @@ impl CompiledProductionGraph {
                 ));
             }
         }
-        let (g, m) = self.rebuild_before_occlusion_query(config)?;
-        let (g, m) = super::access::extend(g, m, &layout)?;
-        self.passes = super::super::compilation::ordered_passes(&g, &m)?;
         self.occlusion_queries = layout;
-        Ok(self)
+        self.recompile(config)
     }
     pub fn occlusion_query_layout(&self) -> &Arc<OcclusionQueryGraphLayout> {
         &self.occlusion_queries

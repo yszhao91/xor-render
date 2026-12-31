@@ -1,8 +1,7 @@
 //! 旧入口固定Disabled；新入口只接受已准入producer的真实状态。
 use super::{
-    compilation, CompiledProductionGraph, EnvironmentBatchGraphPlan, EnvironmentBatchScope,
-    EnvironmentGraphState, MeshLodGraphState, OcclusionGraphState, ProductionGraphError,
-    ProductionPass, ProductionRendererConfig,
+    CompiledProductionGraph, EnvironmentBatchGraphPlan, EnvironmentGraphState, MeshLodGraphState,
+    OcclusionGraphState, ProductionGraphError, ProductionPass, ProductionRendererConfig,
 };
 
 impl CompiledProductionGraph {
@@ -43,7 +42,7 @@ impl CompiledProductionGraph {
         occlusion: OcclusionGraphState,
         mesh_lod: MeshLodGraphState,
     ) -> Result<Self, ProductionGraphError> {
-        compilation::compile(config, environment, occlusion, mesh_lod)
+        Self::compile_with_geometry(config, environment, occlusion, mesh_lod, Default::default())
     }
 
     pub fn environment_state(&self) -> EnvironmentGraphState {
@@ -83,14 +82,13 @@ impl CompiledProductionGraph {
         occlusion: OcclusionGraphState,
         mesh_lod: MeshLodGraphState,
     ) -> Result<Self, ProductionGraphError> {
-        plan.validate()?;
-        let state = EnvironmentGraphState::Bounded {
-            active_version_id: plan.active_version_id,
-            candidate_generation: plan.candidate_generation,
-            batch_id: plan.batch_id,
-            cook_required: plan.scope == EnvironmentBatchScope::Cook,
-        };
-        compilation::compile_batch(config, state, Some(plan), occlusion, mesh_lod)
+        Self::compile_with_environment_batch_and_geometry(
+            config,
+            plan,
+            occlusion,
+            mesh_lod,
+            Default::default(),
+        )
     }
 
     pub fn environment_batch(&self) -> Option<&EnvironmentBatchGraphPlan> {

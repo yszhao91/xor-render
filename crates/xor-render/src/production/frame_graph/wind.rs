@@ -1,8 +1,6 @@
 //! 提交Prelude写入的真实静态Uniform；实际Raster读取同paid allocation。
 #[cfg(feature = "wgpu-backend")]
 use super::{CompiledProductionGraph, ProductionGraphError};
-#[cfg(feature = "wgpu-backend")]
-use std::sync::Arc;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct WindGraphBuffer {
     pub allocation_id: u64,
@@ -33,8 +31,6 @@ impl CompiledProductionGraph {
             }
         }
         self.wind = layout;
-        // 唯一最后重建路径已保Glass/Sheen/Skin/AO/Local/AST/M2/HISM/HLOD/Probe/GI。
-        let lightmaps: Arc<_> = self.lightmaps.clone();
-        self.with_lightmap_resources(config, lightmaps)
+        self.recompile(config)
     }
 }

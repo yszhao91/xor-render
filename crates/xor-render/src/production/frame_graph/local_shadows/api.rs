@@ -110,37 +110,8 @@ impl CompiledProductionGraph {
         if !layout.enabled() && !self.local_shadows.enabled() {
             return Ok(self);
         }
-        let (g, m) = fg::assembly::scene::build_with_local_light_directory_resources(
-            config,
-            self.environment,
-            self.environment_batch.as_ref(),
-            self.occlusion,
-            self.mesh_lod,
-            &self.geometry_pages,
-            &self.shadow_families,
-            &self.materials,
-            &self.shadow_casters,
-            &self.shadow_csm,
-            &self.draw_count,
-            &self.auxiliary_outputs,
-            &self.temporal,
-            &self.temporal_color,
-            self.temporal_color_sources,
-            &self.local_light_directory,
-        );
-        let (g, m) = fg::glass::extend_for_screen_ao(g, m, &self.glass, self.glass_sources)?;
-        let (g, m) = fg::sheen::extend(g, m, &self.sheen)?;
-        let (g, m) = fg::skinning::extend_for_screen_ao(g, m, &self.skinning)?;
-        let (g, m) = fg::screen_ao::extend_for_local_shadows(
-            g,
-            m,
-            &self.screen_ao,
-            &self.auxiliary_outputs,
-        )?;
-        let (g, m) = super::access::extend(g, m, &layout, &self.materials)?;
-        self.passes = super::super::compilation::ordered_passes(&g, &m)?;
         self.local_shadows = layout;
-        Ok(self)
+        self.recompile(config)
     }
     pub fn local_shadow_layout(&self) -> &Arc<LocalShadowGraphLayout> {
         &self.local_shadows

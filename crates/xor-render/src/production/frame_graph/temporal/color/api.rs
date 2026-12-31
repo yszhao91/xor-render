@@ -79,30 +79,9 @@ impl CompiledProductionGraph {
             &self.temporal,
             config.scene_msaa.sample_count(),
         )?;
-        let (graph, mapped) = fg::assembly::scene::build_with_temporal_color_resources(
-            config,
-            self.environment,
-            self.environment_batch.as_ref(),
-            self.occlusion,
-            self.mesh_lod,
-            &self.geometry_pages,
-            &self.shadow_families,
-            &self.materials,
-            &self.shadow_casters,
-            &self.shadow_csm,
-            &self.draw_count,
-            &self.auxiliary_outputs,
-            &self.temporal,
-            &layout,
-            sources,
-        );
-        fg::auxiliary::validate_postconditions(&graph, &mapped, &self.auxiliary_outputs)?;
-        fg::temporal::access::validate_postconditions(&graph, &mapped, &self.temporal)?;
-        super::access::validate_postconditions(&graph, &mapped, &layout, sources)?;
-        self.passes = super::super::super::compilation::ordered_passes(&graph, &mapped)?;
         self.temporal_color = layout;
         self.temporal_color_sources = sources;
-        Ok(self)
+        self.recompile(config)
     }
     /// 目录只描述身份；后端缓存另持所有相同票据，不以Arc目录充当GPU owner。
     pub fn temporal_color_layout(&self) -> &Arc<TemporalColorGraphLayout> {

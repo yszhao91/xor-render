@@ -20,37 +20,32 @@ impl CompiledProductionGraph {
         count: Arc<DrawCountGraphLayout>,
     ) -> Result<Self, ProductionGraphError> {
         count.validate(config, mesh_lod)?;
-        let mut compiled = Self::compile_with_shadow_csm_resources(
-            config,
+        casters.validate(config.shadows_enabled())?;
+        csm.validate(config, &shadows, &casters)?;
+        if casters.enabled()
+            && (casters.family_count as usize != shadows.len()
+                || shadows
+                    .iter()
+                    .any(|f| f.cascade_count != casters.cascade_count))
+        {
+            return Err(ProductionGraphError::InvalidGraph(
+                "caster routes与实际shadow族/层不一致".into(),
+            ));
+        }
+        Self {
             environment,
-            batch,
+            environment_batch: batch,
             occlusion,
             mesh_lod,
-            geometry,
-            shadows,
+            geometry_pages: geometry,
+            shadow_families: shadows,
             materials,
-            casters,
-            csm,
-        )?;
-        if !count.enabled() {
-            return Ok(compiled);
+            shadow_casters: casters,
+            shadow_csm: csm,
+            draw_count: count,
+            ..super::super::empty::graph()
         }
-        let (graph, mapped) = super::super::assembly::scene::build_with_draw_count_resources(
-            config,
-            compiled.environment,
-            compiled.environment_batch.as_ref(),
-            compiled.occlusion,
-            compiled.mesh_lod,
-            &compiled.geometry_pages,
-            &compiled.shadow_families,
-            &compiled.materials,
-            &compiled.shadow_casters,
-            &compiled.shadow_csm,
-            &count,
-        );
-        compiled.passes = super::super::compilation::ordered_passes(&graph, &mapped)?;
-        compiled.draw_count = count;
-        Ok(compiled)
+        .compile_inputs(config)
     }
 
     /// 纯缓存key；GPU句柄和凭证仍由相同Count owner持有。

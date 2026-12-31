@@ -27,18 +27,5 @@ pub struct ScreenAoGraphLayout {
     uniform: Option<ScreenAoGraphUniform>,
 }
 
-/// 局部影末尾装配借同已准入AO目录，完整保留原Surface→AO→主图依赖。
-pub(in crate::production::frame_graph) fn extend_for_local_shadows(
-    graph: crate::RenderGraph,
-    mapped: Vec<(crate::PassId, super::ProductionPass)>,
-    layout: &ScreenAoGraphLayout,
-    auxiliary: &super::AuxiliaryGraphLayout,
-) -> Result<
-    (
-        crate::RenderGraph,
-        Vec<(crate::PassId, super::ProductionPass)>,
-    ),
-    super::ProductionGraphError,
-> {
-    access::extend(graph, mapped, layout, auxiliary)
-}
+pub(super) use access::extend;
+pub(super) use validation::validate;

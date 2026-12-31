@@ -136,7 +136,7 @@ fn temporal_capture_preserves_actual_lod_count_and_surface_readers_and_gap_remov
         .unwrap(),
     );
     let temporal = Arc::new(TemporalGraphLayout::new(true, 1, owned(), Some(params())).unwrap());
-    let (graph, mapped) = super::super::assembly::scene::build_with_temporal_resources(
+    let (graph, mapped) = super::super::assembly::scene::build_with_scene_post_resources(
         config,
         EnvironmentGraphState::Legacy,
         None,
@@ -150,6 +150,10 @@ fn temporal_capture_preserves_actual_lod_count_and_surface_readers_and_gap_remov
         &count,
         &auxiliary,
         &temporal,
+        &Default::default(),
+        None,
+        &Default::default(),
+        &Default::default(),
     );
     super::access::validate_views(&temporal, &auxiliary).unwrap();
     super::access::validate_postconditions(&graph, &mapped, &temporal).unwrap();

@@ -16,22 +16,30 @@ impl CompiledProductionGraph {
         materials: Arc<MaterialGraphLayout>,
         casters: Arc<ShadowCasterGraphLayout>,
     ) -> Result<Self, ProductionGraphError> {
-        // 环境的版本化访问合同仍由原入口解释，避免第二套Bounded规则。
-        let base = Self::compile_with_material_resources(
-            config,
+        casters.validate(config.shadows_enabled())?;
+        if casters.enabled()
+            && (usize::try_from(casters.family_count).ok() != Some(shadows.len())
+                || shadows
+                    .iter()
+                    .any(|family| family.cascade_count != casters.cascade_count)
+                || casters.cascade_count > 1)
+        {
+            return Err(ProductionGraphError::InvalidGraph(
+                "caster输出族数与实际ShadowFamily不一致".into(),
+            ));
+        }
+        Self {
             environment,
-            batch,
+            environment_batch: batch,
             occlusion,
             mesh_lod,
-            geometry,
-            shadows,
+            geometry_pages: geometry,
+            shadow_families: shadows,
             materials,
-        )?;
-        if !casters.enabled() {
-            casters.validate(config.shadows_enabled())?;
-            return Ok(base);
+            shadow_casters: casters,
+            ..super::super::empty::graph()
         }
-        super::super::compilation::compile_shadow_caster_resources(config, base, casters)
+        .compile_inputs(config)
     }
     /// 纯图身份不替代buffer/lease所有权；实际所有者由renderer和旧host共同保留。
     pub fn shadow_caster_layout(&self) -> &Arc<ShadowCasterGraphLayout> {

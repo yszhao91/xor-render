@@ -26,6 +26,9 @@ pub(in crate::production::frame_graph) fn extend(
     layout: &ReflectionProbeGraphLayout,
 ) -> Result<(RenderGraph, Vec<(PassId, K)>), ProductionGraphError> {
     super::validation::validate(layout)?;
+    if layout.samples.is_empty() && layout.writes.is_empty() && layout.cook.is_empty() {
+        return Ok((old, mapped));
+    }
     let mut graph = RenderGraph::new();
     let mut ids = std::collections::HashMap::new();
     let mut resources = old.resources().cloned().collect::<Vec<_>>();

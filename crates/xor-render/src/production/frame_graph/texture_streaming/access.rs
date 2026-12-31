@@ -11,6 +11,9 @@ pub(in crate::production::frame_graph) fn extend(
     layout: &TextureStreamingGraphLayout,
     materials: &MaterialGraphLayout,
 ) -> Result<(RenderGraph, Vec<(PassId, ProductionPass)>), ProductionGraphError> {
+    if layout.writes().is_empty() {
+        return Ok((old, mapped));
+    }
     let mut graph = RenderGraph::new();
     let mut ids = HashMap::new();
     let mut resources = old.resources().cloned().collect::<Vec<_>>();

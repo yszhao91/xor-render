@@ -1,4 +1,4 @@
-//! ABI v8对象四表/Fragment参数与ABI v6属性；绑定强持逐视图Uniform原owner。
+//! 对象四表和片元参数或直接属性绑定，保留逐视图 Uniform 的所有权。
 
 use super::{ScenePipelines, SCENE_PARAMS_SIZE};
 use crate::canvas_wgpu::resource_budget::ResourceLease;

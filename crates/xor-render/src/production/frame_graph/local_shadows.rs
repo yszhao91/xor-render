@@ -7,4 +7,4 @@ pub use types::{
 };
 
 // 自动流送在所有既有域之后重接同一完整图。
-pub(in crate::production::frame_graph) use access::extend as extend_for_texture_streaming;
+pub(in crate::production::frame_graph) use access::extend;

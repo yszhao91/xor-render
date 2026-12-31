@@ -1,7 +1,6 @@
 //! 玻璃单层不透明背景的实际目录；描述不能替代后端成对owner。
 mod access;
-pub(super) use access::extend as extend_skin_base;
-pub(in crate::production::frame_graph) use access::extend as extend_for_screen_ao;
+pub(in crate::production::frame_graph) use access::extend;
 mod api;
 #[cfg(test)]
 mod tests;

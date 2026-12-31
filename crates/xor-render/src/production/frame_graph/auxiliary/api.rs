@@ -71,28 +71,13 @@ impl CompiledProductionGraph {
                 "辅助源采样数必须与获准主图配置一致".into(),
             ));
         }
-        let (graph, mapped) = super::super::assembly::scene::build_with_auxiliary_resources(
-            config,
-            self.environment,
-            self.environment_batch.as_ref(),
-            self.occlusion,
-            self.mesh_lod,
-            &self.geometry_pages,
-            &self.shadow_families,
-            &self.materials,
-            &self.shadow_casters,
-            &self.shadow_csm,
-            &self.draw_count,
-            &layout,
-        );
-        super::access::validate_postconditions(&graph, &mapped, &layout)?;
-        self.passes = super::super::compilation::ordered_passes(&graph, &mapped)?;
+        super::super::screen_ao::validate(&self.screen_ao, &layout)?;
         self.auxiliary_outputs = layout;
-        // Temporal属于最后一次联合扩展，替换附件后须由同版计划重新接入。
+        // 替换附件需要本帧重新接入运动和颜色历史。
         self.temporal = Arc::default();
         self.temporal_color = Arc::default();
         self.temporal_color_sources = None;
-        Ok(self)
+        self.recompile(config)
     }
 
     /// 图缓存比较完整实际附件目录，不能只比较请求位或viewport数量。

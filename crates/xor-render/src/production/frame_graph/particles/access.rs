@@ -2,7 +2,7 @@
 use super::*;
 use crate::production::frame_graph::{self as fg, ProductionPass as P};
 use crate::{AccessMode as A, PassId, RenderGraph, ResourceDesc, ResourceId, ResourceType};
-pub(super) fn extend(
+pub(in crate::production::frame_graph) fn extend(
     old: RenderGraph,
     mapped: Vec<(PassId, P)>,
     layout: &ParticleGraphLayout,

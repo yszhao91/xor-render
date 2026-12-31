@@ -37,6 +37,9 @@ pub(in crate::production::frame_graph) fn extend(
     layout: &SheenGraphLayout,
 ) -> Result<(RenderGraph, Vec<(PassId, K)>), ProductionGraphError> {
     super::validation::validate(layout)?;
+    if layout.cook.is_none() && layout.samples.is_none() {
+        return Ok((old, mapped));
+    }
     let mut graph = RenderGraph::new();
     let mut ids = HashMap::new();
     let mut resources = old.resources().cloned().collect::<Vec<_>>();

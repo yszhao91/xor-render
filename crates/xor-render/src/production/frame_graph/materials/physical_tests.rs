@@ -22,7 +22,7 @@ fn layout(fresh: bool) -> MaterialGraphLayout {
     for slot in 0..5 {
         row[12 + slot * 8] = 1f32.to_bits();
         row[17 + slot * 8] = 1f32.to_bits();
-        row[52+slot*4..56+slot*4].copy_from_slice(&[4,4,3,0]);
+        row[52 + slot * 4..56 + slot * 4].copy_from_slice(&[4, 4, 3, 0]);
     }
     MaterialGraphLayout {
         textures: Arc::from([texture("a"), texture("b")]),
@@ -99,8 +99,7 @@ fn physical_alias_full_copy_initializes_main_and_both_shadow_readers() {
     let layout = layout(true);
     validate(&layout).unwrap();
     let (g, m) = graph(&layout);
-    let (mut g, _) =
-        fg::local_shadows::extend_for_texture_streaming(g, m, &local(), &layout).unwrap();
+    let (mut g, _) = fg::local_shadows::extend(g, m, &local(), &layout).unwrap();
     let id = root(&g);
     for name in ["HdrForward", "ShadowMap", "LocalShadowMap"] {
         reads(&g, name, id);
@@ -130,7 +129,7 @@ fn physical_alias_full_copy_initializes_main_and_both_shadow_readers() {
 fn cancelled_full_copy_replay_writes_the_ready_alias_root_and_preserves_orphan_target() {
     let layout = layout(false);
     let (g, m) = graph(&layout);
-    let (g, m) = fg::local_shadows::extend_for_texture_streaming(g, m, &local(), &layout).unwrap();
+    let (g, m) = fg::local_shadows::extend(g, m, &local(), &layout).unwrap();
     let t = |id| fg::TextureStreamingGraphTexture {
         allocation_id: id,
         logical_bytes: 84,
@@ -139,7 +138,7 @@ fn cancelled_full_copy_replay_writes_the_ready_alias_root_and_preserves_orphan_t
         format: MaterialGraphTextureFormat::Rgba8UnormSrgb,
     };
     let writes = fg::TextureStreamingGraphLayout::new(vec![t(7), t(99)]).unwrap();
-    let (g, _) = fg::texture_streaming::extend_for_occlusion_query(g, m, &writes, &layout).unwrap();
+    let (g, _) = fg::texture_streaming::extend(g, m, &writes, &layout).unwrap();
     let id = root(&g);
     let upload = g.passes().find(|p| p.name == "SceneUpload").unwrap();
     assert_eq!(
@@ -180,7 +179,7 @@ fn joint_new_upload_and_replay_have_one_copy_boundary_and_descriptor_mismatch_re
     };
     let writes = fg::TextureStreamingGraphLayout::new(vec![replay]).unwrap();
     let (g, m) = graph(&layout);
-    let (g, _) = fg::texture_streaming::extend_for_occlusion_query(g, m, &writes, &layout).unwrap();
+    let (g, _) = fg::texture_streaming::extend(g, m, &writes, &layout).unwrap();
     let uploads = g
         .passes()
         .filter(|p| p.name == "SceneUpload")
@@ -195,7 +194,7 @@ fn joint_new_upload_and_replay_have_one_copy_boundary_and_descriptor_mismatch_re
     }])
     .unwrap();
     let (g, m) = graph(&layout);
-    assert!(fg::texture_streaming::extend_for_occlusion_query(g, m, &bad, &layout).is_err());
+    assert!(fg::texture_streaming::extend(g, m, &bad, &layout).is_err());
 }
 #[test]
 fn physical_alias_wrong_root_unproved_new_resource_and_duplicate_allocation_are_rejected() {

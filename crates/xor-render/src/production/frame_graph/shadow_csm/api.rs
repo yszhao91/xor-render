@@ -17,19 +17,7 @@ impl CompiledProductionGraph {
         casters: Arc<ShadowCasterGraphLayout>,
         csm: Arc<ShadowCsmGraphLayout>,
     ) -> Result<Self, ProductionGraphError> {
-        casters.validate(config.shadows_enabled())?;
-        csm.validate(config, &shadows, &casters)?;
-        if casters.enabled()
-            && (casters.family_count as usize != shadows.len()
-                || shadows
-                    .iter()
-                    .any(|f| f.cascade_count != casters.cascade_count))
-        {
-            return Err(ProductionGraphError::InvalidGraph(
-                "caster routes与实际shadow族/层不一致".into(),
-            ));
-        }
-        let mut compiled = Self::compile_with_material_resources(
+        Self::compile_with_draw_count_resources(
             config,
             environment,
             batch,
@@ -38,26 +26,10 @@ impl CompiledProductionGraph {
             geometry,
             shadows,
             materials,
-        )?;
-        if !casters.enabled() && !csm.enabled() {
-            return Ok(compiled);
-        }
-        let (graph, mapped) = super::super::assembly::build_with_shadow_csm_resources(
-            config,
-            compiled.environment,
-            compiled.environment_batch.as_ref(),
-            compiled.occlusion,
-            compiled.mesh_lod,
-            &compiled.geometry_pages,
-            &compiled.shadow_families,
-            &compiled.materials,
-            &casters,
-            &csm,
-        );
-        compiled.passes = super::super::compilation::ordered_passes(&graph, &mapped)?;
-        compiled.shadow_casters = casters;
-        compiled.shadow_csm = csm;
-        Ok(compiled)
+            casters,
+            csm,
+            Arc::default(),
+        )
     }
     /// 纯图key只描述访问，真实paired owners由renderer/旧命令持有。
     pub fn shadow_csm_layout(&self) -> &Arc<ShadowCsmGraphLayout> {

@@ -1,8 +1,7 @@
 //! M2当前帧实际HZB/参数目录；不持第二份Scene、view或GPU资源权威。
 mod access;
-pub(super) use access::extend as extend_for_spatial_coarse;
+pub(super) use access::extend;
 mod api;
-mod compilation;
 mod validation;
 use std::sync::Arc;
 /// 与实际M1同账本的R32Float全mip分配。

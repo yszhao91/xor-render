@@ -58,7 +58,7 @@ fn interaction_metadata_preserves_frame_versions_and_object_identity() {
                 super::frame_snapshots::encode(&mut renderer, &device, &queue);
             assert_eq!(
                 renderer.diagnostics().uploaded_instance_bytes,
-                if storage { 32 } else { 144 }
+                super::instance_storage::interaction_stride(storage)
             );
             scene.objects[0].hovered = true;
             let first_scene = scene.clone();

@@ -60,18 +60,4 @@ impl SpatialCoarseGraphLayout {
     }
 }
 
-/// HLOD最后扩展保留原同帧root Copy/Traverse声明。
-pub(in crate::production::frame_graph) fn extend_for_hlod(
-    g: crate::RenderGraph,
-    m: Vec<(crate::PassId, super::ProductionPass)>,
-    layout: &SpatialCoarseGraphLayout,
-) -> Result<
-    (
-        crate::RenderGraph,
-        Vec<(crate::PassId, super::ProductionPass)>,
-    ),
-    super::ProductionGraphError,
-> {
-    access::extend(g, m, layout)
-}
-pub(in crate::production::frame_graph) use access::extend as extend_for_reflection_probes;
+pub(super) use access::extend;

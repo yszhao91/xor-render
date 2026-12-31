@@ -1,4 +1,5 @@
 //! 真实生产入口、同配置独立fresh及持久恢复标记；不替换生产GPU附件。
+pub(super) use super::super::instance_storage::assert_layout;
 use super::*;
 
 pub(super) fn config(staging_bytes: u64) -> ProductionRendererConfig {
@@ -99,18 +100,6 @@ pub(super) fn gpu_device(storage: bool) -> (wgpu::Device, wgpu::Queue) {
             ..Default::default()
         }),
     )
-}
-
-pub(super) fn assert_layout(renderer: &WgpuCanvasRenderer, storage: bool) {
-    assert_eq!(
-        renderer.scene.instance_buffers.storage_buffers().is_some(),
-        storage,
-        "必须实际执行指定实例ABI路径"
-    );
-    assert_eq!(
-        renderer.diagnostics().capabilities.instance_abi_version,
-        if storage { 8 } else { 6 }
-    );
 }
 
 pub(super) fn expanded(base: &CanvasSceneSnapshot, count: usize) -> CanvasSceneSnapshot {

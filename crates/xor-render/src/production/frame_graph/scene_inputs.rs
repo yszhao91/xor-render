@@ -15,8 +15,7 @@ impl super::CompiledProductionGraph {
     ) -> Result<Self, super::ProductionGraphError> {
         self.cloud_volume = allocation;
         self.shelter = shelter;
-        let lightmaps = self.lightmaps.clone();
-        self.with_lightmap_resources(config, lightmaps)
+        self.recompile(config)
     }
 }
 

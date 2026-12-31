@@ -1,6 +1,8 @@
 //! 按真实生产 Pass 装配资源读写；关闭效果仍声明 Shader 实际读取的持久回退。
 
-use super::{EnvironmentGraphState, ProductionPass, ProductionRendererConfig};
+use super::ProductionPass;
+#[cfg(test)]
+use super::{EnvironmentGraphState, ProductionRendererConfig};
 use crate::{AccessMode, PassDesc, PassId, RenderGraph, ResourceId};
 
 #[cfg(test)]
@@ -34,6 +36,7 @@ pub(super) fn build_with_scene_resources(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub(super) fn build_with_material_resources(
     config: ProductionRendererConfig,
     environment: EnvironmentGraphState,
@@ -58,8 +61,10 @@ pub(super) fn build_with_material_resources(
 }
 
 pub(super) mod scene;
+#[cfg(test)]
 pub(super) use scene::build_with_shadow_csm_resources;
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub(super) fn build_with_shadow_caster_resources(
     config: ProductionRendererConfig,
     environment: EnvironmentGraphState,

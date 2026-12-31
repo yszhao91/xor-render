@@ -1,8 +1,9 @@
 //! 四个真实粒子阶段，目录只有同版已预付实际buffer；未知late-source不虚构ID。
 mod access;
+#[cfg(feature = "wgpu-backend")]
 mod api;
 use super::ProductionGraphError;
-pub(super) use api::extend_existing;
+pub(super) use access::extend;
 use std::sync::Arc;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ParticleGraphBuffer {

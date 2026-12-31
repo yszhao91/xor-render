@@ -1,8 +1,7 @@
 //! 实际VB/IB的导入描述；访问范围保守包含整版页，不声称逐页精确访问。
 use super::{
-    compilation, CompiledProductionGraph, EnvironmentBatchGraphPlan, EnvironmentBatchScope,
-    EnvironmentGraphState, MeshLodGraphState, OcclusionGraphState, ProductionGraphError,
-    ProductionRendererConfig,
+    CompiledProductionGraph, EnvironmentBatchGraphPlan, EnvironmentGraphState, MeshLodGraphState,
+    OcclusionGraphState, ProductionGraphError, ProductionRendererConfig,
 };
 use crate::{AccessMode, RenderGraph, ResourceDesc, ResourceId, ResourceType};
 use std::sync::Arc;
@@ -65,18 +64,14 @@ impl CompiledProductionGraph {
         mesh_lod: MeshLodGraphState,
         pages: Arc<[GeometryGraphPage]>,
     ) -> Result<Self, ProductionGraphError> {
-        if matches!(environment, EnvironmentGraphState::Bounded { .. }) {
-            return Err(ProductionGraphError::InvalidGraph(
-                "分帧状态需要真实批访问计划".into(),
-            ));
-        }
-        compilation::compile_batch_with_geometry(
+        Self::compile_with_scene_resources(
             config,
             environment,
             None,
             occlusion,
             mesh_lod,
             pages,
+            Arc::default(),
         )
     }
 
@@ -88,20 +83,14 @@ impl CompiledProductionGraph {
         mesh_lod: MeshLodGraphState,
         pages: Arc<[GeometryGraphPage]>,
     ) -> Result<Self, ProductionGraphError> {
-        plan.validate()?;
-        let environment = EnvironmentGraphState::Bounded {
-            active_version_id: plan.active_version_id,
-            candidate_generation: plan.candidate_generation,
-            batch_id: plan.batch_id,
-            cook_required: plan.scope == EnvironmentBatchScope::Cook,
-        };
-        compilation::compile_batch_with_geometry(
+        Self::compile_with_scene_resources(
             config,
-            environment,
+            EnvironmentGraphState::Legacy,
             Some(plan),
             occlusion,
             mesh_lod,
             pages,
+            Arc::default(),
         )
     }
 
