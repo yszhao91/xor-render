@@ -4,6 +4,8 @@ use crate::canvas_wgpu::uploads::FrameUploadPool;
 use crate::production::{RenderTextureAsset, RenderTextureMip};
 #[path = "texture_upload_io.rs"]
 mod io;
+#[path = "texture_replay.rs"]
+mod replay;
 
 #[test]
 #[ignore = "真实GPU：RGBA8奇数mip跨非8B整除块，后续buffer写入与取消重放逐字节参考"]

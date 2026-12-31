@@ -23,10 +23,9 @@ impl LightmapCache {
                         source,
                         lease.expect("完整Lightmap联合预付凭证"),
                     ));
-                    uploads.retain_resource(owner.lease.clone());
                     uploads.write_lightmap(
                         encoder,
-                        &owner.texture,
+                        (&owner.texture, &owner.lease),
                         owner.source.rgba16f_le(),
                         [owner.source.width(), owner.source.height()],
                     );
