@@ -14,6 +14,7 @@ impl TemporalColorGraphLayout {
         super::validation::validate(active_view_mask, &input, &candidate, uniform)?;
         Ok(Self {
             clouds: false,
+            transport: None,
             active_view_mask,
             input: Some(input),
             candidate: Some(candidate),

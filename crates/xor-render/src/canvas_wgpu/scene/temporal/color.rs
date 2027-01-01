@@ -6,6 +6,8 @@ mod capture;
 mod integration;
 mod owner;
 mod participant;
+mod transport;
+pub(in crate::canvas_wgpu::scene) use transport::enabled as cloud_reconstruction;
 mod plan;
 #[cfg(test)]
 mod tests;
@@ -31,6 +33,9 @@ pub(in crate::canvas_wgpu) struct CloudHistory {
     pub layer: [f32; 4],
     pub phase_m: [f32; 2],
     pub flash: f32,
+    pub sun: [f32; 3],
+    pub surface: [f32; 4],
+    pub steps: u8,
 }
 
 impl super::super::SceneRenderer {
@@ -72,6 +77,9 @@ impl super::super::SceneRenderer {
             ],
             phase_m: super::super::view_params::atmosphere::cloud_phase(sky, seconds),
             flash: sky.lightning_flash,
+            sun: sky.sun_direction_world,
+            surface: [sky.rain, sky.wetness, sky.snow_cover, sky.dust_cover],
+            steps: sky.cloud_view_steps,
         })
     }
 }

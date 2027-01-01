@@ -46,12 +46,29 @@ pub(in crate::production::frame_graph) fn validate_postconditions(
         "temporal_color_candidate_color_{}",
         layout.candidates()[0].allocation_id
     ))?;
+    let mut scratch = color;
+    if let Some([old, now]) = layout.transport {
+        let trace = pass(ProductionPass::CloudTrace).ok_or_else(fail)?;
+        let input = find(format!("temporal_color_cloud_input_{}", old.allocation_id))?;
+        let late = find(format!(
+            "temporal_color_uniform_{}",
+            layout.uniform().ok_or_else(fail)?.allocation_id
+        ))?;
+        scratch = find(format!("temporal_color_cloud_output_{}", now.allocation_id))?;
+        if !trace.inputs.contains(&(input, AccessMode::Read))
+            || !trace.inputs.contains(&(late, AccessMode::Read))
+            || old.extent != now.extent
+            || old.allocation_id == now.allocation_id
+        {
+            return Err(fail());
+        }
+    }
     match pass(ProductionPass::CloudTrace) {
         Some(trace)
             if layout.clouds
                 && trace.id.0 < hdr.id.0
-                && trace.outputs == vec![(color, AccessMode::Write)]
-                && hdr.inputs.contains(&(color, AccessMode::Read)) => {}
+                && trace.outputs == vec![(scratch, AccessMode::Write)]
+                && hdr.inputs.contains(&(scratch, AccessMode::Read)) => {}
         None if !layout.clouds => {}
         _ => return Err(fail()),
     }

@@ -16,7 +16,9 @@ mod view_key;
 
 pub(in crate::canvas_wgpu::scene) use bindings::TemporalBindingsSnapshot;
 pub(in crate::canvas_wgpu) use capture::TemporalCaptureProgram;
-pub(in crate::canvas_wgpu::scene) use color::TemporalColorBindingsSnapshot;
 pub(in crate::canvas_wgpu) use color::TemporalColorInputs;
+pub(in crate::canvas_wgpu::scene) use color::{
+    cloud_reconstruction, TemporalColorBindingsSnapshot,
+};
 pub(in crate::canvas_wgpu) use plan::{SceneTemporalPlan, TemporalFrameInputs};
 pub(in crate::canvas_wgpu::scene) use snapshot::TemporalState;

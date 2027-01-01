@@ -177,14 +177,14 @@ pub(in crate::production::frame_graph) fn build_with_scene_post_resources(
     if config.gpu_local_lights {
         hdr_inputs.extend_from_slice(&lights.hdr);
     }
-    // 明确临时写、HDR采样、再由时序全覆盖的物理顺序。
+    // 读取提交历史或直接积分。独立光程不与 TAA 输出别名。
     if color.clouds {
-        let scratch = color_inputs.candidate[0];
+        let scratch = color_inputs.cloud_target();
         add_pass(
             &mut graph,
             &mut mapped,
             ProductionPass::CloudTrace,
-            vec![],
+            color_inputs.cloud_inputs(),
             vec![(scratch, AccessMode::Write)],
         );
         hdr_inputs.push((scratch, AccessMode::Read));
@@ -206,7 +206,8 @@ pub(in crate::production::frame_graph) fn build_with_scene_post_resources(
                 lighting.extend_from_slice(&lights.hdr);
             }
             if color.clouds {
-                lighting.push((color_inputs.candidate[0], AccessMode::Read));
+                let cloud = color_inputs.cloud_target();
+                lighting.push((cloud, AccessMode::Read));
             }
             inputs.extend(lighting);
         }

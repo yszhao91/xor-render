@@ -10,7 +10,12 @@ const BINDINGS: &str = r#"
 @group(2) @binding(18) var memo_tag:texture_2d<f32>;
 fn memo_scalar(extra:vec3<f32>,key:u32,bit:u32,fallback:f32)->f32 {
     let lane=min(countOneBits(key&(bit-1u)),2u);
-    return select(fallback,extra[lane],(key&bit)!=0u);
+    let endpoint=(key&0x7fffffffu)>=0x40800000u && (key&(bit<<6u))!=0u;
+    return select(select(fallback,1.0-fallback,endpoint),extra[lane],(key&bit)!=0u);
+}
+fn memo_draw(key:u32)->u32 {
+    let value=key&0x7fffffffu;
+    return select((value-0x00800000u)>>6u,(value-0x40800000u)>>12u,value>=0x40800000u);
 }
 "#;
 

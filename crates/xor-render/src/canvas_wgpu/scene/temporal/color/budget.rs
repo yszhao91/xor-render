@@ -2,14 +2,15 @@
 use super::super::budget::overflow;
 use super::abi::UNIFORM_BYTES;
 use crate::canvas_wgpu::{
-    CanvasRenderError,
     resource_budget::{ResourceBudget, ResourceBudgetError, ResourceLease},
+    CanvasRenderError,
 };
 
 #[derive(Clone, Copy)]
 pub(in crate::canvas_wgpu::scene::temporal) struct ColorLayout {
     pub extent: [u32; 2],
     pub texture_bytes: [u64; 4],
+    pub transport: Option<([u32; 2], u64)>,
     pub view_stride: u64,
     pub view_bytes: u64,
 }
@@ -49,13 +50,24 @@ impl ColorLayout {
         Ok(Self {
             extent,
             texture_bytes: [color, scalar, scalar, pixels],
+            transport: None,
             view_stride,
             view_bytes,
         })
     }
+    /// 云光程独占半宽高，右侧预留同帧 256² 云影。小视口及奇数边界不越过宿主。
+    pub(super) fn with_transport(mut self) -> Self {
+        let [w, h] = self.extent;
+        let x = w.div_ceil(2) + if w >= 1024 && h >= 512 { 256 } else { 0 };
+        let y = h.div_ceil(2);
+        // 新尺寸不大于已通过 checked_mul 的宿主颜色面。
+        self.transport = Some(([x, y], u64::from(x) * u64::from(y) * 8));
+        self
+    }
     pub(super) fn target_bytes(self) -> Result<u64, CanvasRenderError> {
         self.texture_bytes
             .into_iter()
+            .chain(self.transport.map(|(_, bytes)| bytes))
             .try_fold(self.view_bytes, |total, bytes| {
                 bytes
                     .checked_mul(2)
@@ -68,6 +80,7 @@ pub(super) struct ColorLeases {
     pub input: [ResourceLease; 4],
     pub candidate: [ResourceLease; 4],
     pub uniform: ResourceLease,
+    pub transport: Option<[ResourceLease; 2]>,
 }
 impl ColorLeases {
     pub(super) fn admit(
@@ -112,6 +125,14 @@ impl ColorLeases {
             input,
             candidate,
             uniform,
+            transport: if let Some((_, bytes)) = layout.transport {
+                Some([
+                    reserve.lease(bytes).map_err(|_| overflow())?,
+                    reserve.lease(bytes).map_err(|_| overflow())?,
+                ])
+            } else {
+                None
+            },
         })
     }
 }

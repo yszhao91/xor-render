@@ -49,6 +49,9 @@ impl OwnedColorTexture {
 #[derive(Clone)]
 pub(in crate::canvas_wgpu::scene::temporal) struct ColorSnapshot {
     pub surfaces: [OwnedColorTexture; 4],
+    pub transport: Option<OwnedColorTexture>,
+    /// 只有全部像素由本帧积分得到时才可作为下一次光程来源。
+    pub traced: bool,
     pub epoch: u64,
     pub extent: [u32; 2],
 }

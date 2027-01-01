@@ -10,9 +10,27 @@ pub(in crate::production::frame_graph) struct ImportedColor {
     input: Vec<ResourceId>,
     pub(in crate::production::frame_graph) candidate: Vec<ResourceId>,
     uniform: Option<ResourceId>,
+    transport: Option<[ResourceId; 2]>,
     reactive_source: Option<ResourceId>,
     reactive: Option<ResourceId>,
 }
+impl ImportedColor {
+    pub(in crate::production::frame_graph) fn cloud_target(&self) -> ResourceId {
+        self.transport
+            .map_or_else(|| self.candidate[0], |pair| pair[1])
+    }
+
+    pub(in crate::production::frame_graph) fn cloud_inputs(&self) -> Vec<(ResourceId, AccessMode)> {
+        match self.transport {
+            Some([old, _]) => vec![
+                (old, AccessMode::Read),
+                (self.uniform.expect("云历史需要时序参数"), AccessMode::Read),
+            ],
+            None => vec![],
+        }
+    }
+}
+
 #[derive(Default)]
 pub(in crate::production::frame_graph) struct ColorCapture {
     pub inputs: Vec<(ResourceId, AccessMode)>,
@@ -74,6 +92,12 @@ pub(in crate::production::frame_graph) fn import(
         .reactive_source
         .map(|d| aux_texture(graph, "reactive_source", d, sources.extent));
     ImportedColor {
+        transport: layout.transport.map(|[a, b]| {
+            [
+                texture(graph, "cloud_input", a, false),
+                texture(graph, "cloud_output", b, false),
+            ]
+        }),
         input,
         candidate,
         uniform,

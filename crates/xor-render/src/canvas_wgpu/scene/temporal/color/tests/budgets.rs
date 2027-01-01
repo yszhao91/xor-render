@@ -5,6 +5,25 @@ use super::super::{
 use crate::canvas_wgpu::resource_budget::ResourceBudget;
 
 #[test]
+fn cloud_pair_charges_odd_edges_and_solar_strip_before_commit() {
+    for (extent, size) in [([7, 5], [4, 3]), ([1025, 513], [769, 257])] {
+        let base = ColorLayout::new(&wgpu::Limits::default(), extent).unwrap();
+        let layout = base.with_transport();
+        let bytes = u64::from(size[0]) * u64::from(size[1]) * 8;
+        assert_eq!(layout.transport, Some((size, bytes)));
+        let total = layout.target_bytes().unwrap();
+        assert_eq!(total, base.target_bytes().unwrap() + bytes * 2);
+        for limit in [total - 1, total] {
+            let (budget, _) = ResourceBudget::with_initial(limit, 0);
+            let leases = ColorLeases::admit(layout, &budget, &mut Default::default());
+            assert_eq!(leases.is_ok(), limit == total);
+            drop(leases);
+            assert_eq!(budget.used_bytes(), 0);
+        }
+    }
+}
+
+#[test]
 fn temporal_color_exact_all_alive_budget_and_last_reader_refund_are_atomic() {
     let layout = ColorLayout::new(&wgpu::Limits::default(), [7, 5]).unwrap();
     let bytes = layout.target_bytes().unwrap();

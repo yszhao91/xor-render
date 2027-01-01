@@ -12,11 +12,12 @@ use crate::{
 
 pub(super) struct CloudPrograms {
     trace: wgpu::RenderPipeline,
+    pub(super) history: Option<wgpu::BindGroupLayout>,
     solar_supported: bool,
     composite: wgpu::RenderPipeline,
     textured: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
-    sampler: wgpu::Sampler,
+    pub(super) sampler: wgpu::Sampler,
 }
 
 impl CloudPrograms {
@@ -26,6 +27,7 @@ impl CloudPrograms {
             include_str!("../../cloud_volume/sun_write.wgsl")
         );
         let source = sky_common() + "\n" + field + include_str!("cloud_pass.wgsl");
+        let source = super::cloud_history::trace_source(source);
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Xor cloud transport"),
             source: wgpu::ShaderSource::Wgsl(
@@ -38,22 +40,24 @@ impl CloudPrograms {
             ty,
             count: None,
         };
+        let entries = [
+            entry(
+                0,
+                wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+            ),
+            entry(
+                1,
+                wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+            ),
+        ];
+        let history = super::cloud_history::layout(device, &entries);
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("Xor sky cloud inputs"),
-            entries: &[
-                entry(
-                    0,
-                    wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                ),
-                entry(
-                    1,
-                    wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                ),
-            ],
+            entries: &entries,
         });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("Xor cloud bilinear"),
@@ -69,11 +73,15 @@ impl CloudPrograms {
             })
         };
         let scene = Some(&pipelines.uniform_layout);
+        let trace_layout = match &history {
+            Some(old) => pso(&[scene, Some(old)]),
+            None => pso(&[scene]),
+        };
         let trace = passes::render_pipeline(
             device,
             "Xor trace clouds",
             &shader,
-            &pso(&[scene]),
+            &trace_layout,
             "vs_sky",
             Some("fs_cloud_trace"),
             &[],
@@ -116,6 +124,7 @@ impl CloudPrograms {
         );
         Self {
             trace,
+            history,
             solar_supported: cloud_volume::solar_supported(&device.limits()),
             textured,
             composite,
@@ -189,7 +198,7 @@ impl SceneRenderer {
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Xor half resolution cloud transport"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: bindings.color.candidate_color().1,
+                view: bindings.color.cloud_target().0,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
@@ -210,6 +219,9 @@ impl SceneRenderer {
             lights.gpu(),
             &[self.view_uniforms.offset(view.output_slot)],
         );
+        if let Some(history) = &bindings.cloud_history {
+            pass.set_bind_group(1, history, &[]);
+        }
         pass.set_viewport(
             0.,
             0.,
@@ -221,7 +233,7 @@ impl SceneRenderer {
         pass.draw(0..3, 0..1);
         let mut work = RenderWorkStats::default();
         work.pipeline_bind_calls += 1;
-        work.resource_bind_calls += 1;
+        work.resource_bind_calls += 1 + u32::from(bindings.cloud_history.is_some());
         work.fullscreen();
         if self.solar_field_active(views) {
             pass.set_viewport(view.rect.width.div_ceil(2) as f32, 0., 256., 256., 0., 1.);

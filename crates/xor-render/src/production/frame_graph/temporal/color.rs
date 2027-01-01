@@ -49,6 +49,8 @@ pub struct TemporalColorGraphSources {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TemporalColorGraphLayout {
     pub(crate) clouds: bool,
+    /// 由同一颜色准入分配的上一帧私有输入及本帧光程候选。
+    pub(crate) transport: Option<[TemporalColorGraphTexture; 2]>,
     active_view_mask: u32,
     input: Option<[TemporalColorGraphTexture; 4]>,
     candidate: Option<[TemporalColorGraphTexture; 4]>,

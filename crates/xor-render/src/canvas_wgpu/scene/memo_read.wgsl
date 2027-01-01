@@ -4,7 +4,7 @@
     let key=bitcast<u32>(tag.z);
     let draw_id=input.interaction_lighting.x>>3u;
     let same_depth=tag.y==input.position.z;
-    let memo_hit=tag.z!=0.0 && same_depth && draw_id==(((key&0x7fffffffu)-0x00800000u)>>6u)
+    let memo_hit=tag.z!=0.0 && same_depth && draw_id==memo_draw(key)
         && (tag.z>0.0)==front && debug_view_mode()==0u && material.flags.w != -2.0;
     var sampled:vec4<f32>;
     var sampled_pbr=vec4<f32>(1.0);

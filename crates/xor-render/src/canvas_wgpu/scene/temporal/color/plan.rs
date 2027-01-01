@@ -7,17 +7,17 @@ use super::{
 };
 use crate::{
     canvas_wgpu::{
-        CanvasRenderError,
         resource_budget::ResourceBudget,
         uploads::{DeferredStagingPlan, FrameUploads},
         views::FrameViewsPlan,
+        CanvasRenderError,
     },
     production::{
         TemporalColorGraphFormat as F, TemporalColorGraphLayout, TemporalColorGraphTexture,
         TemporalGraphBuffer, TemporalGraphBufferUsage,
     },
 };
-use std::sync::{Arc, atomic::AtomicBool};
+use std::sync::{atomic::AtomicBool, Arc};
 
 pub(in crate::canvas_wgpu::scene::temporal) struct TemporalColorPlan {
     layout: ColorLayout,
@@ -45,6 +45,12 @@ impl TemporalColorPlan {
             return Ok(None);
         }
         let layout = ColorLayout::new(&device.limits(), input.host_extent)?;
+        // 额外历史按本帧真实云通道准入。实验开关不改变无云及多视图预算。
+        let layout = if input.cloud.is_some() && super::transport::enabled() {
+            layout.with_transport()
+        } else {
+            layout
+        };
         let leases = ColorLeases::admit(layout, budget, pool)?;
         let staging = uploads.plan_deferred(layout.view_bytes)?;
         let descriptor = |row: &[crate::canvas_wgpu::resource_budget::ResourceLease; 4]| {
@@ -70,6 +76,14 @@ impl TemporalColorPlan {
             reason: error.to_string(),
         })?;
         graph.clouds = input.cloud.is_some();
+        if let (Some(pair), Some((extent, logical_bytes))) = (&leases.transport, layout.transport) {
+            graph.transport = Some(pair.each_ref().map(|lease| TemporalColorGraphTexture {
+                allocation_id: lease.id(),
+                extent,
+                logical_bytes,
+                format: F::Rgba16Float,
+            }));
+        }
         Ok(Some(Self {
             layout,
             leases,
@@ -88,6 +102,7 @@ impl TemporalColorPlan {
             .input
             .iter()
             .chain(&self.leases.candidate)
+            .chain(self.leases.transport.iter().flatten())
             .chain(std::iter::once(&self.leases.uniform))
             .cloned()
             .collect()
@@ -130,14 +145,25 @@ impl TemporalColorPlan {
             .collect::<Vec<_>>()
             .try_into()
             .unwrap();
+        let transport = self.leases.transport.map(|[read, write]| {
+            let extent = self.layout.transport.unwrap().0;
+            [
+                OwnedColorTexture::new(device, extent, formats[0], read, false),
+                OwnedColorTexture::new(device, extent, formats[0], write, true),
+            ]
+        });
         let snapshot = ColorSnapshot {
+            transport: transport.as_ref().map(|pair| pair[1].clone()),
+            traced: false,
             surfaces: candidate,
             epoch: self.epoch,
             extent: self.layout.extent,
         };
         let bindings = TemporalColorBindingsSnapshot {
             clouds: self.graph.clouds,
+            cloud_slot: self.graph.active_view_mask().trailing_zeros(),
             inputs,
+            transport,
             output: snapshot.surfaces[0].clone(),
             uniform: OwnedBuffer::new(
                 device,

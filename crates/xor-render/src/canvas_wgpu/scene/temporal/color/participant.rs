@@ -17,7 +17,7 @@ pub(in crate::canvas_wgpu::scene::temporal) fn prepare(
     let current = candidate
         .snapshot
         .color
-        .as_ref()
+        .as_mut()
         .expect("同计划颜色candidate");
     let previous = previous.filter(|old| {
         old.key == candidate.snapshot.key
@@ -35,7 +35,32 @@ pub(in crate::canvas_wgpu::scene::temporal) fn prepare(
         let old = previous
             .as_ref()
             .and_then(|old| previous_color_view(view, &old.views));
-        let uniform = uniform_for(view, old, frame.layout.extent, previous_extent);
+        let mut uniform = uniform_for(view, old, frame.layout.extent, previous_extent);
+        if let Some(pair) = &frame.bindings.transport {
+            current.traced = true;
+            let source = previous
+                .as_ref()
+                .and_then(|s| s.color.as_ref())
+                .filter(|prev| prev.traced)
+                .and_then(|prev| prev.transport.as_ref());
+            if let Some(source) = source.filter(|_| {
+                view.cloud
+                    .zip(old.and_then(|v| v.cloud))
+                    .is_some_and(|(a, b)| super::transport::reusable(a, b, &uniform))
+            }) {
+                // 只复制天空。右侧光照格必须用本帧完整计算，不能随云层重投影。
+                let mut size = source.texture.size();
+                size.width = view.rect[2].div_ceil(2);
+                size.height = view.rect[3].div_ceil(2);
+                prelude.copy_texture_to_texture(
+                    source.texture.as_image_copy(),
+                    pair[0].texture.as_image_copy(),
+                    size,
+                );
+                uniform.previous_host[3] = 1.;
+                current.traced = false;
+            }
+        }
         valid |= uniform.flags[0] != 0;
         let first = (u64::from(view.slot) * frame.layout.view_stride) as usize;
         bytes[first..first + 256].copy_from_slice(bytemuck::bytes_of(&uniform));

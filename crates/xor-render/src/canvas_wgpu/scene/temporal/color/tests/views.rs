@@ -132,6 +132,9 @@ fn cloud_trace_uses_accepted_phase_across_wrap_and_rejects_lightning() {
         layer: [1000., 600., 0.7, 0.6],
         phase_m: [307199., 10.],
         flash: 0.,
+        sun: [0., 1., 0.],
+        surface: [0.; 4],
+        steps: 16,
     };
     old.cloud = Some(cloud);
     cloud.phase_m = [-307199., 7.];
@@ -140,7 +143,27 @@ fn cloud_trace_uses_accepted_phase_across_wrap_and_rejects_lightning() {
     assert_eq!(uniform(&now).flags[3], 2);
     assert_eq!(uniform(&now).current_host, [4., 7., 5., 1300.]);
     assert_eq!(uniform(&now).previous_host, [2., 0., -3., 0.]);
+    let mut slow = now.cloud.unwrap();
+    slow.phase_m[1] = 10.;
+    now.cloud = Some(slow);
+    let reuse = |v: &TemporalView| {
+        super::super::transport::reusable(v.cloud.unwrap(), old.cloud.unwrap(), &uniform(v))
+    };
+    assert!(reuse(&now));
+    for edit in [
+        (|c: &mut CloudHistory| c.steps = 8) as fn(&mut CloudHistory),
+        |c| c.sun[0] += 0.01,
+        |c| c.eye_m[2] += 1.,
+        |c| c.surface[0] += 0.1,
+        |c| c.phase_m[1] += 3.,
+        |c| c.layer[0] += 1.,
+    ] {
+        let mut changed = now.clone();
+        edit(changed.cloud.as_mut().unwrap());
+        assert!(!reuse(&changed));
+    }
     now.cloud.as_mut().unwrap().flash = 0.8;
+    assert!(!reuse(&now));
     assert_eq!(uniform(&now).flags[3], 0);
     now.cloud = None;
     assert_eq!(uniform(&now).flags[3], 0);

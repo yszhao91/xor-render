@@ -215,9 +215,20 @@ fn cloud_trace_real_half_view_and_full_precision_reference() {
     options.temporal_aa = TemporalAaMode::TaaSsil;
     let mut fast = renderer(&context, &scene, &assets, options);
     let mut reference = renderer(&context, &scene, &assets, options);
-    for _ in 0..2 {
+    let mut views = views;
+    for (index, traced) in [true, false, true, true].into_iter().enumerate() {
+        // 第四帧本来应读取历史，切镜后必须立即恢复完整积分。
+        if index == 3 {
+            views[0].view_camera.as_mut().unwrap().cut_revision += 1;
+        }
         let a = tracked_hdr(&mut fast, &context, extent, &views[..1]);
         let b = tracked_hdr(&mut reference, &context, extent, &views);
+        let enabled = super::super::temporal::cloud_reconstruction();
+        assert_eq!(
+            fast.scene.temporal.cloud_reference(),
+            enabled.then_some(traced)
+        );
+        assert_eq!(reference.scene.temporal.cloud_reference(), None);
         assert!(fast
             .scene
             .graph

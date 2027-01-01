@@ -5,6 +5,7 @@ use std::num::NonZeroU64;
 
 pub(super) struct TemporalAaBindings {
     pub(super) clouds: Option<wgpu::BindGroup>,
+    pub(super) cloud_history: Option<wgpu::BindGroup>,
     pub(super) gpu: wgpu::BindGroup,
     pub(super) color: TemporalColorBindingsSnapshot,
     leases: Vec<ResourceLease>,
@@ -78,7 +79,14 @@ impl SceneRenderer {
                 .layout,
             entries: &entries,
         });
+        let clouds = &self.temporal_aa.program.as_ref().unwrap().clouds;
         self.temporal_aa.bindings = Some(TemporalAaBindings {
+            cloud_history: super::cloud_history::bind(
+                device,
+                clouds.history.as_ref(),
+                &clouds.sampler,
+                &color,
+            ),
             gpu,
             clouds: color.clouds.then(|| {
                 self.temporal_aa
@@ -86,7 +94,7 @@ impl SceneRenderer {
                     .as_ref()
                     .unwrap()
                     .clouds
-                    .bind(device, color.candidate_color().1)
+                    .bind(device, color.cloud_target().0)
             }),
             color,
             leases: targets.resource_leases().to_vec(),

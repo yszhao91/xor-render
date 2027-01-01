@@ -1,5 +1,6 @@
 //! 原尺寸HDR时序Resolve；程序、按帧不可变BG与实际执行分层。
 mod bindings;
+mod cloud_history;
 mod clouds;
 mod encoding;
 mod pipeline;

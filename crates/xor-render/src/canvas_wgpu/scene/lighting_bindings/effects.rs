@@ -76,8 +76,8 @@ impl SceneRenderer {
             }),
         ) {
             a.solar = Some((
-                color.candidate_color().1.clone(),
-                color.candidate_color_source().1.clone(),
+                color.cloud_target().0.clone(),
+                color.cloud_target().1.clone(),
             ));
         }
         let local_shadows = self.local_shadow_lighting_snapshot();
