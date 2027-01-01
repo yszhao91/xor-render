@@ -86,6 +86,25 @@ impl TextureCache {
             self.streaming.install_sources(sources);
         } else {
             self.streaming = Default::default();
+            // 与计划一致，重复键只有最后一个来源生效。别名也要换成自身的来源，
+            // 不延长已退出目录的旧分配寿命。失败计划不会到达这个提交点。
+            for asset in assets.textures.iter().rev() {
+                if !plan.live.remove(&asset.key) {
+                    continue;
+                }
+                let Some(texture) = self.textures.get_mut(&asset.key) else {
+                    continue;
+                };
+                if texture.physical.is_some()
+                    && !texture
+                        .mip_sources
+                        .as_ref()
+                        .is_some_and(|s| s.matches(asset, texture.revision))
+                {
+                    texture.mip_sources =
+                        super::physical::MipSources::bind(asset, texture.revision);
+                }
+            }
         }
         self.normal_moments.commit(
             device,

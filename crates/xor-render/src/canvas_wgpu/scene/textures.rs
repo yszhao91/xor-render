@@ -50,6 +50,7 @@ pub(super) struct GpuTexture {
     lease: ResourceLease,
     // 只有固定质量经过完整冷内容证明的owner可分享；Auto与fallback不建立此身份。
     physical: Option<cache::physical::ColdPhysicalIdentity>,
+    mip_sources: Option<cache::physical::MipSources>,
 }
 
 /// 同一次槽解析确定View与收费身份，避免missing/fallback路径错配。

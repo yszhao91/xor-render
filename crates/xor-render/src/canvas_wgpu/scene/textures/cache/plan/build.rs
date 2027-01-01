@@ -94,7 +94,12 @@ pub(super) fn plan(
                 reason: "三层地表atlas驻留必须保留至少2×2独立层尾及正方形二次幂页",
             });
         }
-        let physical = super::super::physical::ColdPhysicalIdentity::capture(asset, revision);
+        let physical = super::super::physical::identity(
+            asset,
+            revision,
+            base.mode,
+            current_textures.and_then(|m| m.get(&asset.key)),
+        );
         if !physical_plan.unchanged(
             &asset.key,
             revision,

@@ -101,8 +101,10 @@ fn full_physical_alias_copy_replay_and_authoritative_rebuild_match_fresh_shadows
         "alias B的实际alpha0必须移除+Z面Mask投影，不能继续采旧opaque根"
     );
     f::settle(&mut renderer, &ctx);
-    let mut stable_bytes = None;
-    for _ in 0..2 {
+    // 权威恢复后首个正式提交仍需为方向光建立可复用的投影。只在相同
+    // 筛选工作之间比较稳态上传量，并独立核对变为缓存时消失的一份参数。
+    let mut samples = Vec::new();
+    for _ in 0..3 {
         let stable = f::draw(&mut renderer, &ctx);
         assert_eq!(stable.hdr, recovered.hdr);
         assert!(renderer
@@ -123,13 +125,29 @@ fn full_physical_alias_copy_replay_and_authoritative_rebuild_match_fresh_shadows
             .passes()
             .contains(&ProductionPass::SceneUpload));
         assert_eq!(renderer.diagnostics().replayed_upload_bytes, 0);
-        let bytes = renderer.diagnostics().frame_upload_bytes;
-        if let Some(previous) = stable_bytes {
-            assert_eq!(bytes, previous);
-        }
-        stable_bytes = Some(bytes);
+        let d = renderer.diagnostics();
+        let work = |pass| {
+            d.cpu_pass_timings
+                .iter()
+                .find(|p| p.pass == pass)
+                .unwrap()
+                .work
+        };
+        samples.push((
+            d.frame_upload_bytes,
+            work(ProductionPass::ShadowCasterSelection).visibility_candidates,
+            work(ProductionPass::GpuVisibility).compute_dispatches,
+            work(ProductionPass::ShadowMap).draw_calls,
+        ));
         f::settle(&mut renderer, &ctx);
     }
+    eprintln!("恢复后上传字节、阴影候选、主视图派发和方向光绘制 {samples:?}");
+    let (first, hot) = (samples[0], samples[1]);
+    assert_eq!(hot, samples[2], "两个已复用帧的工作量与上传字节必须相等");
+    assert_eq!(first.2, hot.2, "主视图筛选工作应一致");
+    assert!(first.1 > hot.1 && first.3 > 0);
+    assert_eq!(hot.3, 0, "已提交的静态方向光深度应复用");
+    assert_eq!(first.0, hot.0 + 176, "仅可少写一个方向光筛选参数块");
 }
 
 fn request() -> RenderCanvasRequest {

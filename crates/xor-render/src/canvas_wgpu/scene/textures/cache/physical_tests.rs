@@ -1,7 +1,7 @@
 //! 完整字节身份与逻辑来源严格准入；不以修订号或CPU指针冒充GPU内容证明。
 use super::{test_fixtures as f, *};
 use crate::{
-    canvas_wgpu::{CanvasRenderError, resource_budget::ResourceBudget},
+    canvas_wgpu::{resource_budget::ResourceBudget, CanvasRenderError},
     production::{
         MaterialTextureEncodingPolicy as Encoding, MaterialTextureResidencyPolicy as Policy,
         RenderAssetSnapshot, RenderTextureAsset,
@@ -172,4 +172,33 @@ fn physical_sharing_bc7_uses_actual_blocks_and_never_hides_invalid_some() {
         Err(CanvasRenderError::InvalidTextureEncoding { .. })
     ));
     assert_eq!(budget.used_bytes(), 0);
+}
+
+#[test]
+fn reuse_requires_the_same_immutable_rgba_allocation_at_every_selected_level() {
+    use super::physical::MipSources;
+    let mut asset = f::image_extent("a", [4, 4]);
+    let mut rev = f::full_revision(1, true, [4, 4], 3);
+    let full = MipSources::bind(&asset, rev).unwrap();
+    assert!(full.matches(&asset.clone(), rev));
+    assert_eq!(Arc::strong_count(&asset.mips[1].rgba8), 1);
+    let mut independent = asset.clone();
+    independent.mips[2].rgba8 = independent.mips[2].rgba8.to_vec().into();
+    assert!(!full.matches(&independent, rev));
+    drop(independent);
+    let tail = Revision {
+        first_source_mip: 1,
+        extent: [2, 2],
+        mip_count: 2,
+        ..rev
+    };
+    let selected = MipSources::bind(&asset, tail).unwrap();
+    assert!(!full.matches(&asset, tail));
+    Arc::make_mut(&mut asset.mips[0].rgba8)[0] ^= 1;
+    assert!(!full.matches(&asset, rev));
+    assert!(selected.matches(&asset, tail));
+    Arc::make_mut(&mut asset.mips[1].rgba8)[0] ^= 1;
+    assert!(!selected.matches(&asset, tail));
+    rev.derived_payload_digest = Some([1; 32]);
+    assert!(MipSources::bind(&asset, rev).is_none());
 }

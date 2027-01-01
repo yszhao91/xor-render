@@ -55,3 +55,58 @@ pub(in crate::canvas_wgpu::scene::textures) enum PhysicalSource {
     Ready { texture: Box<GpuTexture> },
     Planned(String),
 }
+
+/// 已提交 RGBA 尾的不可变分配。弱引用阻止旧地址被复用，写时复制会使对应层失配。
+/// 每次冷提交都按最终逻辑来源换代。不能用键、版本号或未受保护的裸地址作证明。
+#[derive(Clone)]
+pub(in crate::canvas_wgpu::scene::textures) struct MipSources(
+    std::sync::Arc<[std::sync::Weak<[u8]>]>,
+);
+
+impl MipSources {
+    pub(super) fn bind(asset: &RenderTextureAsset, revision: Revision) -> Option<Self> {
+        if revision.derived_payload_digest.is_some() {
+            return None;
+        }
+        let levels = asset.mips.get(revision.first_source_mip as usize..)?;
+        (levels.len() == revision.mip_count).then(|| {
+            Self(
+                levels
+                    .iter()
+                    .map(|m| std::sync::Arc::downgrade(&m.rgba8))
+                    .collect(),
+            )
+        })
+    }
+
+    pub(super) fn matches(&self, asset: &RenderTextureAsset, revision: Revision) -> bool {
+        let Some(levels) = asset.mips.get(revision.first_source_mip as usize..) else {
+            return false;
+        };
+        revision.derived_payload_digest.is_none()
+            && levels.len() == revision.mip_count
+            && self.0.len() == levels.len()
+            && self.0.iter().zip(levels).all(|(old, mip)| {
+                old.upgrade()
+                    .is_some_and(|source| std::sync::Arc::ptr_eq(&source, &mip.rgba8))
+            })
+    }
+}
+
+/// 此前已按完整内容验证过同一个上传尾。所有逻辑来源校验仍先于这一步。
+pub(super) fn identity(
+    asset: &RenderTextureAsset,
+    revision: Revision,
+    mode: super::TexturePlanMode,
+    current: Option<&GpuTexture>,
+) -> ColdPhysicalIdentity {
+    current
+        .filter(|old| mode == super::TexturePlanMode::Normal && old.revision == revision)
+        .filter(|old| {
+            old.mip_sources
+                .as_ref()
+                .is_some_and(|s| s.matches(asset, revision))
+        })
+        .and_then(|old| old.physical.clone())
+        .unwrap_or_else(|| ColdPhysicalIdentity::capture(asset, revision))
+}

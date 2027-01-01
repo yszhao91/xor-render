@@ -1,5 +1,5 @@
 //! 只有CPU计划和暂存准入通过后才创建实际纹理；fallback在初始化阶段使用同一描述。
-use super::{GpuTexture, cache::Revision, resident::ResidentTextureLayout};
+use super::{cache::Revision, resident::ResidentTextureLayout, GpuTexture};
 use crate::canvas_wgpu::resource_budget::ResourceLease;
 
 pub(super) fn create(
@@ -52,5 +52,6 @@ pub(super) fn create(
         revision,
         lease,
         physical: None,
+        mip_sources: None,
     }
 }
