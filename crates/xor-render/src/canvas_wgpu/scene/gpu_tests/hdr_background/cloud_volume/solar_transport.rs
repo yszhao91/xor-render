@@ -13,6 +13,13 @@ fn formation(revision: u64, blocker: u8) -> RenderAssetSnapshot {
 #[test]
 #[ignore = "真实GPU：只增加光源侧密度，同一视线的云变暗，反向太阳与晴天保持原读数"]
 fn cloud_interior_is_shadowed_only_by_voxels_towards_the_sun() {
+    // 两节点和三节点都要验证遮光方向，覆盖雷雨采用的最高采样档。
+    for steps in [6, 16] {
+        verify_sun_path(steps);
+    }
+}
+
+fn verify_sun_path(steps: u8) {
     let context = super::super::super::scene_msaa::fixture::context();
     let mut atmosphere = CanvasAtmosphere {
         sun_direction_world: [0.8660254, 0.5, 0.],
@@ -20,7 +27,7 @@ fn cloud_interior_is_shadowed_only_by_voxels_towards_the_sun() {
         cloud_density: 1.,
         cloud_base_height_m: 300.,
         cloud_thickness_m: 1400.,
-        cloud_view_steps: 6,
+        cloud_view_steps: steps,
         wind_xz_mps: [0.; 2],
         ..Default::default()
     };

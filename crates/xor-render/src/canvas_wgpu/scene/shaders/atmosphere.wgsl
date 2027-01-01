@@ -105,22 +105,18 @@ fn cloud_phase_hg(mu:f32,g:f32)->f32 {
 // 左端Gauss-Radau积分复用当前点。4至11步时只增加一次体查询，高质量档再补一次。
 // 两组节点和权重定义在[0,1]，50 km截断时也不假设最远点就是云顶。
 fn cloud_view_sample(point:vec3<f32>,sun_up:bool)->vec2<f32> {
+    // 主视线密度是自遮蔽的前提。空体元和夜间不再初始化光程、节点或权重。
+    let local=weather_cloud_density(point);
+    if local<=0.0 || !sun_up {return vec2<f32>(local,0.0);}
     let sun=scene.sky_sun.xyz;
     let to_top=(scene.cloud_layer.x+scene.cloud_layer.y-point.y)/max(sun.y,1e-6);
     let length_m=clamp(to_top,0.0,50000.0);
     let high=scene.sky_moon.w>=12.0;
-    let taps=select(2u,3u,high);
-    let nodes=select(vec3<f32>(0.0,0.66666667,0.0),vec3<f32>(0.0,0.35505103,0.84494897),high);
-    let weights=select(vec3<f32>(0.25,0.75,0.0),vec3<f32>(0.11111111,0.51248583,0.37640306),high);
-    var local=0.0;var sum=0.0;
-    // 主视线与光线保持一个取样调用点，避免FXC内联多份三线性采样。
-    for(var tap=0u;tap<taps;tap+=1u) {
-        let sampled=weather_cloud_density(point+sun*(nodes[tap]*length_m));
-        if tap==0u {
-            local=sampled;
-            if local<=0.0 || !sun_up {break;}
-        }
-        sum+=weights[tap]*sampled;
+    let t=select(0.66666667,0.35505103,high);
+    let second=weather_cloud_density(point+sun*(t*length_m));
+    var sum=select(0.25,0.11111111,high)*local+select(0.75,0.51248583,high)*second;
+    if high {
+        sum+=0.37640306*weather_cloud_density(point+sun*(0.84494897*length_m));
     }
     return vec2<f32>(local,length_m*CLOUD_EXTINCTION_PER_M*sum);
 }
