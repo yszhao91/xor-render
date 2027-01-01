@@ -34,19 +34,28 @@ fn history_taps_valid(position: vec2<f32>, token: u32, predicted_distance: f32) 
     }
     return true;
 }
+// 等尺寸视图重验通过后只取已验证的这个历史像素，避免 UV 往返混入相邻身份。
+fn coverage_tap(pixel: vec2<i32>) -> vec2<i32> {
+    return previous_pixel(pixel - vec2<i32>(taa.current_rect.xy) + vec2<i32>(taa.previous_rect.xy));
+}
 // 细叶的一像素足迹可能交替命中数个表面。只有上次的获胜面仍在当前足迹内，
 // 且自身运动与预测深度独立成立，才允许复用原像素已积分的覆盖色。禁止从旁边借颜色。
 fn coverage_history(pixel: vec2<i32>, uv: vec2<f32>, layered: bool) -> bool {
     if any(taa.previous_rect.zw != taa.current_rect.zw) { return false; }
-    let tap = previous_pixel(pixel - vec2<i32>(taa.current_rect.xy) + vec2<i32>(taa.previous_rect.xy));
+    let tap = coverage_tap(pixel);
     if textureLoad(previous_reactive,tap,0).r > 0.0 { return false; }
     let id = textureLoad(previous_id,tap,0).r;
     // 单层细枝一度完全落在像素之间时，背景无遮挡；下一帧不能用它冲淡新出现的细枝。
     // 只有三种以上身份交叠的足迹才重验非中心层。普通轮廓保持中心同源的规则。
     if !layered && id != textureLoad(current_id,pixel,0).r { return false; }
+    // 九个候选共享同一份历史深度，预测深度和速度仍分别验证。天空不读取深度。
+    var prior = 0.0;
     if id == 0u {
         let sky = sky_previous_uv(uv);
         if sky.z == 0.0 || length(physical_motion(uv-sky.xy)*taa.current_rect.zw) > 0.125 { return false; }
+    } else {
+        prior = view_depth(textureLoad(previous_depth, tap, 0).r);
+        if !finite(prior) { return false; }
     }
     for (var i=0; i<9; i++) {
         // 先查中心，其余八点按行走。运动和预测深度只为命中的身份读取。
@@ -58,7 +67,7 @@ fn coverage_history(pixel: vec2<i32>, uv: vec2<f32>, layered: bool) -> bool {
         if motion.w < 0.5 || motion.z < 0.5 || !finite2(motion.xy)
             || length(physical_motion(motion.xy)*taa.current_rect.zw) > 0.125 { continue; }
         let d = view_depth(textureLoad(predicted_depth,p,0).r);
-        if finite(d) && valid_history_pixel(tap,id,d) { return true; }
+        if finite(d) && abs(prior-d) <= taa.response.z*d { return true; }
     }
     return false;
 }

@@ -12,7 +12,12 @@ pub(super) fn schedule(src: &str, width: usize) -> String {
     scheduled(src, width, overlap)
 }
 
-fn scheduled(src: &str, width: usize, overlap: bool) -> String {
+// 前向管线只改变间接光射线的访存调度，保留九点邻域原始循环及其浮点累加顺序。
+pub(super) fn forward(src: &str) -> String {
+    rays(&src.replace("\r\n", "\n"), 4, true)
+}
+
+fn rays(src: &str, width: usize, overlap: bool) -> String {
     assert!(matches!(width, 2 | 4));
     let (head, body) = src
         .split_once("    for (var i = 0; i < 16; i++) {")
@@ -22,23 +27,7 @@ fn scheduled(src: &str, width: usize, overlap: bool) -> String {
         .split_once("let source_depth = textureLoad(current_depth, q, 0).x;")
         .unwrap();
     let (sample, tail) = eval.split_once("\n    }\n    // 前向路径").unwrap();
-    let mut shader = head
-        .replace(
-            "fn neighborhood(pixel: vec2<i32>, center_rgb: vec3<f32>)",
-            "fn neighborhood(pixel: vec2<i32>, center_rgb: vec3<f32>, center_z: f32)",
-        )
-        .replace(
-            "fn bounce(pixel: vec2<i32>, direct: vec3<f32>)",
-            "fn bounce(pixel: vec2<i32>, direct: vec3<f32>, depth: f32)",
-        )
-        .replace("|| textureLoad(reactive_mask, pixel, 0).x > 0.0", "")
-        .replace("let depth = textureLoad(current_depth, pixel, 0).x;", "");
-    // 仅中心有 current_id 与直接光的已有别名。邻点仍逐个重建，不能将边缘 clamp 当中心。
-    let (before, center) = shader.split_once("let raw = center_rgb;").unwrap();
-    let center = center
-        .replacen("textureLoad(reactive_mask, tap, 0).r", "0.0", 1)
-        .replacen("textureLoad(current_depth, tap, 0).r", "center_z", 1);
-    shader = format!("{before}let raw = center_rgb;{center}");
+    let mut shader = head.to_owned();
     shader.push_str(&format!("    for (var i = 0; i < 16; i += {width}) {{\n"));
     for lane in 0..width {
         shader.push_str(
@@ -89,21 +78,39 @@ fn scheduled(src: &str, width: usize, overlap: bool) -> String {
         ));
     }
     shader.push_str("\n    }\n    // 前向路径");
-    shader.push_str(
-        &tail
-            .replace(
-                "let indirect = bounce(pixel, direct.rgb);",
-                "
+    shader.push_str(tail);
+    shader
+}
+
+// 已展开邻域的分离光照另行复用中心深度、颜色和反应遮罩。
+fn scheduled(src: &str, width: usize, overlap: bool) -> String {
+    let shader = rays(src, width, overlap)
+        .replace(
+            "fn neighborhood(pixel: vec2<i32>, center_rgb: vec3<f32>)",
+            "fn neighborhood(pixel: vec2<i32>, center_rgb: vec3<f32>, center_z: f32)",
+        )
+        .replace(
+            "fn bounce(pixel: vec2<i32>, direct: vec3<f32>)",
+            "fn bounce(pixel: vec2<i32>, direct: vec3<f32>, depth: f32)",
+        )
+        .replace("|| textureLoad(reactive_mask, pixel, 0).x > 0.0", "")
+        .replace("let depth = textureLoad(current_depth, pixel, 0).x;", "");
+    let (before, center) = shader.split_once("let raw = center_rgb;").unwrap();
+    let center = center
+        .replacen("textureLoad(reactive_mask, tap, 0).r", "0.0", 1)
+        .replacen("textureLoad(current_depth, tap, 0).r", "center_z", 1)
+        .replace(
+            "let indirect = bounce(pixel, direct.rgb);",
+            "
     if textureLoad(reactive_mask, pixel, 0).x > 0.0 { return direct; }
     let center_z = textureLoad(current_depth, pixel, 0).x;
     let indirect = bounce(pixel, direct.rgb, center_z);",
-            )
-            .replace(
-                "neighborhood(pixel, direct.rgb);",
-                "neighborhood(pixel, direct.rgb, center_z);",
-            ),
-    );
-    shader
+        )
+        .replace(
+            "neighborhood(pixel, direct.rgb);",
+            "neighborhood(pixel, direct.rgb, center_z);",
+        );
+    format!("{before}let raw = center_rgb;{center}")
 }
 
 #[cfg(test)]
@@ -151,7 +158,25 @@ mod tests {
 #[test]
 fn four_rays_keep_all_sixteen_and_clip_each_request() {
     let src = super::footprint::specialize(&super::source(true));
-    let code = schedule(&src, 4);
+    check_four_rays(&schedule(&src, 4));
+}
+
+#[test]
+fn forward_keeps_the_original_neighborhood_and_all_rays() {
+    let raw = super::source(true).replace("\r\n", "\n");
+    let code = forward(&raw);
+    // 预取不得改变时域邻域内的浮点累加顺序。
+    fn neighborhood(src: &str) -> &str {
+        let (_, body) = src.split_once("fn neighborhood(").unwrap();
+        body.split_once("\n}").unwrap().0
+    }
+    assert!(neighborhood(&raw).contains("for (var x = -1; x <= 1; x++) {"));
+    assert_eq!(neighborhood(&raw), neighborhood(&code));
+    check_four_rays(&code);
+}
+
+#[cfg(test)]
+fn check_four_rays(code: &str) {
     assert!(code.contains("i < 16; i += 4"));
     assert_eq!(
         code.matches("let visibility = bounce_visibility(").count(),
@@ -165,8 +190,8 @@ fn four_rays_keep_all_sixteen_and_clip_each_request() {
         code.find("textureLoad(current_depth,pixel3").unwrap()
             < code.find("let delta = bounce_world(q").unwrap()
     );
-    let module = wgpu::naga::front::wgsl::parse_str(&code)
-        .unwrap_or_else(|e| panic!("{}", e.emit_to_string(&code)));
+    let module = wgpu::naga::front::wgsl::parse_str(code)
+        .unwrap_or_else(|e| panic!("{}", e.emit_to_string(code)));
     wgpu::naga::valid::Validator::new(
         wgpu::naga::valid::ValidationFlags::all(),
         wgpu::naga::valid::Capabilities::all(),

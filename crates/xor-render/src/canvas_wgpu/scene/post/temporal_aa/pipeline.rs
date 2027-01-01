@@ -113,7 +113,9 @@ pub(super) fn create(
     let paired = ssil
         && (pipelines.split.as_ref().is_some_and(|p| p.paired_indirect)
             || (cfg!(test) && std::env::var_os("XOR_TEST_PAIRED_SSIL").is_some()));
-    if paired
+    if ssil && pipelines.split.is_none() && !paired {
+        code = paired::forward(&code);
+    } else if paired
         || pipelines
             .split
             .as_ref()

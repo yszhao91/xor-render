@@ -30,17 +30,33 @@ pub(super) fn specialize(src: &str) -> String {
         "let neighbors = neighborhood(pixel);",
         "let neighbors = neighborhood(pixel, direct.rgb);",
     ));
-    // 覆盖重验中旧 ID、反应遮罩和旧深度都是同一坐标。保留九个候选各自的速度及预测深度。
-    let (head, coverage) = body.split_once("fn coverage_history(").unwrap();
-    let (coverage, rest) = coverage.split_once("fn paired_coverage(").unwrap();
-    let coverage=coverage.replace("    for (var i=0; i<9; i++) {",
-        "    let prior = view_depth(textureLoad(previous_depth,tap,0).r);\n    for (var i=0; i<9; i++) {")
-        .replace("valid_history_pixel(tap,id,d)", "(finite(prior) && abs(prior-d) <= taa.response.z*d)");
-    format!("{head}fn coverage_history({coverage}fn paired_coverage({rest}")
+    body
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn coverage_reads_only_the_validated_history_texel() {
+        // 非二次幂宽度用倒数乘法往返时，误差恰好落在对齐阈值之外。
+        let width = 8284.0_f32;
+        let x = 8215.0_f32;
+        let uv = (x + 0.5) * width.recip();
+        assert_eq!((uv * width - 0.5) - x, 1.0 / 1024.0);
+        let raw = super::super::source(true);
+        for code in [
+            super::super::source(false),
+            super::super::paired::forward(&raw),
+            raw,
+        ] {
+            let section = code.split_once("fn coverage_history(").unwrap().1;
+            let (check, rest) = section.split_once("fn paired_coverage(").unwrap();
+            assert!(check.contains("let tap = coverage_tap(pixel);"));
+            assert_eq!(check.matches("textureLoad(previous_depth").count(), 1);
+            assert!(!check.contains("valid_history_pixel("));
+            assert!(rest.contains("textureLoad(previous_color,coverage_tap(pixel),0)"));
+        }
+    }
+
     #[test]
     fn fixed_taps_keep_kernel_order_bounds_and_history_checks() {
         for ssil in [false, true] {

@@ -46,7 +46,7 @@
     if history_taps_valid(history_texel, proxy.id, predicted_distance) {
         history=history_color(history_texel);
     } else if neighbors.edge && motion_pixels<=0.125 && coverage_history(pixel,uv,neighbors.multi_surface) {
-        history=history_color(history_position(uv));
+        history=textureLoad(previous_color,coverage_tap(pixel),0).rgb;
     } else {
         // 两个运动一致的表面在前后帧均有覆盖，沿用完整双线性足迹。
         // 保留原拒绝路径的当前帧重建核，避免命中时突然加锐。历史占比上限为作者权重的四分之一。
