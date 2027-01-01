@@ -42,11 +42,23 @@ loop {{
     .unwrap();
 }
 
-pub(super) fn projection() -> bool {
-    match std::env::var("XOR_RENDER_TERRAIN_PLAN").as_deref() {
-        Ok("projection" | "pages" | "static") => true,
-        Ok("combined") => replay(),
-        _ => false,
+/// 在生成材质程序时确定，片元内不增加策略判断。允许逐项核对投影优化。
+#[derive(Clone, Copy, Default)]
+pub(super) struct Projection {
+    pub rows: bool,
+    pub normal_first: bool,
+    pub equal_maps: bool,
+}
+
+pub(super) fn projection() -> Projection {
+    let plan = std::env::var("XOR_RENDER_TERRAIN_PLAN");
+    let name = plan.as_deref().unwrap_or_default();
+    let full =
+        matches!(name, "projection" | "pages" | "static") || (name == "combined" && replay());
+    Projection {
+        rows: full || name == "rows",
+        normal_first: full || name == "normal-first",
+        equal_maps: full || name == "equal-maps",
     }
 }
 

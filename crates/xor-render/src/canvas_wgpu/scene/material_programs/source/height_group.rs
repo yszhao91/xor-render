@@ -105,7 +105,7 @@ impl HeightGroup {
 }
 
 /// 运行期按纹理尺寸和 Mip 分类。离线图里只有槽号，不可假定 ARM、法线和颜色同分辨率。
-pub(super) fn compose(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
+pub(super) fn compose(code: &mut String, slots: &[u32], ty: &str, mask: u8, equal_maps: bool) {
     let shared = crate::canvas_wgpu::scene::split_light::shared_terrain();
     let inputs = "p:vec3<f32>,g:vec3<f32>,dx:vec3<f32>,dy:vec3<f32>,meters:vec3<f32>,border:f32";
     // 微高度组已证明三层共用坐标系、图集绑定和边界。只缓存静态投影参数，
@@ -141,7 +141,7 @@ pub(super) fn compose(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
     writeln!(code, "var r:{ty};var pending={}u;", mask & 7).unwrap();
     code.push_str("let origin=vec2<f32>(select(0.0,0.5,layer==1u),select(0.0,0.5,layer==2u));\n");
     super::terrain_group_shader::single_y(code, slots, mask);
-    if super::terrain_schedule::projection() {
+    if equal_maps {
         // 同尺寸、同 mip 数的斜面直接用编译期槽掩码。异尺寸仍逐组读取。
         code.push_str("if true");
         for slot in slots.iter().filter(|&&s| s != 2) {

@@ -6,6 +6,10 @@ use super::{
 use std::fmt::Write;
 
 pub(super) fn function(mask: u8) -> String {
+    generate(mask, super::terrain_schedule::projection())
+}
+
+fn generate(mask: u8, plan: super::terrain_schedule::Projection) -> String {
     let slots: Vec<_> = (0..3).filter(|s| mask & (1 << s) != 0).collect();
     let ty = format!("AgTerrainGroup{mask}");
     let mut code = format!("struct {ty} {{\n");
@@ -15,19 +19,26 @@ pub(super) fn function(mask: u8) -> String {
     }
     code.push_str("}\n");
     let cached = super::terrain_schedule::phase_cache(&mut code, mask);
-    taps(&mut code, &slots, &ty, mask, cached);
+    taps(&mut code, &slots, &ty, mask, cached, plan);
     filter(&mut code, &slots, &ty, mask, cached);
     layer(&mut code, &slots, &ty, mask);
     if mask & 8 == 0 {
         compose(&mut code, &slots, &ty, mask);
     } else {
-        super::height_group::compose(&mut code, &slots, &ty, mask);
+        super::height_group::compose(&mut code, &slots, &ty, mask, plan.equal_maps);
     }
     code
 }
 
 /// 三角格、随机种子和最终 atlas 坐标只求一次；颜色、法线和 ARM 各自读取原纹理/采样器。
-fn taps(code: &mut String, slots: &[u32], ty: &str, mask: u8, cached: bool) {
+fn taps(
+    code: &mut String,
+    slots: &[u32],
+    ty: &str,
+    mask: u8,
+    cached: bool,
+    plan: super::terrain_schedule::Projection,
+) {
     let state = if cached {
         format!(",cache:ptr<function,AgPhase{mask}>")
     } else {
@@ -56,9 +67,8 @@ fn taps(code: &mut String, slots: &[u32], ty: &str, mask: u8, cached: bool) {
     }
     // 与单槽路径一致，显式给出三个地址，避免动态索引和逐顶点重复分支。
     code.push_str("return r; }\nlet tri=ag_terrain_triangle(uv);\n");
-    let project = super::terrain_schedule::projection();
-    if project {
-        // 三角格只含两行。先生成法线请求，等待纹理期间可发射颜色和 ARM。
+    if plan.rows {
+        // 三角格只含两行。复用行哈希不要求更改纹理请求顺序。
         super::terrain_schedule::taps(code, cached);
     } else {
         for i in 0..3 {
@@ -69,7 +79,11 @@ fn taps(code: &mut String, slots: &[u32], ty: &str, mask: u8, cached: bool) {
             .unwrap();
         }
     }
-    let order = if project { [1, 0, 2] } else { [0, 1, 2] };
+    let order = if plan.normal_first {
+        [1, 0, 2]
+    } else {
+        [0, 1, 2]
+    };
     for slot in order.into_iter().filter(|s| slots.contains(s)) {
         let (_, tex, smp, _) = sampling::slot_info(slot);
         writeln!(code, "if (enabled & (1u<<{slot}u))!=0u {{").unwrap();
@@ -229,4 +243,53 @@ fn compose(code: &mut String, slots: &[u32], ty: &str, mask: u8) {
         code.push_str("r.s1=normalize(r.s1);\n");
     }
     code.push_str("return r; }\n");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::terrain_schedule::Projection;
+    use super::generate;
+
+    #[test]
+    fn projection_changes_only_the_requested_operations() {
+        for mask in [13, 14, 15] {
+            for bits in 0u8..8 {
+                let plan = Projection {
+                    rows: bits & 1 != 0,
+                    normal_first: bits & 2 != 0,
+                    equal_maps: bits & 4 != 0,
+                };
+                let src = generate(mask, plan);
+                let sample = src
+                    .split_once("let tri=ag_terrain_triangle(uv);")
+                    .unwrap()
+                    .1;
+                let sample = sample.split_once("return r;").unwrap().0;
+                assert_eq!(sample.contains("let ag_row=select"), plan.rows);
+                assert_eq!(
+                    sample.matches("=ag_terrain_tap(").count(),
+                    if plan.rows { 0 } else { 3 }
+                );
+                if mask == 15 {
+                    let pos = |s| sample.find(s).unwrap();
+                    assert_eq!(pos("r.s1+=") < pos("r.s0+="), plan.normal_first);
+                    assert!(pos("r.s1+=") < pos("r.s2+="));
+                }
+                // 同尺寸快路必须保留逐组回退。每个实际槽仍按 0、1、2 取权重。
+                assert_eq!(
+                    src.contains(&format!("return ag_group_layer_{mask}(")),
+                    plan.equal_maps
+                );
+                assert!(src.contains("pending &= ~enabled"));
+                for slot in 0..3 {
+                    let prefix = format!("r.s{slot}+=");
+                    let lines: Vec<_> = sample.lines().filter(|s| s.starts_with(&prefix)).collect();
+                    assert_eq!(lines.len(), if mask & (1 << slot) == 0 { 0 } else { 3 });
+                    for (i, line) in lines.iter().enumerate() {
+                        assert!(line.ends_with(&format!("*tri.weights[{i}];")));
+                    }
+                }
+            }
+        }
+    }
 }
